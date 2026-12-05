@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<infotexts language="English" nowhitespace="false" translatedname="English">
+  <entityname.utilityarm_plasmacutter>Utility Arm (Plasma Cutter)</entityname.utilityarm_plasmacutter>
+  <entitydescription.utilityarm_plasmacutter>The built-in plasma cutter of a utility arm prosthetic.</entitydescription.utilityarm_plasmacutter>
+  <entityname.utilityarm_crowbar>Utility Arm (Crowbar)</entityname.utilityarm_crowbar>
+  <entitydescription.utilityarm_crowbar>The built-in crowbar of a utility arm prosthetic.</entitydescription.utilityarm_crowbar>
+  <!-- The DLC's arm description names three tools; this lists all five (DLC Content/Texts/English/EnglishDLCFinal.xml). -->
+  <Override>
+    <entitydescription.utilityarmprosthetic>An arm prosthetic with a built in wrench, screwdriver, welding tool, plasma cutter and crowbar.</entitydescription.utilityarmprosthetic>
+  </Override>
+</infotexts>
