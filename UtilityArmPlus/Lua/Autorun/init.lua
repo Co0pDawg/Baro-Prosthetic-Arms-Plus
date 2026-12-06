@@ -9,7 +9,7 @@
 
 UtilityArmPlus = {}
 UtilityArmPlus.Path = ...
-UtilityArmPlus.VERSION = "0.1.0"
+UtilityArmPlus.VERSION = "1.0.0"
 
 function UtilityArmPlus.Log(message)
     print("[UtilityArmPlus] " .. message)

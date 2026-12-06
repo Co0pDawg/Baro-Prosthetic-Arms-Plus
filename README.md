@@ -2,7 +2,7 @@
 
 A Barotrauma mod that gives the Home & Harbor DLC's **Utility Arm** prosthetic two more tools: a **plasma cutter** and a **crowbar**. The arm keeps its screwdriver, wrench and welding tool, so it now cycles through six modes.
 
-Tried in game so far (single player, LuaCs 1.0.121): old arms in a save get the two tools and their modes without a reload. Everything else, including the automatic hand, still needs an in-game run: [TESTING.md](TESTING.md) is the check list.
+Tested in game on Barotrauma 1.15.34.1 in single player, with no issues found. Multiplayer has not been played yet; [TESTING.md](TESTING.md) is the check list.
 
 ## Requirements
 
@@ -74,7 +74,8 @@ The server (or the host's game) adds the tools. Every player needs the mod; LuaC
 - Lint: `luacheck UtilityArmPlus/Lua tests/run_tests.lua` (config in `.luacheckrc`).
 - Coding standards: [STANDARDS.md](STANDARDS.md). Target Lua 5.2 semantics (MoonSharp).
 - In-game test script: [TESTING.md](TESTING.md).
+- Steam Workshop: the page text, the preview image and the publishing steps are in [docs/workshop/](docs/workshop/PUBLISHING.md). `pwsh tools/make_preview.ps1` rebuilds the preview from your install. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The MIT license covers this mod's code and XML. The mod ships no art: it uses the Home & Harbor DLC's arm art and the game's crowbar art from your own install.
+MIT, see [LICENSE](LICENSE). The MIT license covers this mod's code and XML. The mod ships no art: it uses the Home & Harbor DLC's arm art and the game's crowbar art from your own install. The Workshop preview image in `docs/workshop/previews/` is drawn from the game's and the DLC's sprites, which belong to their owners; it is not part of the mod package and not covered by the MIT license.

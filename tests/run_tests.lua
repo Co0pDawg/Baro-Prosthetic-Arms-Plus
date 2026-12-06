@@ -1780,7 +1780,7 @@ scenario("a throwing patch registration turns auto hand off and the upgrade stil
     tick(1.0)
     eq("upgraded", slot_ids(arm), table.concat({ ORIGINALS[1], "-", ORIGINALS[3], CUTTER, CROWBAR }, ","))
     eq("wrench handed back", in_hand(wearer, "Left"), ORIGINALS[2])
-    check("loaded", printed("[UtilityArmPlus] loaded (v0.1.0)"))
+    check("loaded", printed("[UtilityArmPlus] loaded (v1.0.0)"))
 end)
 
 scenario("a throwing engine call inside the patch turns auto hand off once", function()
