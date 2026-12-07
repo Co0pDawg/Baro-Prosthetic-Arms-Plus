@@ -1063,6 +1063,32 @@ test("an arm of any mod with a SwappableProsthetic works, any number of modes", 
     eq("picked the drill", arm.component.Mode, 2)
 end)
 
+-- The Diver's Arm (Items/diverarm.xml): four modes, with its wheel keys from the real Texts/English.xml.
+test("the Diver's Arm: the wheel lays out its four modes and picks each", function()
+    local names = { "Diver's Arm (Harpoon Gun)", "Diver's Arm (Diving Knife)", "Diver's Arm (Sonar)" }
+    local arm = wheel_world({ id = "diverarmprosthetic", tools = names })
+    open_wheel("left")
+    eq("no keys: the tools' names", labels(), "Hand|" .. table.concat(names, "|"))
+    release("left")
+    local file = assert(io.open(mod_dir .. "/Texts/English.xml", "rb"))
+    local texts = file:read("*a")
+    file:close()
+    for mode = 1, 3 do
+        local key = "armwheel.diverarmprosthetic.mode" .. mode
+        world.texts[key] = texts:match("<" .. key .. ">([^<]*)</" .. key .. ">")
+    end
+    open_wheel("left")
+    eq("four slices, short names", labels(), "Hand|Harpoon Gun|Diving Knife|Sonar")
+    release("left")
+    for k = 3, 0, -1 do
+        open_wheel("left")
+        aim(k, 4)
+        frame()
+        release("left")
+        eq("slice " .. k .. " picks mode " .. k, arm.component.Mode, k)
+    end
+end)
+
 test("two to ten slices: each icon sits in its own slice and fits it", function()
     for count = 1, 8 do
         local names = {}

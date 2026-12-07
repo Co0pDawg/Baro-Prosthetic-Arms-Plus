@@ -33,6 +33,13 @@ The first release of **Prosthetic Arms Plus**, for Barotrauma 1.15.34.1 with the
 - **Automatic hand** (needs Lua For Barotrauma) on both medic arms, as on the utility arm: picking up something that needs the arm's hand stows the saw, gun or pouch, and it comes back when that hand is free. Medicine dragged onto the held pouch and syringes onto a held syringe gun still go into it, and saw surgery's double-click is never taken for a pickup. With a utility arm and a medic arm worn together, only the arm in the way stows. Not run in game yet.
 - Docs: deconstructing or selling an arm destroys what its pouch and syringe gun hold (by the game's code), not leaving it on the floor.
 
+### Diver's Arm
+
+- **Diver's Arm**, a new arm prosthetic that looks like the DLC's Harpoon Gun Arm, tinted pale teal, with a hand: four modes, bare hand, harpoon gun (the DLC harpoon arm's own gun), diving knife and handheld sonar (battery-powered, as the vanilla one). It has the arm light, automatic hand and the tool wheel. Not run in game yet.
+- Made at a regular fabricator from one Harpoon Gun Arm, one diving knife and one handheld sonar (no research, no skill), deconstructed into one Harpoon Gun Arm. No store sells it; its base price is 1000. It never spawns as loot.
+- With Mining Sonar Plus enabled, the arm's sonar is that mod's handheld sonar.
+- **Automatic hand** leaves the tool out when another mod's pickup retry has already put the item in your hands (works alongside another mod that retries pickups).
+
 ### Tool wheel
 
 - **Tool wheel** (needs Lua For Barotrauma on your own game). A tap of an arm's mode key still cycles, now on release; holding it opens a wheel around the cursor to pick any mode directly (and, in single player, switch the light). It works for every arm prosthetic with several modes: the utility arm, the medic arms, the DLC's arm blade and other mods' arms. `Lua/armwheel.lua` is written to be shared unchanged with other arm mods (newest copy wins). Multiplayer is not confirmed in game.

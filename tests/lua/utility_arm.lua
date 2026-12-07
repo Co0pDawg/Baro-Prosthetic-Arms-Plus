@@ -1,4 +1,4 @@
--- Unit tests for the upgrade step and auto hand (utility and medic arms): one suite of
+-- Unit tests for the upgrade step and auto hand (utility, medic and Diver's arms): one suite of
 -- tests/run_tests.lua, run on a plain Lua interpreter from the repo root:
 --   lua tests/run_tests.lua            (Lua 5.2+; written to 5.2 semantics like the mod)
 -- Loads the real Lua/Autorun/init.lua (which loads Lua/core.lua, Lua/autohand.lua and Lua/saw.lua)
@@ -2069,13 +2069,130 @@ scenario("the upgrade step ignores medic arms, worn or not, at load and when cre
     eq("no unexpected-item line", count_printed("unexpected item"), 0)
 end)
 
-scenario("auto hand serves exactly the package's four arms", function()
+-- Auto hand on the Diver's Arm ----------------------------------------------------------------------
+
+local DIVER_ID = "diverarmprosthetic"
+local DIVER_TOOLS = { "diverarm_harpoongun", "diverarm_knife", "diverarm_sonar" }
+local DIVER_SLOTS = table.concat(DIVER_TOOLS, ",")
+local GUN, KNIFE, SONAR = 1, 2, 3 -- the Diver's Arm's tool slots (modes)
+
+-- A Diver's Arm (Items/diverarm.xml) holding its three tools, stuck in the hand as SwappableProsthetic
+-- makes them, with its two lights and its tick box among its components.
+local function new_diver_arm()
+    local extra = { { Name = "LightComponent" }, { Name = "LightComponent" }, { Name = "CustomInterface" } }
+    local arm = new_arm(DIVER_ID, DIVER_TOOLS, { capacity = 3, components = extra })
+    for i = 1, 3 do arm.OwnInventory.slots[i].stuck = true end
+    return arm
+end
+
+-- A player wearing a Diver's Arm on the left with the tool in `slot` out, in single player.
+local function setup_diver_hand(slot, opts)
+    opts = opts or {}
+    load_mod(opts)
+    local wearer = new_character({ player = opts.player, bot = opts.bot, any_full = opts.any_full })
+    local arm = new_diver_arm()
+    wear(wearer, arm, "Left")
+    if slot then hold(wearer, arm, slot, "Left") end
+    world.controlled = wearer
+    return wearer, arm
+end
+
+for slot = 1, 3 do
+    local tool = DIVER_TOOLS[slot]
+    scenario(DIVER_ID .. ": a crate picked with the " .. tool .. " out is stowed, retried, and comes back", function()
+        local wearer, arm = setup_diver_hand(slot)
+        local crate, pickable = new_pickup("metalcrate", CRATE_SLOTS)
+        eq("the pickup succeeds", pick(wearer, pickable), true)
+        eq("tried twice (original and retry)", world.pick_calls, 2)
+        eq("stowed once", world.stow_calls, 1)
+        check("the crate is in both hands", wearer.Inventory.limbs.LeftHand == crate and wearer.Inventory.limbs.RightHand == crate)
+        eq("the tool is inside the arm", slot_ids(arm), DIVER_SLOTS)
+        eq("one switch-back pending", pending_switch_backs(), 1)
+        tick(1)
+        eq("still carrying: no switch-back", in_hand(wearer, "Left"), "metalcrate")
+        put_down(crate)
+        tick(0.3)
+        eq("the tool is back in the hand", in_hand(wearer, "Left"), tool)
+        eq("nothing pending", pending_switch_backs(), 0)
+    end)
+end
+
+scenario(DIVER_ID .. ": a wearer who chose a mode meanwhile gets no switch-back", function()
+    local wearer, arm = setup_diver_hand(SONAR)
+    local crate, pickable = new_pickup("metalcrate", CRATE_SLOTS)
+    pick(wearer, pickable)
+    put_down(crate)
+    hold(wearer, arm, KNIFE, "Left")
+    tick(0.3)
+    eq("forgotten", pending_switch_backs(), 0)
+    eq("the knife the wearer chose stays", in_hand(wearer, "Left"), "diverarm_knife")
+end)
+
+scenario(DIVER_ID .. ": patch B: a spear dragged onto the held gun stays for the gun, other items do not", function()
+    local wearer = setup_diver_hand(GUN)
+    -- The harpoon gun's container takes harpoonammo, and a flashlight in its sub-slot.
+    give_tag_container(wearer.Inventory.limbs.LeftHand, { "harpoonammo", "flashlight" })
+    wearer.Inventory.AttemptToFreeHandsFor(new_pickup("spear", ONE_HANDED, "smallitem,harpoonammo"), false)
+    eq("no stow for a spear", world.stow_calls, 0)
+    eq("the gun stays in hand", in_hand(wearer, "Left"), "diverarm_harpoongun")
+    wearer.Inventory.AttemptToFreeHandsFor(new_pickup("wrench", ONE_HANDED, "smallitem,tool"), false)
+    eq("a wrench the gun cannot take stows it", world.stow_calls, 1)
+    eq("stowed", in_hand(wearer, "Left"), "-")
+end)
+
+scenario(DIVER_ID .. ": patch B: a battery dragged onto the held sonar stays for the sonar, other items do not", function()
+    local wearer = setup_diver_hand(SONAR)
+    give_tag_container(wearer.Inventory.limbs.LeftHand, { "mobilebattery" })
+    wearer.Inventory.AttemptToFreeHandsFor(new_pickup("batterycell", ONE_HANDED, "smallitem,mobilebattery"), false)
+    eq("no stow for a battery", world.stow_calls, 0)
+    eq("the sonar stays in hand", in_hand(wearer, "Left"), "diverarm_sonar")
+    wearer.Inventory.AttemptToFreeHandsFor(new_pickup("spear", ONE_HANDED, "smallitem,harpoonammo"), false)
+    eq("a spear the sonar cannot take stows it", world.stow_calls, 1)
+end)
+
+scenario(DIVER_ID .. ": a bot wearer is left alone", function()
+    local wearer = setup_diver_hand(KNIFE, { player = false, bot = true })
+    local _, pickable = new_pickup("metalcrate", CRATE_SLOTS)
+    eq("fails as in vanilla", pick(wearer, pickable), false)
+    eq("no stow", world.stow_calls, 0)
+    eq("the knife stays in the hand", in_hand(wearer, "Left"), "diverarm_knife")
+end)
+
+-- Another mod's After-patch on Pickable.OnPicked (with its own retry) may run before this one: its
+-- retry already put the item in the picker's hands while OriginalReturnValue is still false.
+scenario("patch A: an item another mod's retry already put in the picker's inventory is left alone", function()
+    local wearer, arm = setup_diver_hand(GUN, { any_full = true })
+    local item = new_item("wrench")
+    local pickable = { Name = "Holdable", Item = item, AllowedSlots = ONE_HANDED }
+    pickable.OnPicked = function(picker, pick_stack, play_sound)
+        world.pick_calls = world.pick_calls + 1
+        return call_patched(PICKED, pickable, { picker = picker, pickDroppedStack = pick_stack, playSound = play_sound },
+            function()
+                -- The other mod's retry: the item lands in the free right hand; the original failed.
+                wearer.Inventory.limbs.RightHand = item
+                item.ParentInventory = picker.Inventory
+                return false
+            end)
+    end
+    item.Components = { pickable }
+    eq("the original result stands", pick(wearer, pickable), false)
+    eq("no retry", world.pick_calls, 1)
+    eq("no stow", world.stow_calls, 0)
+    eq("result not replaced", world.replaced, 0)
+    eq("the gun stays out", in_hand(wearer, "Left"), "diverarm_harpoongun")
+    eq("the item stays where the other mod put it", in_hand(wearer, "Right"), "wrench")
+    eq("nothing pending", pending_switch_backs(), 0)
+    eq("the arm is untouched", slot_ids(arm), "-,diverarm_knife,diverarm_sonar")
+end)
+
+scenario("auto hand serves exactly the package's five arms", function()
     load_mod()
     local ids = {}
     for id in pairs(ProstheticArmsPlus.AutoHand.ARM_TOOLS) do ids[#ids + 1] = id end
     table.sort(ids)
     eq("the arms", table.concat(ids, ","),
-        "medicarmprosthetic,medicarmprosthetic_advanced,utilityarmprosthetic,utilityarmprosthetic_damaged")
+        "diverarmprosthetic,medicarmprosthetic,medicarmprosthetic_advanced,utilityarmprosthetic,utilityarmprosthetic_damaged")
+    eq("the Diver's Arm's tools", table.concat(ProstheticArmsPlus.AutoHand.ARM_TOOLS.diverarmprosthetic, ","), DIVER_SLOTS)
     eq("the utility arm's tools", table.concat(ProstheticArmsPlus.AutoHand.ARM_TOOLS.utilityarmprosthetic, ","), FIVE_IN_ORDER)
     eq("the advanced arm's tools", table.concat(ProstheticArmsPlus.AutoHand.ARM_TOOLS.medicarmprosthetic_advanced, ","),
         medic_slots("medicarmprosthetic_advanced"))

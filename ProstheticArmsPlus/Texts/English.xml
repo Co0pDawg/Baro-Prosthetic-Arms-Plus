@@ -23,6 +23,17 @@
   <armwheel.medicarmprosthetic_advanced.mode1>Bone Saw</armwheel.medicarmprosthetic_advanced.mode1>
   <armwheel.medicarmprosthetic_advanced.mode2>Advanced Syringe Gun</armwheel.medicarmprosthetic_advanced.mode2>
   <armwheel.medicarmprosthetic_advanced.mode3>Medicine Pouch</armwheel.medicarmprosthetic_advanced.mode3>
+  <entityname.diverarmprosthetic>Diver's Arm Prosthetic</entityname.diverarmprosthetic>
+  <entitydescription.diverarmprosthetic>A harpoon gun arm rebuilt with a working hand, a built in harpoon gun, diving knife and handheld sonar.</entitydescription.diverarmprosthetic>
+  <entityname.diverarm_harpoongun>Diver's Arm (Harpoon Gun)</entityname.diverarm_harpoongun>
+  <entitydescription.diverarm_harpoongun>The built-in harpoon gun of a diver's arm prosthetic. Load it with spears.</entitydescription.diverarm_harpoongun>
+  <entityname.diverarm_knife>Diver's Arm (Diving Knife)</entityname.diverarm_knife>
+  <entitydescription.diverarm_knife>The built-in diving knife of a diver's arm prosthetic.</entitydescription.diverarm_knife>
+  <entityname.diverarm_sonar>Diver's Arm (Sonar)</entityname.diverarm_sonar>
+  <entitydescription.diverarm_sonar>The built-in handheld sonar of a diver's arm prosthetic. Runs on a battery cell.</entitydescription.diverarm_sonar>
+  <armwheel.diverarmprosthetic.mode1>Harpoon Gun</armwheel.diverarmprosthetic.mode1>
+  <armwheel.diverarmprosthetic.mode2>Diving Knife</armwheel.diverarmprosthetic.mode2>
+  <armwheel.diverarmprosthetic.mode3>Sonar</armwheel.diverarmprosthetic.mode3>
   <!-- The DLC's arm description names three tools; this lists all five (DLC Content/Texts/English/EnglishDLCFinal.xml). -->
   <Override>
     <entitydescription.utilityarmprosthetic>An arm prosthetic with a built in wrench, screwdriver, welding tool, plasma cutter and crowbar.</entitydescription.utilityarmprosthetic>

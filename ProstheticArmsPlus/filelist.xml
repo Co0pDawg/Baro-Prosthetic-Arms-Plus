@@ -2,5 +2,6 @@
 <contentpackage name="Prosthetic Arms Plus" corepackage="false" modversion="1.0.0" gameversion="1.15.34.1" altnames="Utility Arm Plus,Medic Arm">
   <Item file="%ModDir%/Items/utilityarm.xml" />
   <Item file="%ModDir%/Items/medicarm.xml" />
+  <Item file="%ModDir%/Items/diverarm.xml" />
   <Text file="%ModDir%/Texts/English.xml" />
 </contentpackage>

@@ -194,13 +194,20 @@ OVERRIDE_IDS: tuple[str, ...] = ()
 Defined = Mapping[str, tuple[str, ET.Element, bool]]
 
 
-def check_arm(arm: ET.Element, label: str, tools: Sequence[str]) -> Iterator[str]:
+def check_arm(
+    arm: ET.Element,
+    label: str,
+    tools: Sequence[str],
+    hidden_modes: Sequence[int] = HIDDEN_HAND_MODES,
+) -> Iterator[str]:
     """Yield the arm problems: one container, capacity, Wearables and modes.
 
     Args:
         arm: One of the mod's arm items.
         label: How to name the arm in messages.
         tools: The arm's tool ids in mode order.
+        hidden_modes: The modes whose hand sprite is the 1x1 sprite that hides the hand
+            (the medic arms': 1 and 2; the Diver's Arm uses this check too).
     """
     containers = children(arm, "ItemContainer")
     if len(containers) != 1:
@@ -279,13 +286,13 @@ def check_arm(arm: ET.Element, label: str, tools: Sequence[str]) -> Iterator[str
                     f'has targetitemcomponent="{target}", want SwappableProsthetic'
                 )
             hidden = parse_ints(attr(sprite, "sourcerect"), 4) == HIDE_RECT
-            if hidden != (mode in HIDDEN_HAND_MODES):
-                want = "hides" if mode in HIDDEN_HAND_MODES else "shows"
+            if hidden != (mode in hidden_modes):
+                want = "hides" if mode in hidden_modes else "shows"
                 yield (
                     f"{label}: Wearable[{position}] mode {mode} sprite has sourcerect "
                     f'"{attr(sprite, "sourcerect")}"; the hand {want} in this mode '
                     f"(the 1x1 sprite {HIDE_RECT} hides it in modes "
-                    f"{list(HIDDEN_HAND_MODES)})"
+                    f"{list(hidden_modes)})"
                 )
         extra = len(sprites) - len(forearms) - sum(
             1 for m in modes if m is not None and 0 <= m <= len(ids)

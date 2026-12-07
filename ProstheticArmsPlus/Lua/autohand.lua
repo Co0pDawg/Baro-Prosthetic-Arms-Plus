@@ -1,7 +1,7 @@
 -- Prosthetic Arms Plus auto hand: when the wearer of one of the package's arms (AH.ARM_TOOLS: the
--- utility arms and the medic arms) picks something up that needs the arm's hand while one of the
--- arm's tools is in it, the tool is stowed so the pickup works, and it goes back to the hand once
--- that hand is free again. Loaded by Lua/Autorun/init.lua after Lua/core.lua (it uses
+-- utility arms, the medic arms and the Diver's Arm) picks something up that needs the arm's hand
+-- while one of the arm's tools is in it, the tool is stowed so the pickup works, and it goes back to
+-- the hand once that hand is free again. Loaded by Lua/Autorun/init.lua after Lua/core.lua (it uses
 -- UAP.ALL_TOOLS, UAP.identifier_of, UAP.to_array, UAP.swappable_of and UAP.SIDES); its state is
 -- ProstheticArmsPlus.AutoHand.
 --
@@ -15,7 +15,8 @@
 -- never dropped or removed: it deletes itself one second after leaving every inventory.
 --
 -- Patch A (single player and server): after a failed Pickable.OnPicked by a player, stow and retry
---   once; a retry that still fails puts the tools straight back.
+--   once; a retry that still fails puts the tools straight back. An item already in the picker's
+--   inventory (another mod's After-patch retried the pickup first) is left alone.
 -- Patch B (single player only; registered on a multiplayer client too, but it does nothing in
 --   multiplayer): before an unforced AttemptToFreeHandsFor for the local player's own character, the
 --   arms whose tool holds a hand the item needs stow it.
@@ -41,6 +42,7 @@ AH.ARM_TOOLS = {
     utilityarmprosthetic_damaged = UAP.ALL_TOOLS,
     medicarmprosthetic = { "medicarm_bonesaw", "medicarm_syringegun", "medicarm_pouch" },
     medicarmprosthetic_advanced = { "medicarm_bonesaw", "medicarm_advancedsyringegun", "medicarm_pouch" },
+    diverarmprosthetic = { "diverarm_harpoongun", "diverarm_knife", "diverarm_sonar" },
 }
 AH.CHECK_INTERVAL = 0.25 -- seconds between switch-back checks
 AH.PUT_TRIES = 3 -- failed attempts to put a tool back before the switch-back is given up
@@ -169,8 +171,9 @@ local function hand_sets(slots)
 end
 
 -- True when the item can go into the tool itself (an oxygen tank into the cutter, a fuel tank into the
--- welder, syringes into either medic arm's gun, medicine into the pouch). Dropped on the tool's hand
--- slot, vanilla then puts it into the tool still in that hand (Inventory.cs:633-643 -> Item.Combine
+-- welder, syringes into either medic arm's gun, medicine into the pouch, spears into the Diver's
+-- Arm's harpoon gun, a battery into its sonar). Dropped on the tool's hand slot, vanilla then puts
+-- it into the tool still in that hand (Inventory.cs:633-643 -> Item.Combine
 -- -> ItemContainer.Combine, ItemContainer.cs:857-876) or swaps it with the one inside
 -- (Inventory.cs:650-658), so that tool must stay in the hand. CanBeContained(Item) asks whether any
 -- slot's Containable takes the item, excluded tags first (ItemContainer.cs:568-572,
@@ -276,6 +279,12 @@ function AH.retry_pick(instance, ptable)
     if picker == nil or picker.IsPlayer ~= true then return nil end -- players only: not bots, not pets
     local item = instance.Item
     if is_hand_locker(item) then return nil end
+    -- Already the picker's: another mod's After-patch on OnPicked ran first and its own retry put the
+    -- item in the picker's inventory, while OriginalReturnValue is still false. A successful OnPicked
+    -- leaves the item there (Pickable.cs:173-176, TryPutItemWithAutoEquipCheck), hand slot or not, so
+    -- nothing is stowed for it. Compared by ID, as everywhere in this file.
+    local parent = item.ParentInventory
+    if parent ~= nil and parent.Owner ~= nil and parent.Owner.ID == picker.ID then return nil end
     -- Free one set of hands at a time (see hand_sets) and retry after each set that stowed a tool.
     local stowed = {}
     for _, hands in ipairs(hand_sets(UAP.to_array(instance.AllowedSlots))) do

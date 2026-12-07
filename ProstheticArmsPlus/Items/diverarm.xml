@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Items>
+  <!--
+    Diver's Arm. A new item (no override), built like medicarmprosthetic_advanced (Items/medicarm.xml) and looking
+    like the Home & Harbor DLC's Harpoon Gun Arm, prostheticharpoongun (DLC Content/Items/Prosthetics/Prosthetics.xml:
+    605-636): its item sprite, inventory icon, Body and forearm Wearable sprite, tinted pale teal 165,215,205,255 so
+    it tells apart from the DLC arm and from the medic arms (pale green 185,225,195, pale blue 195,205,240).
+    tests/check_xml.py pins those parts against the installed DLC arm.
+    The DLC arm is locked in gun mode with no hand (<SwappableProsthetic ForceMode="1"/>, DLC :635); this arm has a
+    plain SwappableProsthetic, so mode 0 is a bare hand. Modes: 0 bare hand, then one per spawnwithid id in order:
+    1 harpoon gun, 2 diving knife, 3 handheld sonar.
+    Hand sprites: the DLC harpoon arm has none (its hand is the 1x1 sprite). Modes 0, 2 and 3 show the arm blade's
+    bare hand ("Armblade Hand Extended", DLC :257), the one the medic arms use: the harpoon forearm is dark grey
+    metal, and of the DLC's two hand sprites this grey one matches it (the other, 124,147, belongs to the rusty
+    crude forearm). The hand is drawn on the hand limb, so it sits where the medic arms' hand sits (TESTING.md).
+    Mode 1 hides the hand as the DLC harpoon arm does (the 1x1 sprite); the gun is mounted the DLC arm's way.
+    Arm light and tick box: identical to the medic arms' (see medicarm.xml for how they work).
+    No PreferredContainer has a spawnprobability or an amount, so the arm never spawns as loot.
+    Price: base price 1000 (the DLC arm's 900 + the diving knife's 29 + the handheld sonar's 150, rounded down),
+    sold="false" and no store entry, so no store sells it (PriceInfo.cs:140, 174).
+    Fabricate: at a regular fabricator from one Harpoon Gun Arm, one diving knife and one handheld sonar, no
+    requiresrecipe and no skill (the DLC arm's own recipe has none). A RequiredItem by identifier matches only that
+    identifier (ItemPrefab.cs:167-170), so the crude harpoon arms (prostheticharpoongun_crude and its mincer
+    variant, other identifiers) cannot stand in for the DLC arm. Ingredients must be at full condition
+    (ItemPrefab.cs:322-323). Deconstruct: one Harpoon Gun Arm (the knife and sonar are not returned).
+  -->
+  <Item identifier="diverarmprosthetic" category="Weapon,Diving" tags="smallitem,prosthetic,multimodeprosthetic,weapon" scale="0.55" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_heavy" InventoryIconColor="165,215,205,255" SpriteColor="165,215,205,255">
+    <PreferredContainer primary="divingcab" secondary="armcab,outpostcrewcabinet" />
+    <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="7,2" />
+    <Sprite name="Crude Harpoon Gun" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="64,360,182,27" origin="0.5,0.5" depth="0.6"/>
+    <Body width="180" height="20" density="15" />
+    <Price baseprice="1000" sold="false"/>
+    <Fabricate suitablefabricators="fabricator" requiredtime="20">
+      <RequiredItem identifier="prostheticharpoongun" />
+      <RequiredItem identifier="divingknife" />
+      <RequiredItem identifier="handheldsonar" />
+    </Fabricate>
+    <Deconstruct time="15">
+      <Item identifier="prostheticharpoongun" />
+    </Deconstruct>
+    <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
+      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,73" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.4">
+        <LightComponent range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+          <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+          <StatusEffect type="OnNotContained" targettype="This" IsOn="false"/>
+        </LightComponent>
+      </Sprite>
+      <!-- the arm blade's bare hand, shown in modes 0, 2 and 3 -->
+      <Sprite name="Diver's Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+        <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <!-- just hides the hand, as the DLC harpoon arm does; the held diverarm_harpoongun draws itself -->
+      <Sprite name="Diver's Arm Harpoon Gun" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="LeftHand" hidelimb="true" hideotherwearables="true">
+        <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Knife" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+        <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Sonar" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+        <Conditional mode="3" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+    </Wearable>
+    <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
+      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,73" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.4">
+        <LightComponent range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+          <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+          <StatusEffect type="OnNotContained" targettype="This" IsOn="false"/>
+        </LightComponent>
+      </Sprite>
+      <Sprite name="Diver's Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+        <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Harpoon Gun" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="RightHand" hidelimb="true" hideotherwearables="true">
+        <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Knife" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+        <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Sonar" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+        <Conditional mode="3" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+    </Wearable>
+    <!-- The only ItemContainer: the arm treats every contained item as a switchable tool. -->
+    <ItemContainer capacity="3" maxstacksize="1" locked="true" drawinventory="false" showcontainedstateindicator="false" removecontaineditemsondeconstruct="true" SpawnWithIdOnce="true" spawnwithid="diverarm_harpoongun,diverarm_knife,diverarm_sonar" allowdraganddrop="false" allowswappingcontaineditems="false"/>
+    <CustomInterface canbeselected="false" drawhudwhenequipped="true" allowuioverlap="true">
+      <GuiFrame relativesize="0.16,0.15" anchor="CenterLeft" pivot="BottomLeft" relativeoffset="0.006,-0.05" style="ItemUI"/>
+      <TickBox text="medicarm.light" targetitemcomponent="LightComponent" propertyname="IsOn" ContinuousSignal="false" GetValueInterval="1"/>
+    </CustomInterface>
+    <SwappableProsthetic>
+      <SwapSound file="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/OTHER_prostheticToolSwitch.ogg" range="500"/>
+    </SwappableProsthetic>
+  </Item>
+
+  <!--
+    Mode 1: the arm's harpoon gun, a copy of the DLC arm's own gun prostheticharpoongun_harpoongun (DLC :637-660):
+    a variant of the vanilla harpoongun with the same ClearAll, inventory icon, sprite (the DLC atlas), RangedWeapon
+    (its empty RequiredSkill removes the harpoon gun's weapons 30 requirement, so it aims as the DLC arm's does),
+    one-handed Holdable (handle -45,0, holdpos 80,-55, aimpos 80,-20) and spear ItemContainer (HideItems, and the
+    flashlight SubContainer's itempos). tests/check_xml.py pins these parts against the installed DLC gun.
+    It keeps the harpoon gun's spear container (6 spears, harpoonammo) and RequiredItems, so it loads and fires as
+    the DLC arm's gun does. Differences from the DLC gun: no nameidentifier (it has its own name), and the house
+    Remove effect (delay="1", as every tool of this mod). The harpoon gun's Body has no radius to zero.
+  -->
+  <Item identifier="diverarm_harpoongun" variantof="harpoongun" hideinmenus="true">
+    <ClearAll>
+      <PreferredContainer/>
+      <Deconstruct/>
+      <Fabricate/>
+      <Price/>
+      <Quality/>
+      <Upgrade/>
+      <SkillRequirementHint />
+    </ClearAll>
+    <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="7,2" />
+    <Sprite name="Prosthetic Harpoon Gun" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="64,360,182,27" origin="0.5,0.5"/>
+    <RangedWeapon AIHoldAimTimer="5" CombatPriority="45">
+      <RequiredSkill />
+    </RangedWeapon>
+    <Holdable slots="RightHand,LeftHand" handle1="-45,0" handle2="-45,0" holdpos="80,-55" aimpos="80,-20" />
+    <ItemContainer HideItems="true">
+      <SubContainer>
+        <Containable itempos="18,0" />
+      </SubContainer>
+    </ItemContainer>
+    <ItemComponent>
+      <StatusEffect type="OnNotContained" targettype="This" delay="1">
+        <Remove />
+      </StatusEffect>
+    </ItemComponent>
+  </Item>
+
+  <!--
+    Mode 2: the arm's diving knife. A variant of the vanilla divingknife (Content/Items/Weapons/weapons.xml), so it
+    keeps its MeleeWeapon, Attack, sprite, inventory icon and Body. Held in the visible hand exactly like a normal
+    diving knife: the knife's own scale 0.5 and MeleeWeapon handle1 -10,0, holdangle 30 and aimpos 50,0 are kept.
+    A MeleeWeapon's handle is in drawn pixels (not scaled with the item, MeleeWeapon.cs:206-276), so keeping the
+    scale and the handle together keeps the grip where vanilla has it: sprite point (13, 8) of the 66x16 knife.
+    It hits with its Body (MeleeWeapon.cs:38, 140-144): the knife's own 65x15 box, the size of the blade sprite.
+    Only the slots change: "Any,RightHand,LeftHand" loses Any. The knife's Body has no radius to zero.
+  -->
+  <Item identifier="diverarm_knife" variantof="divingknife" hideinmenus="true">
+    <ClearAll>
+      <PreferredContainer/>
+      <Deconstruct/>
+      <Fabricate/>
+      <Price/>
+      <Quality/>
+      <Upgrade/>
+    </ClearAll>
+    <MeleeWeapon slots="RightHand,LeftHand"/>
+    <ItemComponent>
+      <StatusEffect type="OnNotContained" targettype="This" delay="1">
+        <Remove />
+      </StatusEffect>
+    </ItemComponent>
+  </Item>
+
+  <!--
+    Mode 3: the arm's handheld sonar. A variant of handheldsonar (Content/Items/Tools/tools.xml:641), so it keeps the
+    Sonar (drawn while equipped: a hand slot is not an Any slot, CharacterHUD.cs:649-670), its ping sound and HUD,
+    and the battery ItemContainer (one mobilebattery): it pings, shows and drains a battery as the vanilla sonar
+    does while it is out. A battery goes in by drag onto the held sonar, as a tank onto the utility arm's held
+    cutter (Inventory.cs:633-658 -> ItemContainer.Combine); auto hand never stows the sonar for an item it can hold.
+    It has no CustomInterface and is not selectable (characterusable="false"), so it never takes the arm's mode keys
+    (client SwappableProsthetic.cs:78-86 yields them only to a selected item's CustomInterface with a fire-mode key).
+    A variant inherits the active handheldsonar, so with Mining Sonar Plus on it gets that mod's sonar (README.md).
+    Only the slots change ("Any,RightHand,LeftHand" loses Any) and the grip moves one sprite pixel: vanilla's
+    handle1 -25,0 is one pixel past the 48 px sprite's left edge; -24,0 is on it (0.5 drawn px at scale 0.5).
+    damagedbymonsters="false": the vanilla sonar (health 10) is removed when it breaks (its OnBroken Remove), and
+    the arm spawns its tools once (SpawnWithIdOnce), so a broken sonar would leave the arm without one for good.
+    The sonar's Body has no radius to zero.
+  -->
+  <Item identifier="diverarm_sonar" variantof="handheldsonar" hideinmenus="true" damagedbymonsters="false">
+    <ClearAll>
+      <PreferredContainer/>
+      <Deconstruct/>
+      <Fabricate/>
+      <Price/>
+      <Upgrade/>
+    </ClearAll>
+    <Holdable slots="RightHand,LeftHand" handle1="-24,0"/>
+    <ItemComponent>
+      <StatusEffect type="OnNotContained" targettype="This" delay="1">
+        <Remove />
+      </StatusEffect>
+    </ItemComponent>
+  </Item>
+</Items>

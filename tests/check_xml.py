@@ -7,12 +7,12 @@ Usage (from the repo root)::
 The install comes from ``--game-dir``, else the ``BAROTRAUMA_DIR`` environment
 variable, else ``D:/Steam Library/steamapps/common/Barotrauma``. ``mod_dir``
 defaults to the ``ProstheticArmsPlus`` folder next to this script's folder.
-``--only utility-arm`` or ``--only medic-arm`` runs one arm's rules on a package that
-holds only that arm, without the bundle checks.
+``--only utility-arm``, ``--only medic-arm`` or ``--only diver-arm`` runs one arm's
+rules on a package that holds only that arm, without the bundle checks.
 
 The engine (how the game reads the files) is ``checks/engine.py``; each arm's rules
-are ``checks/utility_arm.py`` and ``checks/medic_arm.py``. Checks, against the real
-game and Home & Harbor DLC files:
+are ``checks/utility_arm.py``, ``checks/medic_arm.py`` and ``checks/diver_arm.py``.
+Checks, against the real game and Home & Harbor DLC files:
 
 1. every mod XML file parses, every filelist content entry has a ``file`` that
    exists, the filelist registers at least one Item file, every Item file is in the
@@ -35,12 +35,15 @@ game and Home & Harbor DLC files:
    twice, and every ``<Override>`` text key replaces a key the DLC's English texts
    define;
 6. the utility arm's rules (``checks/utility_arm.py``: drift against the installed
-   DLC arm, modes, the tools, the plasma flame) and the medic arms' rules
-   (``checks/medic_arm.py``: the arms, their tools, the advanced arm, the light);
+   DLC arm, modes, the tools, the plasma flame), the medic arms' rules
+   (``checks/medic_arm.py``: the arms, their tools, the advanced arm, the light, which
+   the utility arm carries too) and the Diver's Arm's rules (``checks/diver_arm.py``:
+   the arm, its look against the DLC harpoon arm, its recipe and price, its light, its
+   gun against the DLC arm's gun, its knife and sonar);
 7. the bundle: the filelist is named ``Prosthetic Arms Plus``, lists the old package
    names ``Utility Arm Plus`` and ``Medic Arm`` in ``altnames`` (comma-separated and
    trimmed, XMLExtensions.cs:316, ContentPackage.cs:444-445, matched exactly,
-   :546), and registers both item files and the text file;
+   :546), and registers the three item files and the text file;
 8. installed XML files that cannot be read, and registered Item files that are
    missing, are named in the output; the run fails when one of them is a file these
    checks need (Vanilla.xml, a DLC filelist, either prosthetics XML, tools.xml).
@@ -57,7 +60,7 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from checks import medic_arm, utility_arm
+from checks import diver_arm, medic_arm, utility_arm
 from checks.engine import (  # noqa: F401  (re-exported for the tests)
     DEFAULT_GAME_DIR,
     DLC_NAME,
@@ -90,6 +93,7 @@ ALT_NAMES = ("Utility Arm Plus", "Medic Arm")
 REGISTERED_FILES = (
     ("Item", "%ModDir%/Items/utilityarm.xml"),
     ("Item", "%ModDir%/Items/medicarm.xml"),
+    ("Item", "%ModDir%/Items/diverarm.xml"),
     ("Text", "%ModDir%/Texts/English.xml"),
 )
 
@@ -117,7 +121,10 @@ UTILITY_ARM = Part(
 MEDIC_ARM = Part(
     "medic-arm", medic_arm.REQUIRED_IDS, medic_arm.OVERRIDE_IDS, medic_arm.check_part
 )
-PARTS = (UTILITY_ARM, MEDIC_ARM)
+DIVER_ARM = Part(
+    "diver-arm", diver_arm.REQUIRED_IDS, diver_arm.OVERRIDE_IDS, diver_arm.check_part
+)
+PARTS = (UTILITY_ARM, MEDIC_ARM, DIVER_ARM)
 
 
 def check_package(
@@ -133,7 +140,7 @@ def check_package(
         game_dir: The Barotrauma install folder.
         mod_dir: The content package folder (holds filelist.xml).
         index: The game index from :func:`build_game_index`.
-        parts: The arms whose rules run (default: both).
+        parts: The arms whose rules run (default: all three).
         bundle: Whether to run the bundle checks (check 7).
 
     Returns:

@@ -1,9 +1,9 @@
--- Prosthetic Arms Plus: the arms, their tools, the medic arms' light and the texts are XML. This one
+-- Prosthetic Arms Plus: the arms, their tools, the arm light and the texts are XML. This one
 -- start-up file loads four Lua features; without LuaCs the rest of the mod works:
 --   * the upgrade step (Lua/core.lua): utility arms that existed before the mod was enabled get the
 --     plasma cutter and crowbar (new arms get all five tools from the XML);
---   * auto hand (Lua/autohand.lua): picking up something that needs a utility arm's hand stows the
---     arm's tool, and the tool comes back when that hand is free;
+--   * auto hand (Lua/autohand.lua): picking up something that needs the hand of one of the package's
+--     arms stows the arm's tool, and the tool comes back when that hand is free;
 --   * saw surgery (Lua/saw.lua): with the health window open, a double-click on a medic arm's saw in
 --     its hand slot applies it like a vanilla bone saw;
 --   * the tool wheel (Lua/armwheel.lua, shared unchanged with other arm mods, global ArmWheel): hold

@@ -6,10 +6,11 @@ A Barotrauma mod for the Home & Harbor DLC's arm prosthetics:
 
 - the DLC's **Utility Arm** gets two more tools, a **plasma cutter** and a **crowbar**;
 - a new **Medic Arm**, with a **bone saw**, a **syringe gun** and a **medicine pouch**, and the **Advanced Medic Arm**, made from a Medic Arm and an advanced syringe gun, with the advanced syringe gun instead;
+- a new **Diver's Arm**, made from the DLC's Harpoon Gun Arm, a diving knife and a handheld sonar: the harpoon arm with a hand, and a **harpoon gun**, a **diving knife** and a **handheld sonar**;
 - every arm of the mod, the utility arm included, has a battery-free [light](#arm-light);
 - with LuaCs: [arms from an existing save](#arms-from-an-existing-save) get the utility arm's new tools, an [automatic hand](#automatic-hand) on every arm of the mod, [surgery with the medic arm's saw](#surgery-with-the-medic-arms-saw), and a [tool wheel](#tool-wheel) to pick any arm's mode directly.
 
-**Tested in game:** the utility arm part was played through on Barotrauma 1.15.34.1 in single player, with no issues found; multiplayer has not been played yet. The medic arm part was run in game once: that build showed one fault, the bone saw floating past the end of the arm, which this version fixes. The first tool wheel was run once in single player on a Medic Arm: holding the key opened it and a mode could be picked. The new saw placement, the Advanced Medic Arm and its always-on health scanner, the hidden hand in syringe gun mode, the arm light (on the medic arms and on the utility arm), the automatic hand on the medic arms and the new look of the tool wheel have not been run in game yet. [TESTING.md](TESTING.md) is the in-game check list.
+**Tested in game:** the utility arm part was played through on Barotrauma 1.15.34.1 in single player, with no issues found; multiplayer has not been played yet. The medic arm part was run in game once: that build showed one fault, the bone saw floating past the end of the arm, which this version fixes. The first tool wheel was run once in single player on a Medic Arm: holding the key opened it and a mode could be picked. The new saw placement, the Advanced Medic Arm and its always-on health scanner, the hidden hand in syringe gun mode, the arm light (on the medic arms and on the utility arm), the automatic hand on the medic arms, the new look of the tool wheel and the whole Diver's Arm have not been run in game yet. [TESTING.md](TESTING.md) is the in-game check list.
 
 ## The arms
 
@@ -18,6 +19,7 @@ A Barotrauma mod for the Home & Harbor DLC's arm prosthetics:
 | **Utility Arm** (the DLC's, changed by this mod) | 0 bare hand, 1 screwdriver, 2 wrench, 3 welding tool, 4 **plasma cutter**, 5 **crowbar** |
 | **Medic Arm** (new) | 0 bare hand, 1 **bone saw**, 2 **syringe gun**, 3 **medicine pouch** |
 | **Advanced Medic Arm** (new) | 0 bare hand, 1 **bone saw**, 2 **advanced syringe gun**, 3 **medicine pouch** |
+| **Diver's Arm** (new) | 0 bare hand, 1 **harpoon gun**, 2 **diving knife**, 3 **handheld sonar** |
 
 You switch modes with an arm's mode keys, as with the DLC arms: the previous and next fire mode keys, one key for each arm. With LuaCs you can also hold the key to pick a mode from the [tool wheel](#tool-wheel). An arm's tools are part of the arm: you can't drop or sell them, and they disappear if they ever end up outside the arm.
 
@@ -58,14 +60,15 @@ The console (F3) shows `[ProstheticArmsPlus] utilityarmprosthetic #<id>: added p
 
 ## Automatic hand
 
-With LuaCs, every arm of the mod (the Utility Arm and the DLC's worn utility arm, the Medic Arm and the Advanced Medic Arm) gets out of the way when you pick something up. If you try to pick up something that needs the arm's hand (a crate, or a one-handed item when your other hand is full) while one of the arm's tools is out, the arm stows the tool, you pick the item up, and once that hand is free again (you put the item down or away) the arm switches back to the tool you had out. In single player, dragging an item onto the arm's hand slot in your inventory, or equipping one from the quick-use buttons, stows the tool the same way.
+With LuaCs, every arm of the mod (the Utility Arm and the DLC's worn utility arm, the Medic Arm, the Advanced Medic Arm and the Diver's Arm) gets out of the way when you pick something up. If you try to pick up something that needs the arm's hand (a crate, or a one-handed item when your other hand is full) while one of the arm's tools is out, the arm stows the tool, you pick the item up, and once that hand is free again (you put the item down or away) the arm switches back to the tool you had out. In single player, dragging an item onto the arm's hand slot in your inventory, or equipping one from the quick-use buttons, stows the tool the same way.
 
 - Only the arm whose tool is in the way stows it: an arm blade or another mod's prosthetic, and the mod's arm on the other side when the item does not need that hand, keep their tools out.
 - It does nothing for bots, for items that would have gone somewhere else anyway (a free inventory slot, your other hand, or a diving suit you wear with Select, which goes in the suit slot), and for handcuffs, which keep their vanilla handling. A diving suit you *carry* with Use needs both hands, so the arm stows its tool for it and takes it back when you put the suit down.
 - With one of the mod's arms on each side (any two of them), a one-handed item frees one hand only (the other arm keeps its tool); something that needs both hands, like a crate, frees both.
-- Dragging an item onto a held tool that can take it still puts it into the tool, as in the DLC: an oxygen tank onto the held plasma cutter, a fuel tank onto the held welding tool, syringes onto a medic arm's held syringe gun (either gun), medicine onto the held medicine pouch. Something the tool cannot take, such as a bone saw onto the pouch, stows the tool instead.
+- Dragging an item onto a held tool that can take it still puts it into the tool, as in the DLC: an oxygen tank onto the held plasma cutter, a fuel tank onto the held welding tool, syringes onto a medic arm's held syringe gun (either gun), medicine onto the held medicine pouch, spears onto the Diver's Arm's held harpoon gun, a battery onto its held sonar. Something the tool cannot take, such as a bone saw onto the pouch, stows the tool instead.
 - [Surgery with the medic arm's saw](#surgery-with-the-medic-arms-saw) is not a pickup: double-clicking the held saw never stows it. The medic arms' light and the Advanced Medic Arm's scanner are part of the arm, not tools, so they never get in the way.
 - The switch back is only for a character you control: if you switch to another crew member while carrying, the first character's arm stays in the bare hand.
+- If another mod's own pickup fix has already put the item in your hands, the arm leaves its tool out.
 - If you pick a mode yourself while carrying, take the arm off, or die, the arm stays as you left it. A new round, or a save and reload while you carry the item, also forgets the switch back; the arm then stays in the bare hand until you pick a mode.
 - **Multiplayer:** the server handles picking things up from the floor, so that works for every player and every arm of the mod when the server has LuaCs and the mod. Dragging an item onto the arm's hand slot, or the quick-use equip, works in single player only for now: in multiplayer your game decides those first, and the server would refuse a tool that only your game had stowed, so the mod leaves them as in the DLC (switch to the bare hand first).
 - The console says `[ProstheticArmsPlus] auto hand on` at load. If something in the game does not behave as the mod expects, it says `auto hand off: <reason>` once and turns only this feature off; upgrading old arms keeps working.
@@ -118,7 +121,7 @@ While the gun or the pouch is out, its slot shows next to the arm's hand slot, t
 
 ### Arm light
 
-Both medic arms and the utility arm (the DLC's worn utility arm too) have a light in the forearm that needs no battery. It is the same light and tick box on all of them.
+Both medic arms, the Diver's Arm and the utility arm (the DLC's worn utility arm too) have a light in the forearm that needs no battery. It is the same light and tick box on all of them.
 
 - **Switch it** with the **Light** tick box, a small panel at the left of the screen while you wear the arm (the same kind of panel a held sonar beacon shows). It starts off.
 - **Weaker than a flashlight**: the same cone of light as the vanilla flashlight, at 60% of its range (480 against 800), because it needs no battery and leaves your hand free. The diving suit's helmet light has a range of 200.
@@ -126,13 +129,13 @@ Both medic arms and the utility arm (the DLC's worn utility arm too) have a ligh
 | Light | Range | Power |
 |---|---|---|
 | Flashlight (held) | 800 | battery |
-| **Arm light** (medic arms, utility arm) | 480 | none |
+| **Arm light** (medic arms, Diver's Arm, utility arm) | 480 | none |
 | Diving suit helmet light | 200 | none (the suit powers it) |
 
 - **It keeps its setting** when you switch modes, take the arm off and put it back on, and across a save. It is dark while the arm is not worn. **Dropping the arm on the floor switches it off**, so a dropped arm doesn't shine; switch it on again after you put the arm back on.
 - **Utility arms from an existing save** get the light too, switched off. By the game's code (`Item.cs:4600-4632`: a saved arm's parts are matched by name) the arm keeps its tools and its mode, including a tool you had out.
 - **Multiplayer**: the tick box is the game's own, so it needs no Lua, and everyone should see the light by the game's own tick-box sync (read from the game's code; not yet tried in game).
-- Wearing two of these arms (two medic arms, or a medic arm and a utility arm) shows two panels in the same place.
+- Wearing two of these arms (say two medic arms, or a medic arm and a Diver's Arm) shows two panels in the same place.
 
 ### Surgery with the medic arm's saw
 
@@ -153,6 +156,35 @@ The saw stays in the arm's hand the whole time. Dragging the saw onto the limb s
 
 - **A worn (damaged) Medic Arm.**
 
+## Diver's Arm
+
+The DLC's Harpoon Gun Arm, rebuilt with a working hand and two more tools. It looks like the DLC's harpoon arm with a pale teal tint, so you can tell the two apart. The DLC's harpoon arm is locked in gun mode and has no hand; the Diver's Arm has a bare hand and switches modes like the other arms.
+
+| Mode | Tool |
+|---|---|
+| 0 | Bare hand |
+| 1 | **Harpoon gun**: the DLC harpoon arm's own one-handed gun, mounted the same way (the hand is hidden in this mode). It loads spears (up to 6) and fires as the DLC arm's gun does, with no weapons skill needed. |
+| 2 | **Diving knife**: a normal diving knife in the arm's hand, held exactly like the vanilla one. |
+| 3 | **Handheld sonar**: a vanilla handheld sonar in the arm's hand. While it is out you see its sonar display and can ping as with the vanilla one. It runs on a **battery cell**: drag one onto the held sonar to load it, as you would onto a held welding tool. |
+
+It has the battery-free [arm light](#arm-light) and its **Light** tick box, the [automatic hand](#automatic-hand) and the [tool wheel](#tool-wheel), like the other arms.
+
+### Getting one
+
+You need the DLC's **Harpoon Gun Arm** first (bought from the Descendants' armory merchant, or made at a Descendant fabricator once researched). The crude harpoon arms do not count: the recipe asks for the Harpoon Gun Arm by its id.
+
+- **Make it** at a regular **fabricator** from one **Harpoon Gun Arm**, one **diving knife** and one **handheld sonar**. Base time 20 seconds, no research and no skill needed (the DLC harpoon arm's recipe has none either).
+- **All three ingredients must be undamaged** (`ItemPrefab.cs:322-323`).
+- **Empty the ingredients first.** By the game's code (`Fabricator.cs:446-458`, `EntitySpawner.cs:399-414`): the spears loaded in the Harpoon Gun Arm's gun are destroyed with the arm. The battery in the handheld sonar drops loose at the fabricator.
+- **A worn Harpoon Gun Arm counts as an ingredient.** The fabricator also takes ingredients from your own inventory, prosthetic slots included (`Fabricator.cs:938-942`, `Inventory.cs:357`), so it may take the arm you are wearing. Put the arm you want to use in the fabricator's input slots, which it uses first (`Fabricator.cs:972-991`), or take your worn arm off first. Taking it off first is the safe choice: a worn Harpoon Gun Arm keeps its gun in your hand, not inside the arm, so if the fabricator uses the worn arm the gun is left stuck in your hand.
+- **Deconstructing** it (15 seconds) gives back one Harpoon Gun Arm. The knife and the sonar are not returned. Unload the gun and take the battery out of the sonar first: they are destroyed with the arm.
+- **No store sells it.** You can sell it, at a base price of 1000 marks (the Harpoon Gun Arm's 900 plus the diving knife's 29 and the handheld sonar's 150, rounded down; the store adjusts it).
+- It never shows up as loot.
+
+### With Mining Sonar Plus
+
+The arm's sonar is a variant of the game's handheld sonar, so it always uses the handheld sonar that is active. With **Mining Sonar Plus** enabled it gets that mod's sonar: the longer range (9000), and with its O'Clock Look add-on the new ping sound, blips and overlay. Its LuaCs Extras find sonars by their sonar part, not by name, so the arm's sonar gets the biome colours, ore echoes and tinted border too. The Plant Scanner upgrade goes only on the submarine's sonar monitor, status monitor and nav terminal, so the arm's sonar, like a vanilla handheld sonar, never shows plants. Without Mining Sonar Plus it is the vanilla handheld sonar.
+
 ## Tool wheel
 
 Needs LuaCs on your own game (see [Requirements](#requirements)). It works for every arm prosthetic with several modes: the utility arm, the medic arms, the DLC's arm blade, and other mods' arms.
@@ -171,14 +203,14 @@ Needs LuaCs on your own game (see [Requirements](#requirements)). It works for e
 ## Compatibility
 
 - **Only the utility arm part overrides a game item**: the DLC's `utilityarmprosthetic` (and the arm's description text). Any other mod that also overrides that arm conflicts with this one; only one of the two arms can be active, and the load order decides which (the mod higher in the list wins). If the other mod's arm wins and has fewer than five tool slots, this mod's Lua leaves arms alone and says so in the console.
-- The medic arms are new items. They override no game or DLC item, text or research file, so they work next to the arm blade and other mods. You can wear any of the arms on either side, together with another prosthetic arm.
+- The medic arms and the Diver's Arm are new items. They override no game or DLC item, text or research file, so they work next to the arm blade and other mods. You can wear any of the arms on either side, together with another prosthetic arm.
 - **Don't enable Utility Arm Plus or Medic Arm next to this mod**: it already contains both.
 - If a DLC update changes the utility arm, this mod's copy of it stays as it is until the mod is updated. `tests/check_xml.py` detects that.
 
 ## Removing the mod
 
 - Take the oxygen tank out of the utility arm's plasma cutter first, or it is lost with the cutter. When the mod is disabled, the plasma cutter and crowbar vanish from every utility arm and the arm goes back to its four DLC modes.
-- Medic Arms and Advanced Medic Arms disappear with the mod, together with what their pouches and syringe guns hold.
+- Medic Arms, Advanced Medic Arms and Diver's Arms disappear with the mod, together with what their pouches, guns and sonars hold.
 
 ## Multiplayer
 
@@ -191,15 +223,15 @@ Every player needs the mod.
 ## Development
 
 - `ProstheticArmsPlus/` is the mod package:
-  - `filelist.xml` names the package, lists the old package names (`altnames`) and registers the two item files and the text file;
-  - `Items/utilityarm.xml`: the utility arm override (with the medic arms' light and tick box) and its two tools; `Items/medicarm.xml`: the two medic arms (with their lights and tick boxes) and their four tools;
-  - `Texts/English.xml`: the names, descriptions and labels of both, and the utility arm's description override;
+  - `filelist.xml` names the package, lists the old package names (`altnames`) and registers the three item files and the text file;
+  - `Items/utilityarm.xml`: the utility arm override (with the medic arms' light and tick box) and its two tools; `Items/medicarm.xml`: the two medic arms (with their lights and tick boxes) and their four tools; `Items/diverarm.xml`: the Diver's Arm (with its light and tick box) and its three tools;
+  - `Texts/English.xml`: the names, descriptions and labels of all of them, and the utility arm's description override;
   - `Lua/Autorun/init.lua` is the one start-up file (with a table of what each game mode registers); `Lua/core.lua` upgrades saved utility arms, `Lua/autohand.lua` is the automatic hand (its `AH.ARM_TOOLS` lists the arms it serves), `Lua/saw.lua` the saw surgery and `Lua/armwheel.lua` the tool wheel. The Lua files are not listed in `filelist.xml`; LuaCs runs `Lua/Autorun` by itself. The mod's one global table is `ProstheticArmsPlus`.
 - `armwheel.lua` is shared unchanged with other arm mods and must stay free of any arm's ids: its top comment is the contract they rely on (`ArmWheel.VERSION`, `ArmWheel.active`, `ArmWheel.request_mode`, `ArmWheel.release`, and the `armwheel.<arm id>.mode<N>` text keys) and lists every piece of game art it draws. A test pins its SHA-256, so an accidental edit fails.
 - `pwsh tools/preview_wheel.ps1 -OutDir <folder>` draws offline previews of the wheel (a 4-mode and an 8-mode arm, highlighted and idle) from your install's art, with the same layout numbers as `armwheel.lua` (a test keeps the two in step). It is a development tool: not part of the mod, and its images are not committed.
 - Lua tests: `lua tests/run_tests.lua` (Lua 5.2+) runs every suite in `tests/lua/` (the utility arm, the medic arms, and the start-up file in each game mode) on the real Lua against stub game globals.
 - Lint: `luacheck ProstheticArmsPlus/Lua tests/run_tests.lua tests/lua` (config in `.luacheckrc`).
-- XML check: `python tests/check_xml.py` checks the whole package against your install. If the game is not in `D:/Steam Library/steamapps/common/Barotrauma`, set `BAROTRAUMA_DIR` or pass `--game-dir`. It also fails when the installed DLC arm no longer matches this mod's copy. The checker's engine is `tests/checks/engine.py`, each arm's rules `tests/checks/utility_arm.py` and `tests/checks/medic_arm.py`.
+- XML check: `python tests/check_xml.py` checks the whole package against your install. If the game is not in `D:/Steam Library/steamapps/common/Barotrauma`, set `BAROTRAUMA_DIR` or pass `--game-dir`. It also fails when the installed DLC arm no longer matches this mod's copy. The checker's engine is `tests/checks/engine.py`, each arm's rules `tests/checks/utility_arm.py`, `tests/checks/medic_arm.py` and `tests/checks/diver_arm.py`. With `MINING_SONAR_PLUS_DIR` set to a Mining Sonar Plus checkout, the tests also merge the Diver's Arm's sonar onto that mod's handheld sonars.
 - Tests for the checker and the bundle: `python -m unittest discover -s tests -p "test_*.py"`. pytest works too.
 - Coding standards: [STANDARDS.md](STANDARDS.md). The Lua targets Lua 5.2 semantics (MoonSharp).
 - In-game test script: [TESTING.md](TESTING.md).
@@ -208,4 +240,4 @@ Every player needs the mod.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The MIT license covers this mod's code and XML. The mod ships no art: it uses the Home & Harbor DLC's arm art, the game's crowbar, bone saw and syringe gun art and, for the tool wheel, the game's own interface art, fonts and item icons, all from your own install. The Workshop preview image in `docs/workshop/previews/` is drawn from the game's and the DLC's sprites, which belong to their owners; it is not part of the mod package and not covered by the MIT license.
+MIT, see [LICENSE](LICENSE). The MIT license covers this mod's code and XML. The mod ships no art: it uses the Home & Harbor DLC's arm art, the game's crowbar, bone saw, syringe gun, harpoon gun, diving knife and handheld sonar art and, for the tool wheel, the game's own interface art, fonts and item icons, all from your own install. The Workshop preview image in `docs/workshop/previews/` is drawn from the game's and the DLC's sprites, which belong to their owners; it is not part of the mod package and not covered by the MIT license.
