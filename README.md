@@ -249,4 +249,4 @@ Every player needs the mod.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The MIT license covers this mod's code and XML. The mod ships no art: it uses the Home & Harbor DLC's arm art, the game's crowbar, bone saw, syringe gun, harpoon gun, diving knife, handheld sonar and flashlight art and, for the tool wheel, the game's own interface art, fonts and item icons, all from your own install. The Workshop preview image in `docs/workshop/previews/` is drawn from the game's and the DLC's sprites, which belong to their owners; it is not part of the mod package and not covered by the MIT license.
+MIT, see [LICENSE](LICENSE). The MIT license covers this mod's code and XML. The mod ships no art: it uses the Home & Harbor DLC's arm art, the game's crowbar, bone saw, syringe gun, harpoon gun, diving knife, handheld sonar and flashlight art and, for the tool wheel, the game's own interface art, fonts and item icons, all from your own install. The Workshop preview image in `docs/workshop/previews/` is drawn from the DLC's arm sprites, which belong to their owner; it is not part of the mod package and not covered by the MIT license.
