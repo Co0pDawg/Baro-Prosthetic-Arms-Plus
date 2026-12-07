@@ -5,7 +5,8 @@ Carried over from the Medic Arm checker, on the shared engine:
 * each arm has exactly one ItemContainer whose ``spawnwithid`` is its three tools in
   mode order and whose capacity equals that count, and two Wearables (left forearm,
   then right), each with the forearm sprite and exactly one sprite per mode 0..N, on
-  that Wearable's own hand and conditional on the SwappableProsthetic;
+  that Wearable's own hand and conditional on the SwappableProsthetic; the hand is
+  hidden (a 1x1 sprite) in the saw and syringe gun modes and shown in the others;
 * each tool, merged onto its parent the way the game merges variants (a variant of a
   variant onto its parent's merged definition), has the ``OnNotContained`` Remove
   effect, exactly one Body (any radius zeroed), exactly one holdable-type component
@@ -18,10 +19,12 @@ Carried over from the Medic Arm checker, on the shared engine:
   sprite (a melee weapon hits only with its body), and is held like the installed arm
   blade's extended blade; the merged syringe gun keeps its RangedWeapon and a
   Containable that accepts ``syringe`` after its exclusions; the merged advanced
-  syringe gun also keeps the two-slot syringe container (capacity 2, stacks of 8), the
-  parent's RangedWeapon skill requirements and a StatusHUD; the pouch has one
-  ItemContainer of capacity 1 that accepts a medicine tag and refuses tools and
-  weapons;
+  syringe gun also keeps the two-slot syringe container (capacity 2, stacks of 8) and
+  the parent's RangedWeapon skill requirements, and has no StatusHUD (the arm carries
+  the scanner); each gun is held on its pistol grip, which already puts the gun's back
+  over the forearm with the hand hidden; the pouch has one ItemContainer of capacity 1
+  that accepts a medicine tag and refuses tools and weapons, and an InventoryIcon (the
+  hand slot and the tool wheel show it; the path check fits it to its texture);
 * ``medicarm_bonesaw`` is a variant of ``bonesaw``, ``medicarm_syringegun`` of
   ``syringegun`` (not the advanced one), ``medicarm_advancedsyringegun`` of
   ``advancedsyringegun``, and the pouch is no variant;
@@ -30,8 +33,10 @@ Carried over from the Medic Arm checker, on the shared engine:
   ingredients' base prices summed and rounded down to 100, ``sold="false"``, no store
   entry), its Fabricate ingredients and fabricator (one Medic Arm and one advanced
   syringe gun at a medical fabricator, no ``requiresrecipe``), its Deconstruct output
-  (one Medic Arm) and its tools (the advanced syringe gun in mode 2): everything else
-  is compared element by element, so the two arms cannot drift apart;
+  (one Medic Arm), its tools (the advanced syringe gun in mode 2) and its health
+  scanner (exactly one StatusHUD drawn while worn, with no power setting; the Medic
+  Arm has none): everything else is compared element by element, so the two arms
+  cannot drift apart;
 * each arm's light: each Wearable's forearm sprite holds exactly one LightComponent
   and the arm has no other, with no ``powerconsumption`` (no battery), the
   flashlight's colour and directional cone, ``InheritParentIsActive="false"``, not on
@@ -63,6 +68,7 @@ from checks.engine import (
     merge_variant,
     mode_conditional,
     parse_float,
+    parse_ints,
     parse_vector,
     grip_point,
     resolve_item,
@@ -151,6 +157,22 @@ HOLD_DEFAULTS = {
 # gives is pinned instead (handle y is up).
 SAW_GRIP = (40.0, 16.0)
 GRIP_TOLERANCE = 1.0
+# The hand is hidden (the DLC's 1x1 pattern) in the saw and syringe gun modes, where
+# the tool joins the forearm itself, and shown in the bare hand and pouch modes.
+HIDDEN_HAND_MODES = (1, 2)
+HIDE_RECT = [0, 0, 1, 1]
+# With the hand hidden a held item still sits at the hand's centre. Each gun is held on
+# its pistol grip, as before the hand was hidden: that grip already puts about 22 drawn
+# px of the gun (at scale 0.3) behind the hand's centre, over the forearm, as the DLC's
+# harpoon gun arm puts 23 px of its gun (prostheticharpoongun_harpoongun). The grips:
+# vanilla's primary handle1 on the regular gun, and the same grip point on the advanced
+# gun's sprite (a Holdable's handle is in sprite pixels).
+GUN_PISTOL_GRIPS = {GUN_ID: (0.0, -7.0), ADV_GUN_ID: (-3.0, -13.5)}
+HANDLE_TOLERANCE = 0.5
+# The Advanced Medic Arm's health scanner: the advanced syringe gun's StatusHUD
+# (medic_talent_items.xml:282) on the arm, drawn while it is worn.
+SCANNER = "statushud"
+POWER_ATTRIBUTES = ("powerconsumption", "minvoltage")
 # The arm light: no stronger than this share of the vanilla flashlight's
 # range (tools.xml, flashlight). A LightComponent's range defaults to 100
 # (LightComponent.cs:43).
@@ -250,6 +272,15 @@ def check_arm(arm: ET.Element, label: str, tools: Sequence[str]) -> Iterator[str
                 yield (
                     f"{label}: Wearable[{position}] mode {mode} sprite's Conditional "
                     f'has targetitemcomponent="{target}", want SwappableProsthetic'
+                )
+            hidden = parse_ints(attr(sprite, "sourcerect"), 4) == HIDE_RECT
+            if hidden != (mode in HIDDEN_HAND_MODES):
+                want = "hides" if mode in HIDDEN_HAND_MODES else "shows"
+                yield (
+                    f"{label}: Wearable[{position}] mode {mode} sprite has sourcerect "
+                    f'"{attr(sprite, "sourcerect")}"; the hand {want} in this mode '
+                    f"(the 1x1 sprite {HIDE_RECT} hides it in modes "
+                    f"{list(HIDDEN_HAND_MODES)})"
                 )
         extra = len(sprites) - len(forearms) - sum(
             1 for m in modes if m is not None and 0 <= m <= len(ids)
@@ -625,6 +656,64 @@ def check_gun(merged: ET.Element, label: str) -> Iterator[str]:
             f"{label}: no ItemContainer whose Containable accepts {SYRINGE_TAG} "
             f"(found {[accepted(c) for c in containers]})"
         )
+    if children(merged, SCANNER):
+        yield (
+            f"{label}: has a StatusHUD; list it in ClearAll (the Advanced Medic Arm "
+            "carries the scanner, so the gun's would draw it twice in gun mode)"
+        )
+
+
+def check_gun_grip(merged: ET.Element, tool: str, label: str) -> Iterator[str]:
+    """Yield a problem unless both of the gun's handles are on its pistol grip.
+
+    Args:
+        merged: The merged gun.
+        tool: Its identifier, a key of GUN_PISTOL_GRIPS.
+        label: How to name the gun in messages.
+    """
+    holdables = children(merged, "Holdable")
+    if len(holdables) != 1:
+        yield f"{label}: cannot read one Holdable"
+        return
+    want = GUN_PISTOL_GRIPS[tool]
+    for name in ("handle1", "handle2"):
+        handle = parse_vector(attr(holdables[0], name))
+        if handle is None or max(
+            abs(handle[0] - want[0]), abs(handle[1] - want[1])
+        ) > HANDLE_TOLERANCE:
+            yield (
+                f"{label}: Holdable {name} is {handle}, want the pistol grip "
+                f"{want[0]:g},{want[1]:g} (it already puts the gun's back over the "
+                "forearm with the hand hidden, like the DLC harpoon gun arm's)"
+            )
+
+
+def check_scanner(arm: ET.Element, label: str, wanted: bool) -> Iterator[str]:
+    """Yield a problem unless the arm carries the scanner exactly when ``wanted``.
+
+    The scanner is one StatusHUD drawn while the arm is worn
+    (``drawhudwhenequipped``), with no power setting: StatusHUD is not a Powered
+    component, so it needs no battery (StatusHUD.cs).
+    """
+    huds = children(arm, SCANNER)
+    if not wanted:
+        if huds:
+            yield f"{label}: has {len(huds)} StatusHUD(s); only {ADV_ARM_ID} scans"
+        return
+    if len(huds) != 1:
+        yield (
+            f"{label}: want exactly one StatusHUD (the health scanner), "
+            f"found {len(huds)}"
+        )
+        return
+    if not is_true(attr(huds[0], "drawhudwhenequipped")):
+        yield (
+            f'{label}: the StatusHUD needs drawhudwhenequipped="true", or it is never '
+            "drawn while the arm is worn (CharacterHUD.cs:649-670)"
+        )
+    powered = [name for name in POWER_ATTRIBUTES if attr(huds[0], name) is not None]
+    if powered:
+        yield f"{label}: the StatusHUD sets {powered}; the scanner needs no battery"
 
 
 def required_skills(component: ET.Element) -> list[tuple[str, str]]:
@@ -663,11 +752,6 @@ def check_advanced_gun(
             f"{label}: RangedWeapon skill requirements are {mine}, the installed "
             f"{ADV_PARENT}'s are {theirs}"
         )
-    if not children(merged, "StatusHUD"):
-        yield (
-            f"{label}: no StatusHUD (the advanced gun's health scanner, "
-            "medic_talent_items.xml:282)"
-        )
 
 
 def check_pouch(merged: ET.Element, label: str) -> Iterator[str]:
@@ -690,6 +774,14 @@ def check_pouch(merged: ET.Element, label: str) -> Iterator[str]:
         value = (attr(containers[0], name) or "").strip().lower()
         if value == unwanted:
             yield f'{label}: ItemContainer {name}="{value}" keeps medicine out'
+    icons = children(merged, "InventoryIcon")
+    if len(icons) != 1 or not attr(icons[0], "texture") or not (
+        attr(icons[0], "sourcerect") or attr(icons[0], "sheetindex")
+    ):
+        yield (
+            f"{label}: want one InventoryIcon with a texture and a source rectangle "
+            "(without one the hand slot and the tool wheel show the 1x1 sprite)"
+        )
     takes = accepted(containers[0])
     if not set(takes) & set(MEDICINE_TAGS):
         yield f"{label}: the pouch accepts {takes}, want one of {list(MEDICINE_TAGS)}"
@@ -713,15 +805,16 @@ def remove_attributes(element: ET.Element, *names: str) -> None:
 def strip_intended(arm: ET.Element) -> ET.Element:
     """Return a copy of an arm without the parts the two arms are meant to differ in.
 
-    Removed: the identifier and tint attributes, every Price, the Fabricate's
-    fabricators and RequiredItems, the Deconstruct's Items and the ItemContainer's
-    ``spawnwithid``. check_advanced_arm pins each of those on its own.
+    Removed: the identifier and tint attributes, every Price and StatusHUD, the
+    Fabricate's fabricators and RequiredItems, the Deconstruct's Items and the
+    ItemContainer's ``spawnwithid``. check_advanced_arm and check_scanner pin each of
+    those on its own.
     """
     out = copy.deepcopy(arm)
     remove_attributes(out, "identifier", *TINT_ATTRIBUTES)
     for child in list(out):
         tag = child.tag.lower()
-        if tag == "price":
+        if tag in ("price", SCANNER):
             out.remove(child)
         elif tag == "fabricate":
             remove_attributes(child, "suitablefabricators")
@@ -876,6 +969,7 @@ def check_part(
             yield from check_arm(arm, f"{source}: {arm_id}", tools)
             flashlight = index.items.get(FLASHLIGHT_ID)
             yield from check_light(arm, f"{source}: {arm_id}", mod_keys, flashlight)
+            yield from check_scanner(arm, f"{source}: {arm_id}", arm_id == ADV_ARM_ID)
 
     try:
         advanced_gun = resolve_item(ADV_PARENT, index.items)
@@ -919,6 +1013,8 @@ def check_part(
                 yield from check_advanced_gun(merged, advanced_gun, label)
         else:
             yield from TOOL_CHECKS[tool](merged, label)
+        if tool in GUN_PISTOL_GRIPS:
+            yield from check_gun_grip(merged, tool, label)
         if tool == SAW_ID:
             yield from check_against_blade(merged, index, label)
         yield from check_paths(merged, source, game_dir, mod_dir, index)

@@ -127,6 +127,48 @@ local function slot_for(item, owner, mouse_on)
     }
 end
 
+-- The tool wheel's drawing stubs (see the wheel tests): a GUI style font measures 9 or 6 px per
+-- character and 18 or 12 px high; a sprite of the game's art made with the Sprite constructor records
+-- its file and source rectangle and has no texture when world.missing_art names its file; any
+-- sprite's Draw records its arguments.
+local function record_draw(sprite, ...)
+    local args = { ... }
+    if sprite.draw_error then error(sprite.draw_error, 0) end
+    world.draws[#world.draws + 1] = {
+        sprite = sprite, n = select("#", ...), batch = args[1], pos = args[2], tint = args[3], origin = args[4], rotation = args[5],
+        scale = args[6],
+    }
+end
+
+local function new_font(name, char_width)
+    local font = { name = name }
+    font.MeasureString = function(text) return { X = #text * char_width, Y = char_width * 2 } end
+    return font
+end
+
+local function new_art_sprite(_, file, rect_or_origin, origin, rotation)
+    local rect, relative = nil, rect_or_origin
+    if origin ~= nil then rect, relative = rect_or_origin, origin end
+    local sprite = { file = file, rect = rect, rotation = rotation, art = true }
+    local w, h = 1024, 1024
+    if rect then w, h = rect.Width, rect.Height end
+    sprite.SourceRect = { Width = w, Height = h }
+    sprite.Origin = { X = relative.X * w, Y = relative.Y * h }
+    sprite.Texture = (not world.missing_art[file]) and "texture" or nil
+    sprite.Draw = function(...) record_draw(sprite, ...) end
+    sprite.Remove = function() world.art_removed = world.art_removed + 1 end
+    world.art_made[#world.art_made + 1] = sprite
+    return sprite
+end
+
+-- TextManager's lookup is case-insensitive (Identifier keys, TextPack.cs:110).
+local function text_of(texts, key)
+    for k, v in pairs(texts) do
+        if string.lower(k) == string.lower(key) then return v end
+    end
+    return nil
+end
+
 local function reset_world(opts)
     opts = opts or {}
     world = {
@@ -150,13 +192,21 @@ local function reset_world(opts)
         events = {},
         drawn = {},
         lines = 0,
+        rects = 0,
         icon_draws = 0,
+        draws = {},
+        art_made = {},
+        art_removed = 0,
+        missing_art = {},
         texts = {},
-        tag_reads = 0,
+        fallback_texts = {},
+        text_reads = 0,
         another_item = false,
         dialogs = { IsDialogOpen = false },
     }
     ArmWheel = nil
+    Vector2 = function(x, y) return { X = x, Y = y } end
+    Color = function(r, g, b, a) return { R = r, G = g, B = b, A = a } end
     CLIENT = opts.client ~= false
     SERVER = not CLIENT
     Game = { Paused = false, IsMultiplayer = opts.multiplayer == true }
@@ -166,10 +216,19 @@ local function reset_world(opts)
             SettingsMenuOpen = false,
             InputBlockingMenuOpen = false,
             KeyboardDispatcher = { Subscriber = nil },
+            Scale = opts.gui_scale or 1,
             DrawLine = function() world.lines = world.lines + 1 end,
-            DrawString = function(_, pos, text, color, back)
-                world.drawn[#world.drawn + 1] = { pos = pos, text = text, color = color, back = back }
+            DrawRectangle = function() world.rects = world.rects + 1 end,
+            DrawString = function(_, pos, text, color, back, _, font)
+                world.drawn[#world.drawn + 1] = { pos = pos, text = text, color = color, back = back, font = font }
             end,
+        },
+        Style = {
+            SubHeadingFont = new_font("SubHeadingFont", 9),
+            SmallFont = new_font("SmallFont", 6),
+            Green = { Value = Color(154, 213, 163, 255) },
+            TextColorNormal = { Value = Color(228, 217, 167, 255) },
+            TextColorDim = { Value = Color(153, 153, 153, 153) },
         },
     }
     Hook = {
@@ -192,9 +251,16 @@ local function reset_world(opts)
         MakeFieldAccessible = function(_, name) world.accessible[#world.accessible + 1] = name end,
         MakeMethodAccessible = function(_, name) world.accessible[#world.accessible + 1] = name end,
         CreateEnumTable = function() return { Inherit = 0, No = 1, Yes = 2 } end,
-        -- ConversationAction gives the dialog flag; anything else is the callable event data type.
+        -- ConversationAction gives the dialog flag, Sprite and Rectangle their constructors; anything
+        -- else is the callable event data type.
         CreateStatic = function(name)
             if name == "Barotrauma.ConversationAction" then return world.dialogs end
+            if name == "Barotrauma.Sprite" then return setmetatable({}, { __call = new_art_sprite }) end
+            if name == "Microsoft.Xna.Framework.Rectangle" then
+                return setmetatable({}, {
+                    __call = function(_, x, y, w, h) return { X = x, Y = y, Width = w, Height = h } end,
+                })
+            end
             return setmetatable({}, {
                 __call = function(_, component, extra)
                     if opts.event_data_error then error(opts.event_data_error, 0) end
@@ -213,15 +279,19 @@ local function reset_world(opts)
         end,
     }
     TextManager = {
-        ContainsTag = function(key)
-            world.tag_reads = world.tag_reads + 1
-            return world.texts[key] ~= nil
+        ContainsTag = function(key) return text_of(world.texts, key) ~= nil end,
+        Get = function(key)
+            world.text_reads = world.text_reads + 1
+            local own = text_of(world.texts, key)
+            if own ~= nil then return { Value = own, Loaded = true } end
+            local english = text_of(world.fallback_texts, key)
+            if english ~= nil then return { Value = english, Loaded = false } end
+            return { Value = "", Loaded = false }
         end,
-        Get = function(key) return { Value = world.texts[key] or key } end,
     }
-    Vector2 = function(x, y) return { X = x, Y = y } end
-    Color = function(r, g, b, a) return { R = r, G = g, B = b, A = a } end
-    SpriteEffects = { None = 0 }
+    -- SpriteEffects is left undefined: in game the LuaCs global is nil (LibClient.lua:25 makes it with
+    -- CreateStatic, and the registrar never registers enums, DefaultLuaRegistrar.cs:78).
+    SpriteEffects = nil
     PlayerInput = {
         MousePosition = { X = 500, Y = 400 },
         PrimaryMouseButtonClicked = function()
@@ -597,19 +667,37 @@ end)
 --     then sets requestedMode and counts one client event (world.vanilla_events), anything else sets
 --     Mode (world.vanilla_sets). Not mirrored: the hotkey tooltip refresh (:105-122).
 --   * Networking.CreateEntityEvent(entity, data) records the event; Item.ComponentStateEventData is the
---     callable LuaUserData.CreateStatic returns ({component, extra}). TextManager.ContainsTag reads
---     world.texts and counts its calls; Get(key).Value is the text. GUI.GUI.DrawString / DrawLine
---     record what is drawn; a sprite's Draw counts icon draws.
+--     callable LuaUserData.CreateStatic returns ({component, extra}).
+--   * TextManager.Get(key) returns what the game's returns, as checked against the installed
+--     Barotrauma.dll and LuaCs's MoonSharp: a LocalizedString whose Value is the text and Loaded true
+--     when a loaded text has the key (case-insensitive), "" and false when none has it, and the
+--     English text with Loaded false when only the English fallback has it (TagLString.cs:44-95).
+--     It counts its calls.
+--   * GUI.GUI.DrawString / DrawLine / DrawRectangle record what is drawn; GUI.GUI.Scale is the HUD
+--     scale; GUI.Style holds the fonts and colours (GUIColor.Value is a Color). Sprite and Rectangle
+--     come from LuaUserData.CreateStatic, as in game; the global SpriteEffects is nil, as in game.
+--   * A tool's Prefab has InventoryIcon and Sprite stubs: SourceRect, Origin and Draw, which records
+--     its arguments (world.draws) and counts icon draws.
 
 local WHEEL_PATH = mod_dir .. "/Lua/armwheel.lua"
 local SLOTS = { left = 2048, right = 1024 }
 local KEYS = { left = "PreviousFireMode", right = "NextFireMode" }
 local DT = 0.05
+local ART = {
+    disc = "Content/Items/Command/sonarBackground.png",
+    ring = "Content/Items/Command/sonarOverlay.png",
+    line = "Content/Items/Command/NavUI.png",
+    ui = "Content/UI/UIAtlasGeneral.png",
+    hands = "Content/UI/InventoryUIAtlas.png",
+    icons = "Content/Items/InventoryIconAtlas.png",
+    bag = "Content/UI/CommandUIAtlas.png",
+}
 
-local function new_sprite()
-    local sprite = { SourceRect = { Width = 64, Height = 32 }, Origin = { X = 32, Y = 16 } }
-    sprite.Draw = function()
+local function new_sprite(w, h)
+    local sprite = { SourceRect = { Width = w or 64, Height = h or 32 }, Origin = { X = 32, Y = 16 } }
+    sprite.Draw = function(...)
         if world.icon_error then error(world.icon_error) end
+        record_draw(sprite, ...)
         world.icon_draws = world.icon_draws + 1
     end
     return sprite
@@ -624,6 +712,7 @@ local function new_arm(id, tool_names, opts)
         local tool = new_item(name, false)
         tool.Name = name
         tool.Prefab.InventoryIcon = new_sprite()
+        tool.Prefab.Sprite = new_sprite(112, 32)
         tools[i] = tool
     end
     local fields = {
@@ -650,6 +739,7 @@ local function new_arm(id, tool_names, opts)
     end
     arm.component = component
     arm.fields = fields
+    arm.tools = tools
     return arm
 end
 
@@ -737,7 +827,7 @@ local function mouse(x, y)
     PlayerInput.MousePosition = { X = x, Y = y }
 end
 
--- Moves the cursor to the middle of sector k (0-based, clockwise from the top) of n, 80 px out from
+-- Moves the cursor to the middle of slice k (0-based, clockwise from the top) of n, 80 px out from
 -- where the wheel opened (500, 400).
 local function aim(k, n)
     local angle = k * 2 * math.pi / n
@@ -749,7 +839,7 @@ local function open_wheel(side)
     mouse(500, 400)
     press(side)
     hold(0.3)
-    world.drawn = {}
+    world.drawn, world.draws, world.lines, world.rects = {}, {}, 0, 0
     frame()
 end
 
@@ -759,10 +849,45 @@ local function drawn_texts()
     return table.concat(out, "|")
 end
 
+-- The open wheel's slice labels in order.
+local function labels()
+    local out = {}
+    for _, entry in ipairs((ArmWheel.press or {}).entries or {}) do out[#out + 1] = entry.label end
+    return table.concat(out, "|")
+end
+
 local function modes_set()
     local out = {}
     for _, entry in ipairs(world.sets) do out[#out + 1] = tostring(entry.mode) end
     return table.concat(out, ",")
+end
+
+-- The Draw calls of sprites of one art file (or, with `rect_x`, one source rectangle in it).
+local function art_draws(file, rect_x)
+    local out = {}
+    for _, draw in ipairs(world.draws) do
+        local sprite = draw.sprite
+        if sprite.art and sprite.file == file and (rect_x == nil or (sprite.rect and sprite.rect.X == rect_x)) then
+            out[#out + 1] = draw
+        end
+    end
+    return out
+end
+
+-- The Draw calls of the tools' (not the game's UI) sprites.
+local function icon_draws()
+    local out = {}
+    for _, draw in ipairs(world.draws) do
+        if not draw.sprite.art then out[#out + 1] = draw end
+    end
+    return out
+end
+
+local function drawn_with(text)
+    for _, entry in ipairs(world.drawn) do
+        if entry.text == text then return entry end
+    end
+    return nil
 end
 
 local MEDIC_TOOLS = { "Medic Arm (Bone Saw)", "Medic Arm (Syringe Gun)", "Medic Arm (Medicine Pouch)" }
@@ -783,12 +908,13 @@ local function wheel_world(opts)
     return world.arm
 end
 
+-- Loads armwheel.lua again, with its VERSION changed to `version` when given.
 local function load_wheel(version)
     local file = assert(io.open(WHEEL_PATH, "rb"))
     local source = file:read("*a")
     file:close()
     if version then
-        local replaced, count = source:gsub("local VERSION = 1\n", "local VERSION = " .. version .. "\n")
+        local replaced, count = source:gsub("local VERSION = 2\n", "local VERSION = " .. version .. "\n")
         assert(count == 1, "VERSION line not found")
         source = replaced
     end
@@ -811,8 +937,9 @@ test("the tool wheel loads on a client: patches, think, opened members, on line"
     check("think", world.hooks.think["ArmWheel.think"] ~= nil)
     eq("opened", table.concat(world.accessible, ","), "linkedItems,requestedMode,IsAnotherItemTakingFireModeInput")
     eq("active", ArmWheel.active, true)
-    eq("version is a number", type(ArmWheel.VERSION), "number")
-    eq("on line", logs_matching("[ArmWheel] tool wheel on (v1): "), 1)
+    eq("version 2", ArmWheel.VERSION, 2)
+    eq("on line", logs_matching("[ArmWheel] tool wheel on (v2): "), 1)
+    eq("no art loaded at start", #world.art_made, 0)
 end)
 
 test("a tap cycles once to vanilla's next mode, on release", function()
@@ -831,6 +958,7 @@ test("a tap cycles once to vanilla's next mode, on release", function()
     tap("left")
     eq("1, 2, 3, then back to the hand", modes_set(), "1,2,3,0")
     eq("vanilla never cycled as well", #world.vanilla_sets, 0)
+    eq("a tap draws nothing and loads no art", #world.art_made + #world.drawn + #world.draws, 0)
 end)
 
 test("holding opens the wheel and nothing cycles", function()
@@ -838,21 +966,22 @@ test("holding opens the wheel and nothing cycles", function()
     press("left")
     hold(0.15)
     eq("not open before the threshold", ArmWheel.press.open, false)
-    eq("nothing drawn yet", #world.drawn, 0)
+    eq("nothing drawn yet", #world.drawn + #world.draws, 0)
     hold(0.15)
     eq("open after it", ArmWheel.press.open, true)
-    world.drawn = {}
+    world.drawn, world.draws = {}, {}
     frame()
     -- The Medic Arm's own text keys are not loaded here, so the tools show their names.
-    eq("one sector per mode", drawn_texts(), MEDIC_LABELS)
-    check("icons drawn", world.icon_draws > 0)
-    check("dividers drawn", world.lines > 0)
+    eq("one slice per mode", labels(), MEDIC_LABELS)
+    eq("a hand icon and three tool icons", #icon_draws() + #art_draws(ART.hands), 4)
+    eq("the ring's art drawn: band, ring, hub", #art_draws(ART.disc) + #art_draws(ART.ring), 3)
+    eq("one divider per slice", #art_draws(ART.line), 4)
     eq("no mode set while held", #world.sets, 0)
     eq("vanilla did not cycle", #world.vanilla_sets, 0)
     eq("still mode 0", arm.component.Mode, 0)
 end)
 
-test("releasing on a sector requests that mode once, in single player", function()
+test("releasing on a slice requests that mode once, in single player", function()
     local arm = wheel_world()
     open_wheel("left")
     aim(2, 4)
@@ -864,9 +993,9 @@ test("releasing on a sector requests that mode once, in single player", function
     eq("once", #world.sets, 1)
     eq("Mode", arm.component.Mode, 2)
     eq("no network event in single player", #world.events, 0)
-    world.drawn = {}
+    world.drawn, world.draws = {}, {}
     frame()
-    eq("nothing drawn once closed", #world.drawn, 0)
+    eq("nothing drawn once closed", #world.drawn + #world.draws, 0)
 end)
 
 test("releasing in the centre changes nothing", function()
@@ -874,7 +1003,7 @@ test("releasing in the centre changes nothing", function()
     open_wheel("left")
     aim(1, 4)
     frame()
-    mouse(510, 395) -- back inside the dead zone
+    mouse(530, 380) -- back inside the hub (radius 46)
     frame()
     eq("nothing highlighted", ArmWheel.press.highlighted, nil)
     release("left")
@@ -928,28 +1057,37 @@ test("an arm of any mod with a SwappableProsthetic works, any number of modes", 
     tap("left")
     eq("tap", arm.component.Mode, 1)
     open_wheel("left")
-    eq("hand and two tools", drawn_texts(), "Hand|Claw|Drill")
+    eq("hand and two tools", labels(), "Hand|Claw|Drill")
     aim(2, 3)
     release("left")
     eq("picked the drill", arm.component.Mode, 2)
 end)
 
-test("an eight-tool arm and a two-tool arm lay out one sector per mode", function()
-    for _, count in ipairs({ 8, 2 }) do
+test("two to ten slices: each icon sits in its own slice and fits it", function()
+    for count = 1, 8 do
         local names = {}
         for i = 1, count do names[i] = "Tool " .. i end
-        local arm = wheel_world({ id = "ekmod_bigarm", tools = names })
-        local n = count + 1
+        local arm = wheel_world({ id = "ekmod_bigarm", tools = names, lights = count == 8 })
+        local n = count + 1 + (count == 8 and 1 or 0)
         open_wheel("left")
-        eq(count .. " tools: sectors", #world.drawn, n)
-        -- Each label sits in its own sector, clockwise from the top.
-        for i, entry in ipairs(world.drawn) do
-            local centre_x = entry.pos.X + #entry.text * ArmWheel.CHAR_WIDTH / 2
-            eq(count .. " tools: label " .. i .. " in its sector",
-                ArmWheel.sector_at(centre_x - 500, entry.pos.Y - 400, n), i)
+        local entries = ArmWheel.press.entries
+        eq(count .. " tools: slices", #entries, n)
+        local step = 2 * math.pi / n
+        local L = ArmWheel.LAYOUT
+        check(count .. " tools: icon fits its slice", ArmWheel.press.slot <= L.icon_share * step * L.icon_radius + 1e-9)
+        check(count .. " tools: icon fits between hub and ticks",
+            ArmWheel.press.slot <= L.slice_outer - L.slice_inner)
+        for i, entry in ipairs(entries) do
+            eq(count .. " tools: icon " .. i .. " in its slice",
+                ArmWheel.sector_at(entry.cx - 500, entry.cy - 400, n, ArmWheel.press.dead_zone), i)
+        end
+        for _, draw in ipairs(icon_draws()) do
+            local rect = draw.sprite.SourceRect
+            check(count .. " tools: drawn at the slot size",
+                math.abs(math.max(rect.Width, rect.Height) * draw.scale - ArmWheel.press.slot) < 1e-6)
         end
         release("left")
-        local order = { }
+        local order = {}
         for k = 1, count do order[#order + 1] = k end
         order[#order + 1] = 0
         for _, k in ipairs(order) do
@@ -966,33 +1104,311 @@ test("labels come from the arm's text keys, else the tool's name and Hand", func
     wheel_world({ id = "somemod_customarm", tools = { "Claw", "Drill" } })
     world.texts["armwheel.somemod_customarm.mode1"] = "Big Claw"
     open_wheel("left")
-    eq("key present, key absent", drawn_texts(), "Hand|Big Claw|Drill")
-    local reads = world.tag_reads
+    eq("key present, key absent", labels(), "Hand|Big Claw|Drill")
+    local reads = world.text_reads
     hold(0.5)
-    eq("looked up once, when the wheel opened", world.tag_reads, reads)
+    eq("looked up once, when the wheel opened", world.text_reads, reads)
     release("left")
     world.texts["armwheel.hand"] = "Fist"
     open_wheel("left")
-    eq("armwheel.hand", drawn_texts(), "Fist|Big Claw|Drill")
+    eq("armwheel.hand", labels(), "Fist|Big Claw|Drill")
     release("left")
-    world.texts["armwheel.somemod_customarm.mode0"] = "Grabber"
+    world.texts["ArmWheel.SomeMod_CustomArm.Mode0"] = "Grabber"
     open_wheel("left")
-    eq("the arm's own mode 0 key wins", drawn_texts(), "Grabber|Big Claw|Drill")
+    eq("the arm's own mode 0 key wins, in any case", labels(), "Grabber|Big Claw|Drill")
     release("left")
 end)
 
-test("the current mode is marked and the highlighted sector shown", function()
+test("labels: the real return shapes of TextManager.Get", function()
+    local arm = wheel_world()
+    -- A missing key: Value "" and Loaded false, never the key itself.
+    open_wheel("left")
+    eq("no keys: the tools' names", labels(), MEDIC_LABELS)
+    release("left")
+    -- The Medic Arm's own keys, as in Texts/English.xml.
+    world.texts["armwheel.medicarmprosthetic.mode1"] = "Bone Saw"
+    world.texts["armwheel.medicarmprosthetic.mode2"] = "Syringe Gun"
+    world.texts["armwheel.medicarmprosthetic.mode3"] = "Medicine Pouch"
+    open_wheel("left")
+    eq("short names", labels(), "Hand|Bone Saw|Syringe Gun|Medicine Pouch")
+    release("left")
+    -- Another language, with only the mod's English texts: Loaded is false but Value is English.
+    world.fallback_texts, world.texts = world.texts, {}
+    open_wheel("left")
+    eq("the English fallback is used", labels(), "Hand|Bone Saw|Syringe Gun|Medicine Pouch")
+    release("left")
+    check("arm", arm ~= nil)
+end)
+
+test("the icon draw needs no SpriteEffects and passes six arguments", function()
+    wheel_world()
+    eq("SpriteEffects is nil, as in game", SpriteEffects, nil)
+    open_wheel("left")
+    eq("no icon problem logged", logs_matching("off:"), 0)
+    eq("four icons", #icon_draws() + #art_draws(ART.hands), 4)
+    for _, draw in ipairs(world.draws) do
+        eq("six arguments (batch, position, colour, origin, rotation, scale)", draw.n, 6)
+        eq("drawn on the frame's sprite batch", draw.batch, "spriteBatch")
+    end
+    eq("still on", ArmWheel.active, true)
+end)
+
+test("an icon falls back from the inventory icon to the sprite to the placeholder, slice by slice", function()
+    local arm = wheel_world()
+    arm.tools[1].Prefab.InventoryIcon = nil -- the saw: no inventory icon
+    arm.tools[2].Prefab.InventoryIcon.draw_error = "ISpriteBatch" -- the gun: its icon throws
+    arm.tools[3].Prefab.InventoryIcon = nil -- the pouch: no icon and a 1x1 sprite
+    arm.tools[3].Prefab.Sprite = new_sprite(1, 1)
+    open_wheel("left")
+    local used = {}
+    for _, draw in ipairs(icon_draws()) do used[draw.sprite] = true end
+    check("the saw's sprite", used[arm.tools[1].Prefab.Sprite] == true)
+    check("the gun's sprite after its icon failed", used[arm.tools[2].Prefab.Sprite] == true)
+    eq("the gun's icon failed once and is not tried again", logs_matching("icon of Medic Arm (Syringe Gun) off"), 1)
+    eq("the pouch: the placeholder icon, no text", #art_draws(ART.bag), 1)
+    eq("no text in any slice", drawn_texts(), "Cancel|release to|keep mode")
+    eq("the hand keeps its icon", #art_draws(ART.hands), 1)
+    world.draws = {}
+    frame()
+    eq("the next frame: hand, saw sprite, gun sprite, placeholder",
+        #icon_draws() + #art_draws(ART.hands) + #art_draws(ART.bag), 4)
+    eq("still one problem line", logs_matching("off:"), 1)
+    aim(1, 4)
+    release("left")
+    eq("picks", modes_set(), "1")
+    eq("wheel still on", ArmWheel.active, true)
+end)
+
+test("the game's art: loaded once by path, cached, nothing while closed", function()
+    wheel_world()
+    eq("nothing before the first opening", #world.art_made, 0)
+    open_wheel("left")
+    local made = {}
+    for _, sprite in ipairs(world.art_made) do
+        local rect = sprite.rect and string.format("%d,%d,%d,%d", sprite.rect.X, sprite.rect.Y, sprite.rect.Width,
+            sprite.rect.Height) or "whole"
+        made[#made + 1] = sprite.file .. " " .. rect
+    end
+    table.sort(made)
+    eq("the sprites", table.concat(made, "; "), table.concat({
+        ART.line .. " 181,141,109,4",
+        ART.disc .. " whole",
+        ART.ring .. " whole",
+        ART.icons .. " 704,320,64,64",
+        ART.bag .. " 639,926,128,80",
+        ART.hands .. " 634,0,128,128",
+        ART.hands .. " 762,0,128,128",
+        ART.ui .. " 508,898,121,120",
+    }, "; "))
+    release("left")
+    open_wheel("left")
+    release("left")
+    eq("not loaded again", #world.art_made, 8)
+    world.draws, world.drawn = {}, {}
+    hold(0.5)
+    eq("nothing drawn while closed", #world.draws + #world.drawn, 0)
+end)
+
+test("the hand slice shows the worn side's hand slot icon", function()
+    wheel_world()
+    open_wheel("left")
+    eq("left", art_draws(ART.hands, 634)[1] ~= nil and art_draws(ART.hands, 762)[1] == nil, true)
+    release("left")
+    world.player.slots = {}
+    wear(world.player, world.arm, "right")
+    open_wheel("right")
+    eq("right", art_draws(ART.hands, 762)[1] ~= nil and art_draws(ART.hands, 634)[1] == nil, true)
+end)
+
+test("the ring scales with the GUI scale, and so do the hub and the dead zone", function()
+    for _, scale in ipairs({ 1, 2 }) do
+        wheel_world({ gui_scale = scale })
+        open_wheel("left")
+        local disc = art_draws(ART.disc)
+        local band, hub = disc[1] or {}, disc[2] or {}
+        local L = ArmWheel.LAYOUT
+        eq(scale .. ": band scale", band.scale and band.scale.X, L.disc_radius * scale / 492)
+        eq(scale .. ": hub scale", hub.scale and hub.scale.X, L.hub_radius * scale / 492)
+        local ring = art_draws(ART.ring)[1] or {}
+        eq(scale .. ": ring scale", ring.scale and ring.scale.X, L.line_radius * scale / 429)
+        eq(scale .. ": centred where the cursor was", band.pos and (band.pos.X .. "," .. band.pos.Y), "500,400")
+        eq(scale .. ": dead zone", ArmWheel.press.dead_zone, L.hub_radius * scale)
+        mouse(570, 400) -- 70 px out: on a slice at scale 1, inside the hub (92 px) at scale 2
+        frame()
+        eq(scale .. ": highlight", ArmWheel.press.highlighted, scale == 1 and 2 or nil)
+        release("left")
+    end
+end)
+
+-- The size the stub fonts give a drawn hub row (SubHeadingFont writes upper case).
+local function row_size(entry)
+    local name = entry.font and entry.font.name
+    local width = name == "SubHeadingFont" and 9 or 6
+    return #entry.text * width, width * 2
+end
+
+-- True when every string drawn this frame lies inside the hub's inner circle: no text in the slices.
+local function all_text_in_hub()
+    local L = ArmWheel.LAYOUT
+    local s = ArmWheel.press.scale
+    local radius = (L.hub_radius - L.hub_inset) * s
+    for _, entry in ipairs(world.drawn) do
+        local w, h = row_size(entry)
+        local x0, y0 = entry.pos.X - ArmWheel.press.x, entry.pos.Y - ArmWheel.press.y
+        for _, corner in ipairs({ { x0, y0 }, { x0 + w, y0 }, { x0, y0 + h }, { x0 + w, y0 + h } }) do
+            if corner[1] * corner[1] + corner[2] * corner[2] > radius * radius + 1e-6 then return false, entry.text end
+        end
+        if math.abs(x0 + w / 2) > 1e-6 then return false, entry.text .. " (not centred)" end
+    end
+    return #world.drawn > 0, "nothing drawn"
+end
+
+test("the hub: Cancel in the centre, the highlighted name in the heading font, a short hint", function()
+    local arm = wheel_world()
+    arm.fields.Mode = 2
+    world.texts["armwheel.medicarmprosthetic.mode1"] = "Bone Saw"
+    open_wheel("left")
+    local cancel = drawn_with("Cancel")
+    check("Cancel in the centre", cancel ~= nil)
+    eq("in the heading font", cancel and cancel.font and cancel.font.name, "SubHeadingFont")
+    eq("in the dim text colour", cancel and cancel.color.R, 153)
+    eq("its own background transparent (DrawString skips it), as a Color", cancel and cancel.back and cancel.back.A, 0)
+    -- "release to keep mode" (120 px in the stub's small font) is wider than the hub at its height: two rows.
+    eq("the fixed hint, wrapped to fit", drawn_texts(), "Cancel|release to|keep mode")
+    local keep = drawn_with("keep mode")
+    eq("hint in the small font", keep and keep.font and keep.font.name, "SmallFont")
+    check("inside the hub", all_text_in_hub())
+    aim(1, 4)
+    frame()
+    world.drawn = {}
+    frame()
+    eq("the highlighted name and the pick hint only", drawn_texts(), "Bone Saw|release to select")
+    local name = drawn_with("Bone Saw")
+    eq("in the game's green", name and (name.color.R .. "," .. name.color.G .. "," .. name.color.B), "154,213,163")
+    eq("in the heading font, on one line", name and name.font.name, "SubHeadingFont")
+    eq("centred (measured by the font: 9 px per upper-case character)", name and name.pos.X, 500 - #"Bone Saw" * 9 / 2)
+    local ok, what = all_text_in_hub()
+    check("inside the hub", ok, what)
+    eq("no plates: nothing drawn with DrawRectangle", world.rects, 0)
+end)
+
+test("a long name fits inside the hub at 2, 4 and 9 slices", function()
+    for _, count in ipairs({ 1, 3, 8 }) do
+        local names = { "Advanced Syringe Gun" }
+        for i = 2, count do names[i] = "Tool " .. i end
+        wheel_world({ id = "ekmod_longarm", tools = names })
+        local n = count + 1
+        open_wheel("left")
+        aim(1, n)
+        frame()
+        world.drawn = {}
+        frame()
+        eq(n .. " slices: two rows in the heading font, then the hint", drawn_texts(),
+            "Advanced|Syringe Gun|release to select")
+        eq(n .. " slices: heading font", (drawn_with("Syringe Gun") or { font = {} }).font.name, "SubHeadingFont")
+        local ok, what = all_text_in_hub()
+        check(n .. " slices: every row inside the hub", ok, what)
+        release("left")
+    end
+end)
+
+test("a name too long for two heading rows moves to the small font, then is cut short", function()
+    wheel_world({ id = "ekmod_longarm", tools = { "Extraordinarily Long Tool Name", "Supercalifragilisticexpialidocious" } })
+    open_wheel("left")
+    aim(1, 3)
+    frame()
+    world.drawn = {}
+    frame()
+    local first = world.drawn[1] or { font = {} }
+    eq("small font", first.font.name, "SmallFont")
+    local ok, what = all_text_in_hub()
+    check("inside the hub", ok, what)
+    aim(2, 3)
+    frame()
+    world.drawn = {}
+    frame()
+    local cut = world.drawn[1] or { text = "" }
+    check("one unbreakable long word is cut short with an ellipsis", cut.text:sub(-3) == "...")
+    ok, what = all_text_in_hub()
+    check("inside the hub", ok, what)
+end)
+
+test("no text inside the slices: a hub at 2, 4 and 10 slices, a light and a tool with no icon", function()
+    for _, count in ipairs({ 1, 3, 8 }) do
+        local names = {}
+        for i = 1, count do names[i] = "Tool " .. i end
+        local arm = wheel_world({ id = "ekmod_bigarm", tools = names, lights = count == 8 })
+        arm.tools[1].Prefab.InventoryIcon, arm.tools[1].Prefab.Sprite = nil, nil
+        open_wheel("left")
+        for k = 0, #ArmWheel.press.entries - 1 do
+            aim(k, #ArmWheel.press.entries)
+            frame()
+            world.drawn = {}
+            frame()
+            local ok, what = all_text_in_hub()
+            check(count .. " tools, slice " .. k .. ": text only in the hub", ok, what)
+        end
+        mouse(500, 400)
+        frame()
+        world.drawn, world.draws = {}, {}
+        frame()
+        check(count .. " tools, centre: text only in the hub", (all_text_in_hub()))
+        eq(count .. " tools: the toolless slice shows the placeholder", #art_draws(ART.bag), 1)
+        release("left")
+    end
+end)
+
+test("the current mode is marked on the rim and the highlighted slice glows", function()
     local arm = wheel_world()
     arm.fields.Mode = 2
     open_wheel("left")
     aim(1, 4)
     frame()
-    world.drawn = {}
+    world.draws = {}
     frame()
-    local hand, picked, current = world.drawn[1] or {}, world.drawn[2] or {}, world.drawn[3] or {}
-    check("current mode in its own colour", current.color ~= nil and current.color ~= hand.color)
-    check("highlighted sector on its own background", picked.back ~= nil and picked.back ~= hand.back)
-    eq("the others alike", picked.color, hand.color)
+    local glows = art_draws(ART.ui)
+    -- dim, highlight, pip
+    eq("three glows", #glows, 3)
+    local L = ArmWheel.LAYOUT
+    local pip = glows[3] or { pos = { X = 0, Y = 0 } }
+    local px, py = 500 + L.pip_radius * math.sin(math.pi), 400 - L.pip_radius * math.cos(math.pi)
+    check("the pip at mode 2's angle (the bottom of a four-slice wheel)",
+        math.abs(pip.pos.X - px) < 1e-6 and math.abs(pip.pos.Y - py) < 1e-6)
+    eq("the pip in the game's green", pip.tint and pip.tint.G, 213)
+    local glow = glows[2] or { pos = {} }
+    local entry = ArmWheel.press.entries[2]
+    check("the highlight glow behind the bone saw's icon", glow.pos.X == entry.cx and glow.pos.Y == entry.cy)
+end)
+
+test("art that does not load is drawn plainly; the wheel works", function()
+    wheel_world()
+    for _, file in pairs(ART) do world.missing_art[file] = true end
+    open_wheel("left")
+    eq("a line for each piece that did not load", logs_matching("did not load, drawing that part plainly"), 8)
+    eq("no art drawn", #world.draws - #icon_draws(), 0)
+    check("band, ring, hub and the hand's ring drawn with lines", world.lines >= 4 * 48 + 4)
+    eq("no text in the hand's slice: only the hub's", drawn_texts(), "Cancel|release to|keep mode")
+    eq("the textureless sprites were removed", world.art_removed, 8)
+    aim(2, 4)
+    release("left")
+    eq("picks", modes_set(), "2")
+    eq("still on", ArmWheel.active, true)
+end)
+
+test("art whose draw throws is drawn plainly from then on", function()
+    wheel_world()
+    open_wheel("left")
+    release("left")
+    for _, sprite in ipairs(world.art_made) do
+        if sprite.file == ART.ring then sprite.draw_error = "no texture" end
+    end
+    open_wheel("left")
+    eq("one line", logs_matching("game art ring off: no texture"), 1)
+    world.draws, world.lines = {}, 0
+    frame()
+    eq("not drawn again", #art_draws(ART.ring), 0)
+    check("a circle instead", world.lines >= 48)
+    eq("still on", ArmWheel.active, true)
 end)
 
 local NOT_TO_ACT = {
@@ -1023,7 +1439,7 @@ test("when not to act: the wheel leaves the key to vanilla", function()
         hold(0.5)
         release("left")
         eq(name .. ": the wheel set nothing", #world.sets, 0)
-        eq(name .. ": nothing drawn", #world.drawn, 0)
+        eq(name .. ": nothing drawn", #world.drawn + #world.draws, 0)
         eq(name .. ": vanilla as without the wheel", #world.vanilla_sets, vanilla_cycles and 1 or 0)
         eq(name .. ": still on", ArmWheel.active, true)
         eq(name .. ": vanilla never skipped", prevented_for(world.player), 0)
@@ -1092,32 +1508,41 @@ test("vanilla's own gates: forced mode or another item on the keys", function()
     open_wheel("left")
     release("left")
     eq("another item on the keys: nothing", #world.sets + #world.vanilla_sets, 0)
-    eq("nothing drawn", #world.drawn, 0)
+    eq("nothing drawn", #world.drawn + #world.draws, 0)
 end)
 
-test("the light sector flips the arm's lights in single player", function()
+test("the light slice flips the arm's lights in single player", function()
     local arm = wheel_world({ lights = true })
     open_wheel("left")
-    eq("light sector last", drawn_texts(), MEDIC_LABELS .. "|Light: off")
+    eq("light slice last", labels(), MEDIC_LABELS .. "|Light: off")
+    local icon = art_draws(ART.icons, 704)[1] or {}
+    check("the flashlight's icon, dimmed while off", icon.tint ~= nil and icon.tint.A < 255 and icon.tint.R == icon.tint.G)
+    check("its name not in its slice", drawn_with("Light: off") == nil)
+    aim(4, 5)
+    frame()
+    check("its name in the hub when highlighted", drawn_with("Light: off") ~= nil)
     aim(4, 5)
     release("left")
     eq("both lights on", tostring(arm.lights[1].IsOn) .. tostring(arm.lights[2].IsOn), "truetrue")
     eq("no mode change", #world.sets, 0)
+    world.texts["armwheel.light.on"] = "Lamp lit"
     open_wheel("left")
-    eq("shows on", drawn_texts(), MEDIC_LABELS .. "|Light: on")
+    eq("shows on, from its text key", labels(), MEDIC_LABELS .. "|Lamp lit")
+    icon = art_draws(ART.icons, 704)[1] or {}
+    eq("in the game's green while on", icon.tint and (icon.tint.R .. "," .. icon.tint.G .. "," .. icon.tint.B), "154,213,163")
     aim(4, 5)
     release("left")
     eq("both off", tostring(arm.lights[1].IsOn) .. tostring(arm.lights[2].IsOn), "falsefalse")
-    -- No light sector for an arm without lights.
+    -- No light slice for an arm without lights.
     wheel_world()
     open_wheel("left")
-    eq("no lights, no sector", drawn_texts(), MEDIC_LABELS)
+    eq("no lights, no slice", labels(), MEDIC_LABELS)
 end)
 
-test("a multiplayer client: no light sector; the request goes through the arm's event", function()
+test("a multiplayer client: no light slice; the request goes through the arm's event", function()
     local arm = wheel_world({ lights = true, multiplayer = true })
     open_wheel("left")
-    eq("no light sector", drawn_texts(), MEDIC_LABELS)
+    eq("no light slice", labels(), MEDIC_LABELS)
     aim(3, 4)
     release("left")
     eq("requestedMode", arm.component.requestedMode, 3)
@@ -1146,7 +1571,7 @@ test("a throwing event call turns the wheel off once; vanilla cycles again", fun
     eq("vanilla cycles", world.vanilla_events, 1)
     open_wheel("left")
     release("left")
-    eq("no wheel", #world.drawn, 0)
+    eq("no wheel", #world.drawn + #world.draws, 0)
     eq("vanilla again", world.vanilla_events, 2)
     eq("still one off line", logs_matching("tool wheel off"), 1)
     eq("request_mode refuses when off", ArmWheel.request_mode(arm, 1), false)
@@ -1163,19 +1588,6 @@ test("an engine error during a press turns the wheel off and gives the key back"
     tap("left")
     eq("vanilla cycles", #world.vanilla_sets, 1)
     eq("the wheel set nothing", #world.sets, 0)
-end)
-
-test("a throwing icon draw turns off icons only", function()
-    wheel_world()
-    world.icon_error = "ISpriteBatch"
-    open_wheel("left")
-    frame()
-    eq("icons off line", logs_matching("[ArmWheel] tool icons off: "), 1)
-    eq("labels still drawn", drawn_texts(), MEDIC_LABELS .. "|" .. MEDIC_LABELS)
-    eq("wheel still on", ArmWheel.active, true)
-    aim(1, 4)
-    release("left")
-    eq("picks", modes_set(), "1")
 end)
 
 test("request_mode: the safety checks", function()
@@ -1210,17 +1622,85 @@ test("version guard: same version does nothing, higher replaces, lower is ignore
     check("same version: same patch", world.patches["ArmWheel.updateLocalControls"].fn == patch)
     eq("same version: nothing registered", #world.registered, registered)
     eq("same version: no second on line", logs_matching("tool wheel on"), 0)
-    load_wheel(2)
+    load_wheel(3)
     check("higher: a new table", ArmWheel ~= first)
-    eq("higher: its version", ArmWheel.VERSION, 2)
+    eq("higher: its version", ArmWheel.VERSION, 3)
     check("higher: replaced the patch", world.patches["ArmWheel.updateLocalControls"].fn ~= patch)
-    eq("higher: on line", logs_matching("[ArmWheel] tool wheel on (v2): "), 1)
+    eq("higher: on line", logs_matching("[ArmWheel] tool wheel on (v3): "), 1)
+    eq("higher: the old copy is off", first.active, false)
     local second = ArmWheel
     load_wheel()
     check("lower: ignored", ArmWheel == second)
-    eq("lower: still 2", ArmWheel.VERSION, 2)
+    eq("lower: still 3", ArmWheel.VERSION, 3)
     tap("left")
     eq("the newer copy works", modes_set(), "1")
+end)
+
+test("a version-1 copy loaded after version 2 steps aside", function()
+    wheel_world()
+    local v2 = ArmWheel
+    local patches = {}
+    for id, patch in pairs(world.patches) do patches[id] = patch.fn end
+    local think = world.hooks.think["ArmWheel.think"]
+    load_wheel(1)
+    check("still version 2", ArmWheel == v2 and ArmWheel.VERSION == 2)
+    for id, fn in pairs(patches) do check("patch " .. id .. " kept", world.patches[id].fn == fn) end
+    check("draw patch kept", world.patches["ArmWheel.guiDraw"].fn == patches["ArmWheel.guiDraw"])
+    check("think kept", world.hooks.think["ArmWheel.think"] == think)
+    eq("no second on line", logs_matching("tool wheel on"), 0)
+    open_wheel("left")
+    eq("version 2 draws its art", #art_draws(ART.ring), 1)
+    aim(1, 4)
+    release("left")
+    eq("and picks", modes_set(), "1")
+end)
+
+test("version 2 loaded after a version-1 copy replaces it cleanly", function()
+    reset_world()
+    CharacterHealth.OpenHealthWindow = nil
+    world.prevented = {}
+    load_wheel(1) -- an older copy from another mod, loaded first
+    local v1 = ArmWheel
+    v1.release = nil -- version 1 has no release()
+    local old_draw = world.patches["ArmWheel.guiDraw"].fn
+    local old_controls = world.patches["ArmWheel.updateLocalControls"].fn
+    local old_think = world.hooks.think["ArmWheel.think"]
+    world.arm = new_arm("medicarmprosthetic", MEDIC_TOOLS)
+    wear(world.player, world.arm, "left")
+    press("left") -- the old copy holds a press when the new one arrives
+    check("the old copy took the press", v1.press ~= nil)
+    load_wheel()
+    check("replaced", ArmWheel ~= v1 and ArmWheel.VERSION == 2)
+    eq("the old copy is off", v1.active, false)
+    eq("its press dropped", v1.press, nil)
+    check("draw patch replaced", world.patches["ArmWheel.guiDraw"].fn ~= old_draw)
+    check("controls patch replaced", world.patches["ArmWheel.updateLocalControls"].fn ~= old_controls)
+    check("think replaced", world.hooks.think["ArmWheel.think"] ~= old_think)
+    eq("on line", logs_matching("[ArmWheel] tool wheel on (v2): "), 1)
+    release("left")
+    open_wheel("left")
+    eq("the new copy draws", #art_draws(ART.ring), 1)
+    aim(2, 4)
+    release("left")
+    eq("one pick by the new copy, none by the old", modes_set(), "2")
+end)
+
+test("a newer copy releases the sprites the copy it replaces holds", function()
+    wheel_world()
+    open_wheel("left")
+    release("left")
+    eq("eight sprites cached", #world.art_made, 8)
+    local v2 = ArmWheel
+    load_wheel(3)
+    eq("all eight removed", world.art_removed, 8)
+    eq("the old cache is gone", v2.art, nil)
+    open_wheel("left")
+    eq("the new copy loads its own", #world.art_made, 16)
+    release("left")
+    ArmWheel.release()
+    eq("release() removes them", world.art_removed, 16)
+    ArmWheel.release()
+    eq("a second release() does nothing", world.art_removed, 16)
 end)
 
 test("a dedicated server registers nothing for the wheel", function()

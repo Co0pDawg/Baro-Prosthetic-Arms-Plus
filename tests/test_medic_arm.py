@@ -9,6 +9,7 @@ the bundle checks.
 import contextlib
 import copy
 import io
+import re
 import struct
 import sys
 import tempfile
@@ -71,6 +72,10 @@ INTERFACE = (
     f'allowuioverlap="true"><GuiFrame relativesize="0.16,0.15"/>{TICK}'
     "</CustomInterface>"
 )
+# The Advanced Medic Arm's health scanner, as in medicarm.xml.
+SCANNER = '<StatusHUD drawhudwhenequipped="true"/>'
+# The 1x1 sprite that hides the hand (modes 1 and 2).
+HIDE = "0,0,1,1"
 
 
 def hand(side: str, mode: int, rect: str = "4,0,4,4") -> str:
@@ -91,8 +96,8 @@ def wearable(side: str, extra: str = "") -> str:
         f'<Sprite name="Forearm" texture="{TEX}" sourcerect="0,0,8,8" '
         f'limb="{side}Forearm">{LIGHT}</Sprite>'
         + hand(side, 0)
-        + hand(side, 1, "0,0,1,1")
-        + hand(side, 2)
+        + hand(side, 1, HIDE)
+        + hand(side, 2, HIDE)
         + hand(side, 3)
         + extra
         + '<Sound file="Content/s.ogg"/></Wearable>'
@@ -120,6 +125,7 @@ ADV_ARM = (
     .replace(ARM_FAB, ADV_FAB)
     .replace(ARM_DECON, ADV_DECON)
     .replace(SPAWN, ADV_SPAWN)
+    .replace(INTERFACE, INTERFACE + SCANNER)
 )
 # The saw's holding values as in medicarm.xml: the blade's, and a grip at SAW_GRIP.
 SAW_HANDLES = 'handle1="-6.88,-0.83" handle2="-6.88,-0.83"'
@@ -138,18 +144,23 @@ GUN = (
     '<Item identifier="medicarm_syringegun" variantof="syringegun" scale="0.3">'
     "<ClearAll><Price/><Upgrade/></ClearAll>"
     '<Body width="1" height="1" radius="0"/>'
-    '<Holdable slots="RightHand,LeftHand"/>' + REMOVE + "</Item>"
+    '<Holdable slots="RightHand,LeftHand" handle1="0,-7" handle2="0,-7"/>'
+    + REMOVE
+    + "</Item>"
 )
 ADV_GUN = (
     '<Item identifier="medicarm_advancedsyringegun" variantof="advancedsyringegun" '
-    'scale="0.3"><ClearAll><PreferredContainer/><Price/><Upgrade/></ClearAll>'
-    '<Body width="1" height="1" radius="0"/>'
+    'scale="0.3"><ClearAll><PreferredContainer/><Price/><Upgrade/><StatusHUD/>'
+    '</ClearAll><Body width="1" height="1" radius="0"/>'
     '<Holdable slots="RightHand,LeftHand" handle1="-3,-13.5" handle2="-3,-13.5"/>'
     + REMOVE
     + "</Item>"
 )
+POUCH_ICON = (
+    '<InventoryIcon texture="Content/v.png" sourcerect="0,0,64,64" origin="0.5,0.5"/>'
+)
 POUCH = (
-    '<Item identifier="medicarm_pouch" category="Medical">'
+    '<Item identifier="medicarm_pouch" category="Medical">' + POUCH_ICON +
     f'<Sprite texture="{TEX}" sourcerect="0,0,1,1"/><Body width="1" height="1"/>'
     '<Holdable slots="RightHand,LeftHand"/>'
     '<ItemContainer capacity="1"><Containable items="chem,medical" '
@@ -556,7 +567,7 @@ class ArmTest(unittest.TestCase):
             f"Items/items.xml: {arm}: Wearable[1] has 0 sprites for mode 3, want 1"
             for arm in ("medicarmprosthetic", "medicarmprosthetic_advanced")
         ]
-        twice = MOD_ITEMS.replace(hand("Left", 2), hand("Left", 2) * 2)
+        twice = MOD_ITEMS.replace(hand("Left", 2, HIDE), hand("Left", 2, HIDE) * 2)
         assert has(problems_for(twice), "Wearable[0] has 2 sprites for mode 2")
         extra = MOD_ITEMS.replace(hand("Left", 3), hand("Left", 3) + hand("Left", 4))
         assert has(problems_for(extra), "Wearable[0] has 1 sprite(s) that are neither")
@@ -579,11 +590,12 @@ class ArmTest(unittest.TestCase):
 
     def test_mode_sprites_on_the_hand_and_conditional(self) -> None:
         """Each mode sprite sits on its Wearable's own hand and follows the arm."""
-        on_arm = hand("Left", 2).replace('limb="LeftHand"', 'limb="LeftForearm"')
-        bad = MOD_ITEMS.replace(hand("Left", 2), on_arm)
+        mode2 = hand("Left", 2, HIDE)
+        on_arm = mode2.replace('limb="LeftHand"', 'limb="LeftForearm"')
+        bad = MOD_ITEMS.replace(mode2, on_arm)
         want = "Wearable[0] mode 2 sprite is on limb LeftForearm, want lefthand"
         assert has(problems_for(bad), want)
-        right = hand("Right", 1, "0,0,1,1")
+        right = hand("Right", 1, HIDE)
         other = right.replace('limb="RightHand"', 'limb="LeftHand"')
         bad = MOD_ITEMS.replace(right, other)
         assert has(problems_for(bad), "Wearable[1] mode 1 sprite is on limb LeftHand")
@@ -632,7 +644,7 @@ class ToolTest(unittest.TestCase):
 
     def test_two_handed_gun_slots_must_not_survive(self) -> None:
         """Without new slots the gun keeps the two-handed vanilla Holdable."""
-        bad = swap(GUN, '<Holdable slots="RightHand,LeftHand"/>', "")
+        bad = swap(GUN, 'slots="RightHand,LeftHand" ', "")
         want = '<Holdable slots="RightHand+LeftHand,Any"> survives'
         assert has(problems_for(bad), want)
 
@@ -946,13 +958,13 @@ class AdvancedGunTest(unittest.TestCase):
         want = "RangedWeapon skill requirements are [[('weapons', '10'), ('medical'"
         assert has(problems_for(bad), "medicarm_advancedsyringegun", want)
 
-    def test_keeps_the_ranged_weapon_and_status_hud(self) -> None:
-        """Clearing the RangedWeapon or the StatusHUD loses the advanced gun."""
+    def test_keeps_the_ranged_weapon_and_drops_the_status_hud(self) -> None:
+        """Clearing the RangedWeapon loses the gun; keeping its StatusHUD doubles it."""
         gun = "medicarm_advancedsyringegun"
         bad = swap(ADV_GUN, "<Upgrade/>", "<Upgrade/><RangedWeapon/>")
         assert has(problems_for(bad), gun, "want one RangedWeapon")
-        bad = swap(ADV_GUN, "<Upgrade/>", "<Upgrade/><StatusHUD/>")
-        assert has(problems_for(bad), gun, "no StatusHUD")
+        bad = swap(ADV_GUN, "<StatusHUD/>", "")
+        assert has(problems_for(bad), gun, "has a StatusHUD; list it in ClearAll")
 
     def test_grip_inside_its_sprite_and_tool_rules(self) -> None:
         """The grip must land on the 100x50 fixture sprite; tool rules apply too."""
@@ -996,7 +1008,7 @@ class AdvancedArmTest(unittest.TestCase):
 
     def test_every_arm_check_runs_on_the_advanced_arm(self) -> None:
         """An arm check broken only on the advanced arm is reported for it."""
-        bad = swap(ADV_ARM, hand("Left", 2), "")
+        bad = swap(ADV_ARM, hand("Left", 2, HIDE), "")
         want = "medicarmprosthetic_advanced: Wearable[0] has 0 sprites for mode 2"
         assert has(problems_for(bad), want)
 
@@ -1106,6 +1118,105 @@ class AdvancedArmTest(unittest.TestCase):
                     f"</{key}>", f"</x{key}>"
                 )
                 assert has(problems_for(text=text), f"text key {key} missing")
+
+
+class HiddenHandTest(unittest.TestCase):
+    """The hand is hidden in the saw and syringe gun modes, shown in the others."""
+
+    def test_syringe_gun_mode_hides_the_hand_on_both_arms(self) -> None:
+        """A visible mode-2 hand fails on each Wearable of each arm."""
+        for side, position in (("Left", 0), ("Right", 1)):
+            with self.subTest(side=side):
+                bad = MOD_ITEMS.replace(hand(side, 2, HIDE), hand(side, 2))
+                problems = problems_for(bad)
+                for arm in ("medicarmprosthetic", "medicarmprosthetic_advanced"):
+                    want = f"{arm}: Wearable[{position}] mode 2 sprite has sourcerect"
+                    assert has(problems, want, "the hand hides in this mode"), problems
+
+    def test_saw_mode_hides_and_the_others_show(self) -> None:
+        """A shown saw-mode hand or a hidden bare hand or pouch hand fails."""
+        bad = MOD_ITEMS.replace(hand("Left", 1, HIDE), hand("Left", 1))
+        assert has(problems_for(bad), "mode 1 sprite", "the hand hides")
+        for mode in (0, 3):
+            with self.subTest(mode=mode):
+                bad = MOD_ITEMS.replace(hand("Right", mode), hand("Right", mode, HIDE))
+                want = f"Wearable[1] mode {mode} sprite has sourcerect"
+                assert has(problems_for(bad), want, "the hand shows in this mode")
+
+
+class GunGripTest(unittest.TestCase):
+    """Each gun is held on its pistol grip (no shift: the DLC harpoon gun's mount)."""
+
+    def test_shifted_grip_fails_on_both_guns(self) -> None:
+        """The +46 shift (13.8 drawn px at scale 0.3) of the first polish build."""
+        old = 'handle1="46,-7" handle2="46,-7"'
+        bad = swap(GUN, 'handle1="0,-7" handle2="0,-7"', old)
+        problems = problems_for(bad)
+        want = "Holdable handle1 is (46.0, -7.0), want the pistol grip 0,-7"
+        assert has(problems, "medicarm_syringegun", want), problems
+        assert has(problems, "medicarm_syringegun", "handle2 is (46.0, -7.0)")
+        bad = swap(ADV_GUN, 'handle1="-3,-13.5"', 'handle1="43,-13.5"')
+        problems = problems_for(bad)
+        want = "Holdable handle1 is (43.0, -13.5), want the pistol grip -3,-13.5"
+        assert has(problems, "medicarm_advancedsyringegun", want), problems
+        assert not has(problems, "medicarm_advancedsyringegun", "handle2 is")
+
+    def test_missing_handle_fails(self) -> None:
+        """A gun without its own handles inherits the two-handed vanilla grips."""
+        bad = swap(GUN, ' handle1="0,-7" handle2="0,-7"', "")
+        problems = problems_for(bad)
+        assert has(problems, "medicarm_syringegun", "handle2 is (55.0, 20.0)"), problems
+
+
+class PouchIconTest(unittest.TestCase):
+    """The pouch has a real inventory icon that fits its texture."""
+
+    def test_pouch_needs_an_inventory_icon(self) -> None:
+        """Without one the hand slot and the wheel show the 1x1 sprite."""
+        bad = swap(POUCH, POUCH_ICON, "")
+        assert has(problems_for(bad), "medicarm_pouch", "want one InventoryIcon")
+        bad = swap(POUCH, ' sourcerect="0,0,64,64"', "")
+        assert has(problems_for(bad), "medicarm_pouch", "want one InventoryIcon")
+
+    def test_pouch_icon_fits_its_texture(self) -> None:
+        """A rectangle past the texture's edge is a path problem."""
+        bad = swap(POUCH, 'sourcerect="0,0,64,64"', 'sourcerect="100,0,64,64"')
+        problems = problems_for(bad)
+        want = 'sourcerect="100,0,64,64" does not fit inside the 128x64 texture'
+        assert has(problems, "<InventoryIcon", want), problems
+        assert not has(problems_for(), "does not fit")
+
+
+class ScannerTest(unittest.TestCase):
+    """The Advanced Medic Arm carries the health scanner in every mode."""
+
+    def test_exactly_one_scanner_on_the_advanced_arm(self) -> None:
+        """None or two on the advanced arm fail."""
+        bad = swap(ADV_ARM, SCANNER, "")
+        want = "medicarmprosthetic_advanced: want exactly one StatusHUD"
+        assert has(problems_for(bad), want, "found 0")
+        bad = swap(ADV_ARM, SCANNER, SCANNER * 2)
+        assert has(problems_for(bad), want, "found 2")
+
+    def test_scanner_drawn_while_worn_without_a_battery(self) -> None:
+        """It must draw while worn and set no power."""
+        bad = swap(ADV_ARM, SCANNER, "<StatusHUD/>")
+        assert has(problems_for(bad), 'needs drawhudwhenequipped="true"')
+        powered = '<StatusHUD drawhudwhenequipped="true" powerconsumption="5"/>'
+        bad = swap(ADV_ARM, SCANNER, powered)
+        assert has(problems_for(bad), "sets ['powerconsumption']; the scanner needs")
+
+    def test_base_arm_has_no_scanner(self) -> None:
+        """The Medic Arm gets none; adding one to it is also drift from the other."""
+        bad = swap(ARM, INTERFACE, INTERFACE + SCANNER)
+        problems = problems_for(bad)
+        want = "medicarmprosthetic: has 1 StatusHUD(s); only medicarmprosthetic_adv"
+        assert has(problems, want), problems
+
+    def test_scanner_is_not_drift_but_other_differences_are(self) -> None:
+        """The StatusHUD is an intended difference; the clean package has no drift."""
+        assert not has(problems_for(), "drifted")
+        assert not has(problems_for(), "StatusHUD")
 
 
 class LightTest(unittest.TestCase):
@@ -1292,6 +1403,80 @@ class HelperTest(unittest.TestCase):
             bad.write_bytes(b"not a png at all, really not one")
             assert check_xml.png_size(good) == (512, 384)
             assert check_xml.png_size(bad) is None
+
+
+REPO = Path(__file__).resolve().parent.parent
+WHEEL = REPO / "ProstheticArmsPlus" / "Lua" / "armwheel.lua"
+PREVIEW = REPO / "tools" / "preview_wheel.ps1"
+NUMBER = r"-?\d+(?:\.\d+)?"
+
+
+def block(source: str, start: str) -> str:
+    """Return the text from ``start`` to the first line that closes it."""
+    begin = source.index(start)
+    end = source.index("\n}", begin)
+    return source[begin:end]
+
+
+def numbers(text: str) -> dict[str, float]:
+    """Return every ``name = number`` pair in a table's text."""
+    return {
+        name: float(value)
+        for name, value in re.findall(rf"(\w+) = ({NUMBER})\b", text)
+    }
+
+
+def art(text: str) -> dict[str, tuple[str, str, str, str]]:
+    """Return each art entry's file, rect, origin and radius as plain strings."""
+    out = {}
+    for line in text.splitlines():
+        found = re.match(r"\s*(\w+) = (?:\{|@\{)(.*)\}", line)
+        if not found:
+            continue
+        body = found.group(2)
+        parts = []
+        for name in ("rect", "origin"):
+            value = re.search(name + r" = (?:\{|@\()([^})]*)", body)
+            parts.append(re.sub(r"\s", "", value.group(1)) if value else "")
+        file = re.search(r"file = [\"']([^\"']+)", body)
+        radius = re.search(r"radius = (\d+)", body)
+        out[found.group(1)] = (
+            file.group(1) if file else "",
+            parts[0],
+            parts[1],
+            radius.group(1) if radius else "",
+        )
+    return out
+
+
+class WheelPreviewTest(unittest.TestCase):
+    """tools/preview_wheel.ps1 draws from the numbers armwheel.lua draws with."""
+
+    def test_layout_art_and_alpha_match(self) -> None:
+        """$Layout, $Art and $Alpha equal AW.LAYOUT, AW.ART and AW.ALPHA."""
+        lua = WHEEL.read_text(encoding="utf-8")
+        ps1 = PREVIEW.read_text(encoding="utf-8")
+        lua_layout = numbers(block(lua, "AW.LAYOUT = {"))
+        assert len(lua_layout) >= 15
+        assert lua_layout == numbers(block(ps1, "$Layout = [ordered]@{"))
+        lua_art = art(block(lua, "AW.ART = {"))
+        assert set(lua_art) == {
+            "disc", "ring", "line", "glow", "left_hand", "right_hand", "light",
+            "placeholder",
+        }
+        assert lua_art == art(block(ps1, "$Art = [ordered]@{"))
+        lua_alpha = numbers(re.search(r"AW\.ALPHA = \{[^}]*\}", lua).group(0))
+        ps1_alpha = numbers(re.search(r"\$Alpha = \[ordered\]@\{[^}]*\}", ps1).group(0))
+        assert lua_alpha and lua_alpha == ps1_alpha
+
+    def test_a_changed_number_is_caught(self) -> None:
+        """The comparison sees a one-number drift in either file."""
+        lua = WHEEL.read_text(encoding="utf-8")
+        drifted = lua.replace("hub_radius = 62", "hub_radius = 63", 1)
+        assert drifted != lua
+        assert numbers(block(drifted, "AW.LAYOUT = {")) != numbers(
+            block(PREVIEW.read_text(encoding="utf-8"), "$Layout = [ordered]@{")
+        )
 
 
 if __name__ == "__main__":

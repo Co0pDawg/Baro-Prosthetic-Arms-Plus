@@ -9,7 +9,7 @@ A Barotrauma mod for the Home & Harbor DLC's arm prosthetics:
 - the medic arms have a battery-free [light](#arm-light);
 - with LuaCs: [arms from an existing save](#arms-from-an-existing-save) get the utility arm's new tools, the utility arm's [automatic hand](#automatic-hand), [surgery with the medic arm's saw](#surgery-with-the-medic-arms-saw), and a [tool wheel](#tool-wheel) to pick any arm's mode directly.
 
-**Tested in game:** the utility arm part was played through on Barotrauma 1.15.34.1 in single player, with no issues found; multiplayer has not been played yet. The medic arm part was run in game once: that build showed one fault, the bone saw floating past the end of the arm, which this version fixes. The new saw placement, the Advanced Medic Arm, the arm light and the tool wheel have not been run in game yet. [TESTING.md](TESTING.md) is the in-game check list.
+**Tested in game:** the utility arm part was played through on Barotrauma 1.15.34.1 in single player, with no issues found; multiplayer has not been played yet. The medic arm part was run in game once: that build showed one fault, the bone saw floating past the end of the arm, which this version fixes. The first tool wheel was run once in single player on a Medic Arm: holding the key opened it and a mode could be picked. The new saw placement, the Advanced Medic Arm and its always-on health scanner, the hidden hand in syringe gun mode, the arm light and the new look of the tool wheel have not been run in game yet. [TESTING.md](TESTING.md) is the in-game check list.
 
 ## The arms
 
@@ -81,8 +81,8 @@ Like every prosthesis, the arm goes on only where that forearm and hand are miss
 |---|---|
 | 0 | Bare hand |
 | 1 | **Bone saw**: comes out of the wrist and is held like the arm blade's extended blade. Its handle sits back inside the forearm, with no gap at the wrist. On the right arm the forearm covers the handle; on the left arm the game draws a held item in front of the arm, so the handle shows over the forearm. You can swing it as a melee tool, like a vanilla bone saw. With LuaCs you can also use it for [surgery](#surgery-with-the-medic-arms-saw); without LuaCs, keep a vanilla bone saw for that. |
-| 2 | **Syringe gun**: a small, one-handed regular syringe gun, held in the arm's hand. It needs the same skills as the vanilla one. |
-| 3 | **Medicine pouch**: the arm's hand holds a pouch with one slot for medicine. |
+| 2 | **Syringe gun**: a small, one-handed regular syringe gun. The arm's hand is hidden in this mode and the gun is held by its pistol grip, so its back end reaches over the end of the forearm, the way the DLC's harpoon gun arm mounts its gun. It needs the same skills as the vanilla one. |
+| 3 | **Medicine pouch**: the arm's hand holds a pouch with one slot for medicine. In the inventory it shows the game's belt-of-pouches icon (the toolbelt's and medicine belt's). |
 
 ### Getting one
 
@@ -93,9 +93,10 @@ Like every prosthesis, the arm goes on only where that forearm and hand are miss
 
 ### Advanced Medic Arm
 
-The Medic Arm with the **advanced syringe gun** in mode 2 instead of the regular one. Everything else is the same: the bare hand, the bone saw (surgery included), the medicine pouch, how you wear it and switch modes. It is tinted pale blue, so you can tell it from the pale green Medic Arm in your inventory and on your arm.
+The Medic Arm with the **advanced syringe gun** in mode 2 instead of the regular one, and a **health scanner that is always on**. Everything else is the same: the bare hand, the bone saw (surgery included), the medicine pouch, how you wear it and switch modes. It is tinted pale blue, so you can tell it from the pale green Medic Arm in your inventory and on your arm.
 
-- **The advanced syringe gun** in the arm works like the vanilla one, one-handed: two syringe slots of up to 8 each, the built-in health scanner while it is out, and the same skills (weapons 30, medical 50).
+- **Health scanner:** while you wear the arm, in every mode, you see the health of people near your cursor, as with the vanilla health scanner or the advanced syringe gun in your hand (same range, 500), and the screen has the scanner's faint green edge glow, as with the vanilla headset. It needs no battery. It goes away when you take the arm off; the regular Medic Arm has none.
+- **The advanced syringe gun** in the arm works like the vanilla one, one-handed: two syringe slots of up to 8 each and the same skills (weapons 30, medical 50). Its own scanner is left out, since the arm's is already on; the arm's hand is hidden in this mode, as on the Medic Arm.
 - **Make it** at a **medical fabricator** from one **Medic Arm** and one **Advanced Syringe Gun**. Base time 20 seconds, with the same skill factor as the Medic Arm (1 at medical 50, faster above, much slower below). No research is needed, but the advanced syringe gun is a doctor talent item, so you need one first: this recipe does not give you one.
 - **Both ingredients must be undamaged.** A recipe ingredient must be at full condition unless the recipe says otherwise (`ItemPrefab.cs:322-323`).
 - **Empty the ingredients first.** By the game's code (`Fabricator.cs:442-458`, `EntitySpawner.cs:399-414`): the Medic Arm's tools are destroyed with the arm, together with the medicine in its pouch and the syringes in its syringe gun. Syringes loaded in the Advanced Syringe Gun drop loose at the fabricator.
@@ -109,7 +110,7 @@ The Medic Arm with the **advanced syringe gun** in mode 2 instead of the regular
 While the gun or the pouch is out, its slot shows next to the arm's hand slot, the same way a held welding tool shows its fuel slot.
 
 - **Syringe gun:** drag syringes into its slot, up to a stack of 4, as with the vanilla gun.
-- **Medicine pouch:** drag medicine into its slot: bandages, syringes and anything else the game tags as medical or chemical, as one stack, up to the game's stack size for that item. Tools and weapons don't fit. Medicine stays in the pouch when you switch modes or take the arm off. In the hand the pouch itself has no picture, so the hand slot may look empty. Its own slot still shows the medicine.
+- **Medicine pouch:** drag medicine into its slot: bandages, syringes and anything else the game tags as medical or chemical, as one stack, up to the game's stack size for that item. Tools and weapons don't fit. Medicine stays in the pouch when you switch modes or take the arm off. In the hand the pouch shows the game's belt-of-pouches icon in the hand slot (the pouch itself stays invisible in the hand). Its own slot shows the medicine.
 
 ### Arm light
 
@@ -153,13 +154,15 @@ The saw stays in the arm's hand the whole time. Dragging the saw onto the limb s
 Needs LuaCs on your own game (see [Requirements](#requirements)). It works for every arm prosthetic with several modes: the utility arm, the medic arms, the DLC's arm blade, and other mods' arms.
 
 - **Tap** the arm's mode key: the arm switches to the next mode, as without the wheel, but when you let go of the key instead of when you press it.
-- **Hold** the key for about a quarter of a second: a wheel opens around the mouse cursor with the bare hand at the top and the arm's tools clockwise, each with its icon and name. The current mode is shown in green. Move the cursor towards a tool and let go of the key to switch straight to it. Let go with the cursor back in the middle to change nothing.
-- In single player the wheel also has a **Light: on/off** sector for an arm with a light. In multiplayer use the tick box.
+- **Hold** the key for about a quarter of a second: a compact wheel (about 300 pixels across at normal interface scale, larger with a larger HUD scale) opens around the mouse cursor. It is drawn from the game's own art: the sonar display's dark band, pale ring and tick marks, the game's hand slot icon for the bare hand at the top, and each tool's own inventory icon clockwise from there. Slices show only icons, never text: a tool with no picture of its own shows the game's bag slot icon, and the light slice shows the flashlight's icon, green while the light is on and dimmed while it is off. A green dot on the rim marks the mode you are in. Move the cursor towards a slice: it glows green and its name shows in the middle, in the game's heading font, on one line or two (a name too long for the hub moves to the small font), with **release to select** under it. Let go of the key to switch straight to it. With the cursor back in the middle the centre reads **Cancel** and **release to keep mode**, and letting go changes nothing. All text stays inside the hub.
+- In single player the wheel also has a **Light: on/off** slice for an arm with a light. In multiplayer use the tick box.
+- The art, fonts and colours all come from your own install; the mod ships no image. If a picture cannot be loaded, that part of the wheel is drawn with plain lines instead, and the console says so once.
 - Each key drives its own arm: the left-arm key the left arm's wheel, the right-arm key the right arm's.
 - The wheel stays out of the way while the game is paused, a menu, the console, the tab menu, an event dialog or the chat is open, the health window is open, or your character is stunned, unconscious or has locked hands: the key then works as without the wheel.
 - If the mode key is bound to a mouse button, a tap still cycles, but there is no wheel: the game reports a mouse button only when it is released.
 - **Multiplayer**: the wheel asks the server to switch the same way the game does, so the server needs no Lua. This has not been run in game. When you host, your game is also a client of your own server, so the same applies. If the request call fails outright, the console shows `[ArmWheel] tool wheel off: <reason>` once and the keys cycle as usual. The game writes the request out later, outside the script: if instead the console shows red errors about the arm's event and taps do nothing, the wheel cannot notice. Report it; until it is fixed, playing without LuaCs gives back the normal mode keys.
-- **Console**: at load, `[ArmWheel] tool wheel on (v1): ...`. Other mods can ship the same wheel; only the newest copy runs.
+- **Short names** such as "Bone Saw" come from the mod's texts. The game loads texts only when it starts or the mod list changes, so after updating the mod restart the game; until then the hub shows the tools' full names ("Medic Arm (Bone Saw)").
+- **Console**: at load, `[ArmWheel] tool wheel on (v2): ...`. Other mods can ship the same wheel; only the newest copy runs, and an older copy that loads later steps aside.
 
 ## Compatibility
 
@@ -188,7 +191,8 @@ Every player needs the mod.
   - `Items/utilityarm.xml`: the utility arm override and its two tools; `Items/medicarm.xml`: the two medic arms (with their lights and tick boxes) and their four tools;
   - `Texts/English.xml`: the names, descriptions and labels of both, and the utility arm's description override;
   - `Lua/Autorun/init.lua` is the one start-up file (with a table of what each game mode registers); `Lua/core.lua` upgrades saved utility arms, `Lua/autohand.lua` is the automatic hand, `Lua/saw.lua` the saw surgery and `Lua/armwheel.lua` the tool wheel. The Lua files are not listed in `filelist.xml`; LuaCs runs `Lua/Autorun` by itself. The mod's one global table is `ProstheticArmsPlus`.
-- `armwheel.lua` is shared unchanged with other arm mods and must stay free of any arm's ids: its top comment is the contract they rely on (`ArmWheel.VERSION`, `ArmWheel.active`, `ArmWheel.request_mode`, and the `armwheel.<arm id>.mode<N>` text keys). A test pins its SHA-256, so an accidental edit fails.
+- `armwheel.lua` is shared unchanged with other arm mods and must stay free of any arm's ids: its top comment is the contract they rely on (`ArmWheel.VERSION`, `ArmWheel.active`, `ArmWheel.request_mode`, `ArmWheel.release`, and the `armwheel.<arm id>.mode<N>` text keys) and lists every piece of game art it draws. A test pins its SHA-256, so an accidental edit fails.
+- `pwsh tools/preview_wheel.ps1 -OutDir <folder>` draws offline previews of the wheel (a 4-mode and an 8-mode arm, highlighted and idle) from your install's art, with the same layout numbers as `armwheel.lua` (a test keeps the two in step). It is a development tool: not part of the mod, and its images are not committed.
 - Lua tests: `lua tests/run_tests.lua` (Lua 5.2+) runs every suite in `tests/lua/` (the utility arm, the medic arms, and the start-up file in each game mode) on the real Lua against stub game globals.
 - Lint: `luacheck ProstheticArmsPlus/Lua tests/run_tests.lua tests/lua` (config in `.luacheckrc`).
 - XML check: `python tests/check_xml.py` checks the whole package against your install. If the game is not in `D:/Steam Library/steamapps/common/Barotrauma`, set `BAROTRAUMA_DIR` or pass `--game-dir`. It also fails when the installed DLC arm no longer matches this mod's copy. The checker's engine is `tests/checks/engine.py`, each arm's rules `tests/checks/utility_arm.py` and `tests/checks/medic_arm.py`.
@@ -200,4 +204,4 @@ Every player needs the mod.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The MIT license covers this mod's code and XML. The mod ships no art: it uses the Home & Harbor DLC's arm art and the game's crowbar, bone saw and syringe gun art from your own install. The Workshop preview image in `docs/workshop/previews/` is drawn from the game's and the DLC's sprites, which belong to their owners; it is not part of the mod package and not covered by the MIT license.
+MIT, see [LICENSE](LICENSE). The MIT license covers this mod's code and XML. The mod ships no art: it uses the Home & Harbor DLC's arm art, the game's crowbar, bone saw and syringe gun art and, for the tool wheel, the game's own interface art, fonts and item icons, all from your own install. The Workshop preview image in `docs/workshop/previews/` is drawn from the game's and the DLC's sprites, which belong to their owners; it is not part of the mod package and not covered by the MIT license.

@@ -21,9 +21,10 @@ import check_xml  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 PACKAGE = REPO / "ProstheticArmsPlus"
 # armwheel.lua is shared unchanged with other arm mods (its global ArmWheel is a public
-# contract): the SHA-256 of the copy from the Medic Arm repo at commit 610f8b6. A change
-# to the file is a new shared version, made on purpose in every mod that ships it.
-ARMWHEEL_SHA256 = "4813b7c539d08d8121f7ac5230c990efd0ce2523946d00068fe7bef2f6fd549e"
+# contract): the SHA-256 of version 2 (the game-art look; version 1 was the copy from the
+# Medic Arm repo at commit 610f8b6). A change to the file is a new shared version, made on
+# purpose in every mod that ships it.
+ARMWHEEL_SHA256 = "e2506db8099205e42754181777ded8d32218fa4b84fc4f01f40692151ed5718f"
 GAME_DIR = Path(os.environ.get("BAROTRAUMA_DIR", check_xml.DEFAULT_GAME_DIR))
 
 ALT = ' altnames="Utility Arm Plus, Medic Arm"'
