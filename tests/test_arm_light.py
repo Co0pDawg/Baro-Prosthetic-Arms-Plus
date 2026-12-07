@@ -20,7 +20,7 @@ import check_xml  # noqa: E402
 from checks import arm_light, engine  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-PACKAGE = REPO / "ProstheticArmsPlus"
+PACKAGE = REPO / "ProstheticsPlus"
 GAME_DIR = Path(os.environ.get("BAROTRAUMA_DIR", check_xml.DEFAULT_GAME_DIR))
 FILES = ("utilityarm.xml", "medicarm.xml", "diverarm.xml", "armlight.xml")
 

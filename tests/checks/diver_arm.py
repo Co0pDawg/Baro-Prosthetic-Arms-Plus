@@ -12,8 +12,12 @@ beams) is checked by ``checks/arm_light.py``:
   ``ForceMode``, which would lock it in one mode as the DLC arm is);
 * it looks like the installed DLC Harpoon Gun Arm (``prostheticharpoongun``): its item
   Sprite, InventoryIcon and Body, and each Wearable's forearm sprite (attributes, its
-  name aside), equal the DLC arm's; its tint (both colours set, equal) is not a medic
-  arm's;
+  name, source rectangle and origin aside), equal the DLC arm's; its tint (both colours
+  set, equal) is not a medic arm's;
+* each forearm sprite is cut at the wrist: its source rectangle is ``FOREARM_RECT``
+  and its origin ``FOREARM_ORIGIN`` on both sides, and the installed DLC forearm
+  sprite is still the one the cut was made from (``DLC_FOREARM_RECT``, origin
+  ``DLC_FOREARM_ORIGIN``);
 * it is not loot (no PreferredContainer with a spawn probability or an amount) and no
   store sells it (one Price, ``sold="false"``, no store entry), its base price is the
   three ingredients' base prices summed and rounded down to 100, it is made at the
@@ -96,6 +100,15 @@ DLC_GUN_ID = "prostheticharpoongun_harpoongun"
 HIDDEN_HAND_MODES = (1,)
 # What the arm copies from the DLC arm's look, compared element by element.
 LOOK_PARTS = ("Sprite", "InventoryIcon", "Body")
+# The worn forearm is the DLC forearm sprite cut at the wrist: its top 54 rows, so its
+# rounded end no longer covers the hand, with the origin moved so the sprite's top sits
+# where the DLC sprite's does (0.54 x 54 and 0.4 x 73 are both 29 rows from the top).
+DLC_FOREARM_RECT = "321,99,21,73"
+DLC_FOREARM_ORIGIN = "0.48,0.4"
+FOREARM_RECT = "321,99,21,54"
+FOREARM_ORIGIN = "0.48,0.54"
+# The forearm sprite attributes the cut changes; the rest equal the DLC sprite's.
+FOREARM_CUT = ("sourcerect", "origin")
 # What the gun copies from the DLC arm's gun, compared element by element.
 GUN_PARTS = (
     "ClearAll", "InventoryIcon", "Sprite", "RangedWeapon", "Holdable", "ItemContainer"
@@ -157,16 +170,58 @@ def check_look(arm: ET.Element, dlc_arm: ET.Element, label: str) -> Iterator[str
                 f"{DLC_ARM_ID}'s on {limb}"
             )
             continue
+        yield from check_wrist_cut(ours[0], dlc[0], f"{label}: Wearable[{position}]")
         # The DLC writes <sprite>; the game reads either (names are case-insensitive).
         a, b = (ET.Element("Sprite", s.attrib) for s in (ours[0], dlc[0]))
         for sprite in (a, b):
-            sprite.attrib.pop("name", None)
+            for key in list(sprite.attrib):
+                if key.lower() in ("name", *FOREARM_CUT):
+                    del sprite.attrib[key]
         difference = diff_elements(a, b)
         if difference is not None:
             yield (
                 f"{label}: Wearable[{position}] forearm sprite differs from "
                 f"{DLC_ARM_ID}'s: {difference}"
             )
+
+
+def rect_numbers(text: str | None) -> list[int] | None:
+    """Return a ``sourcerect``'s four numbers, or None when it is not four integers."""
+    parts = (text or "").split(",")
+    try:
+        numbers = [int(part.strip()) for part in parts]
+    except ValueError:
+        return None
+    return numbers if len(numbers) == 4 else None
+
+
+def check_wrist_cut(
+    sprite: ET.Element, dlc_sprite: ET.Element, label: str
+) -> Iterator[str]:
+    """Yield a problem unless the forearm sprite is the DLC one cut at the wrist.
+
+    Args:
+        sprite: One of the arm's forearm sprites.
+        dlc_sprite: The installed DLC arm's forearm sprite on the same limb.
+        label: How to name the Wearable in messages.
+    """
+    rect, origin = attr(sprite, "sourcerect"), attr(sprite, "origin")
+    if rect_numbers(rect) != rect_numbers(FOREARM_RECT) or (origin or "").replace(
+        " ", ""
+    ) != FOREARM_ORIGIN:
+        yield (
+            f"{label}: forearm sprite has sourcerect {rect}, origin {origin}; want "
+            f"{FOREARM_RECT}, origin {FOREARM_ORIGIN} (the DLC forearm cut at the wrist)"
+        )
+    dlc_rect, dlc_origin = attr(dlc_sprite, "sourcerect"), attr(dlc_sprite, "origin")
+    if rect_numbers(dlc_rect) != rect_numbers(DLC_FOREARM_RECT) or (
+        dlc_origin or ""
+    ).replace(" ", "") != DLC_FOREARM_ORIGIN:
+        yield (
+            f"{label}: {DLC_ARM_ID}'s forearm sprite is sourcerect {dlc_rect}, origin "
+            f"{dlc_origin}; the cut was made from {DLC_FOREARM_RECT}, origin "
+            f"{DLC_FOREARM_ORIGIN}"
+        )
 
 
 def check_arm_extras(arm: ET.Element, label: str) -> Iterator[str]:

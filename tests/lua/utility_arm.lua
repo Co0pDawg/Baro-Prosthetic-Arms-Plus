@@ -539,7 +539,7 @@ local function load_mod(opts)
         install_stubs(opts)
     end
     if opts.setup then opts.setup() end
-    ProstheticArmsPlus = nil
+    ProstheticsPlus = nil
     -- A newer wheel from another mod: armwheel.lua steps aside. It takes the arm light's provider
     -- (Lua/armlight.lua; tests/lua/arm_light.lua tests the light).
     ArmWheel = { VERSION = math.huge, add_light_provider = function() return true end }
@@ -562,8 +562,8 @@ local function tick(seconds)
     local think = world.hooks.think or {}
     local steps = math.floor(seconds / 0.05 + 0.5)
     for _ = 1, steps do
-        if think["ProstheticArmsPlus.think"] then think["ProstheticArmsPlus.think"](0.05) end
-        if think["ProstheticArmsPlus.autoHandThink"] then think["ProstheticArmsPlus.autoHandThink"](0.05) end
+        if think["ProstheticsPlus.think"] then think["ProstheticsPlus.think"](0.05) end
+        if think["ProstheticsPlus.autoHandThink"] then think["ProstheticsPlus.autoHandThink"](0.05) end
     end
 end
 
@@ -574,12 +574,12 @@ local function call_ids()
 end
 
 local function candidates()
-    return ProstheticArmsPlus.candidate_count()
+    return ProstheticsPlus.candidate_count()
 end
 
 local function pending_switch_backs()
     local n = 0
-    for _ in pairs(ProstheticArmsPlus.AutoHand.pending) do n = n + 1 end
+    for _ in pairs(ProstheticsPlus.AutoHand.pending) do n = n + 1 end
     return n
 end
 
@@ -590,7 +590,7 @@ local function scenario(name, fn) scenarios[#scenarios + 1] = { name = name, fn 
 
 scenario("both arm ids are candidates, other ids are not", function()
     load_mod()
-    local UAP = ProstheticArmsPlus
+    local UAP = ProstheticsPlus
     local function item(id) return { ID = 1, Prefab = { Identifier = id } } end
     check("utilityarmprosthetic", UAP.is_arm(item("utilityarmprosthetic")))
     check("utilityarmprosthetic_damaged", UAP.is_arm(item("utilityarmprosthetic_damaged")))
@@ -638,7 +638,7 @@ end)
 scenario("two looks less than a second apart do not count as stable", function()
     local arm
     load_mod({ setup = function() arm = new_arm("utilityarmprosthetic", ORIGINALS) end })
-    local UAP = ProstheticArmsPlus
+    local UAP = ProstheticsPlus
     local rec = UAP.state.arms[arm.ID]
     UAP.process(rec)
     UAP.process(rec)
@@ -834,7 +834,7 @@ scenario("a throwing refresh still finishes the arm and logs the failure once", 
     tick(1.0)
     eq("both dropped as done", candidates(), 0)
     eq("failure logged once", count_printed("the new modes will appear after the next save and reload"), 1)
-    check("failure line has the prefix", printed("[ProstheticArmsPlus] could not refresh an arm's tool list ("))
+    check("failure line has the prefix", printed("[ProstheticsPlus] could not refresh an arm's tool list ("))
     check("failure line has the error", printed("type not found: Barotrauma.SwappableProsthetic"))
     eq("two upgrade lines", count_printed(": added plasma cutter, crowbar and flashlight; the new modes appear after the next save and reload."), 2)
     eq("six spawns", #world.calls, 6)
@@ -879,15 +879,15 @@ scenario("the multiplayer-client guard queues nothing and registers only the inv
     -- On a client the only think is saw surgery's (tests/lua/medic_arm.lua): none of the upgrade or auto hand.
     local others = 0
     for name in pairs(world.hooks.think or {}) do
-        if name ~= "ProstheticArmsPlus.sawThink" then others = others + 1 end
+        if name ~= "ProstheticsPlus.sawThink" then others = others + 1 end
     end
     eq("no think hook but the saw's", others, 0)
     eq("no item.created hook", world.hooks["item.created"], nil)
     eq("no roundEnd hook", world.hooks.roundEnd, nil)
     check("client load line", printed("multiplayer client): the server upgrades the arms."))
-    check("auto hand line", printed("[ProstheticArmsPlus] auto hand on (multiplayer client: the server handles pickups)"))
+    check("auto hand line", printed("[ProstheticsPlus] auto hand on (multiplayer client: the server handles pickups)"))
     eq("only patch B", table.concat(world.patch_ids, ";"),
-        "ProstheticArmsPlus.freeHands=" .. FREE_HANDS .. ":Before(Barotrauma.Item,System.Boolean)")
+        "ProstheticsPlus.freeHands=" .. FREE_HANDS .. ":Before(Barotrauma.Item,System.Boolean)")
     eq("nothing queued", #world.calls, 0)
 end)
 
@@ -904,9 +904,9 @@ scenario("single player (CLIENT, not SERVER) runs the upgrade and registers both
     tick(1.1)
     eq("queued in single player", #world.calls, 3)
     eq("both patches", table.concat(world.patch_ids, ";"),
-        "ProstheticArmsPlus.freeHands=" .. FREE_HANDS .. ":Before(Barotrauma.Item,System.Boolean);"
-        .. "ProstheticArmsPlus.picked=" .. PICKED .. ":After(Barotrauma.Character,System.Boolean,System.Boolean)")
-    check("auto hand on", printed("[ProstheticArmsPlus] auto hand on"))
+        "ProstheticsPlus.freeHands=" .. FREE_HANDS .. ":Before(Barotrauma.Item,System.Boolean);"
+        .. "ProstheticsPlus.picked=" .. PICKED .. ":After(Barotrauma.Character,System.Boolean,System.Boolean)")
+    check("auto hand on", printed("[ProstheticsPlus] auto hand on"))
 end)
 
 scenario("roundEnd clears state and roundStart scans once", function()
@@ -915,7 +915,7 @@ scenario("roundEnd clears state and roundStart scans once", function()
     eq("candidate", candidates(), 1)
     fire("roundEnd")
     eq("no candidates after roundEnd", candidates(), 0)
-    check("arms table empty", next(ProstheticArmsPlus.state.arms) == nil)
+    check("arms table empty", next(ProstheticsPlus.state.arms) == nil)
     fire("item.created", new_arm("utilityarmprosthetic", ORIGINALS))
     eq("item.created ignored after roundEnd", candidates(), 0)
     tick(5)
@@ -946,17 +946,17 @@ scenario("repeated hooks and scans give one candidate and one set of tools", fun
     load_mod({ setup = function() arm = new_arm("utilityarmprosthetic", ORIGINALS) end })
     fire("item.created", arm)
     fire("item.created", arm)
-    ProstheticArmsPlus.scan()
-    ProstheticArmsPlus.scan()
+    ProstheticsPlus.scan()
+    ProstheticsPlus.scan()
     eq("one candidate", candidates(), 1)
     tick(1.1)
     eq("one set queued", call_ids(), NEW3)
-    ProstheticArmsPlus.scan()
+    ProstheticsPlus.scan()
     tick(3)
     eq("rescan while pending: no second set", #world.calls, 3)
     flush()
     tick(1.0)
-    ProstheticArmsPlus.scan()
+    ProstheticsPlus.scan()
     fire("item.created", arm)
     tick(5)
     eq("full arm found again: nothing queued", #world.calls, 3)
@@ -1204,14 +1204,14 @@ end)
 scenario("think does nothing while there are no candidates", function()
     load_mod()
     tick(10)
-    eq("clock did not run", ProstheticArmsPlus.state.clock, 0)
+    eq("clock did not run", ProstheticsPlus.state.clock, 0)
 end)
 
 scenario("a hook error is logged, not raised", function()
     load_mod()
-    ProstheticArmsPlus.state = nil -- breaks every callback
-    world.hooks.think["ProstheticArmsPlus.think"](0.05)
-    check("think failure line", printed("[ProstheticArmsPlus] think failed: "))
+    ProstheticsPlus.state = nil -- breaks every callback
+    world.hooks.think["ProstheticsPlus.think"](0.05)
+    check("think failure line", printed("[ProstheticsPlus] think failed: "))
 end)
 
 -- Five-tool arms (saved before the flashlight) ----------------------------------------------------------
@@ -1230,7 +1230,7 @@ scenario("a five-tool arm gets the flashlight as its sixth tool", function()
     eq("dropped once done", candidates(), 0)
     eq("nothing reordered", world.force_moves, 0)
     tick(10)
-    ProstheticArmsPlus.scan()
+    ProstheticsPlus.scan()
     fire("item.created", arm)
     tick(5)
     eq("nothing added twice", #world.calls, 1)
@@ -1973,7 +1973,7 @@ scenario("a tool that cannot be put back is retried a few times, then given up w
     tick(2)
     eq("given up", pending_switch_backs(), 0)
     eq("three tries", world.put_backs, 3)
-    eq("one line", count_printed("[ProstheticArmsPlus] auto hand: could not put the utilityarm_wrench back in the hand"), 1)
+    eq("one line", count_printed("[ProstheticsPlus] auto hand: could not put the utilityarm_wrench back in the hand"), 1)
     eq("the wrench is still in the arm", slot_ids(arm), SIX_IN_ORDER)
     world.put_fails = false
     tick(2)
@@ -2130,10 +2130,10 @@ scenario("a throwing patch registration turns auto hand off and the upgrade stil
         wear(wearer, arm, "Left")
         hold(wearer, arm, 2, "Left")
     end })
-    eq("one off line", count_printed("[ProstheticArmsPlus] auto hand off: "), 1)
+    eq("one off line", count_printed("[ProstheticsPlus] auto hand off: "), 1)
     check("it names the error", printed("method 'OnPicked' not found in class 'Barotrauma.Items.Components.Pickable'"))
-    check("load line says off", printed("[ProstheticArmsPlus] auto hand off"))
-    eq("no auto hand think", (world.hooks.think or {})["ProstheticArmsPlus.autoHandThink"], nil)
+    check("load line says off", printed("[ProstheticsPlus] auto hand off"))
+    eq("no auto hand think", (world.hooks.think or {})["ProstheticsPlus.autoHandThink"], nil)
     -- Patch B registered before the failure stays inert.
     world.controlled = wearer
     local calls = world.free_hands_calls
@@ -2146,7 +2146,7 @@ scenario("a throwing patch registration turns auto hand off and the upgrade stil
     tick(1.0)
     eq("upgraded", slot_ids(arm), table.concat({ ORIGINALS[1], "-", ORIGINALS[3], CUTTER, CROWBAR, FLASH }, ","))
     eq("wrench handed back", in_hand(wearer, "Left"), ORIGINALS[2])
-    check("loaded", printed("[ProstheticArmsPlus] loaded (v1.0.0)"))
+    check("loaded", printed("[ProstheticsPlus] loaded (v1.0.0)"))
 end)
 
 scenario("a throwing engine call inside the patch turns auto hand off once", function()
@@ -2154,18 +2154,18 @@ scenario("a throwing engine call inside the patch turns auto hand off once", fun
     world.free_hands_throws = true
     local _, pickable = new_pickup("metalcrate", CRATE_SLOTS)
     eq("fails as in vanilla", pick(wearer, pickable), false)
-    eq("one off line", count_printed("[ProstheticArmsPlus] auto hand off: "), 1)
+    eq("one off line", count_printed("[ProstheticsPlus] auto hand off: "), 1)
     check("names the error", printed("free hands broke"))
     world.free_hands_throws = false
     local _, again = new_pickup("metalcrate", CRATE_SLOTS)
     pick(wearer, again)
     eq("off for the session", world.replaced, 0)
-    eq("still one off line", count_printed("[ProstheticArmsPlus] auto hand off: "), 1)
+    eq("still one off line", count_printed("[ProstheticsPlus] auto hand off: "), 1)
 end)
 
 scenario("slot_has_hand reads numbers and flag-name text", function()
     load_mod()
-    local has = ProstheticArmsPlus.AutoHand.slot_has_hand
+    local has = ProstheticsPlus.AutoHand.slot_has_hand
     check("6 has LeftHand", has(6, "LeftHand"))
     check("6 has RightHand", has(6, "RightHand"))
     check("1 (Any) has no hand", not has(1, "LeftHand") and not has(1, "RightHand"))
@@ -2585,13 +2585,13 @@ end)
 scenario("auto hand serves exactly the package's five arms, each with the flashlight last", function()
     load_mod()
     local ids = {}
-    for id in pairs(ProstheticArmsPlus.AutoHand.ARM_TOOLS) do ids[#ids + 1] = id end
+    for id in pairs(ProstheticsPlus.AutoHand.ARM_TOOLS) do ids[#ids + 1] = id end
     table.sort(ids)
     eq("the arms", table.concat(ids, ","),
         "diverarmprosthetic,medicarmprosthetic,medicarmprosthetic_advanced,utilityarmprosthetic,utilityarmprosthetic_damaged")
-    eq("the Diver's Arm's tools", table.concat(ProstheticArmsPlus.AutoHand.ARM_TOOLS.diverarmprosthetic, ","), DIVER_SLOTS)
-    eq("the utility arm's tools", table.concat(ProstheticArmsPlus.AutoHand.ARM_TOOLS.utilityarmprosthetic, ","), SIX_IN_ORDER)
-    eq("the advanced arm's tools", table.concat(ProstheticArmsPlus.AutoHand.ARM_TOOLS.medicarmprosthetic_advanced, ","),
+    eq("the Diver's Arm's tools", table.concat(ProstheticsPlus.AutoHand.ARM_TOOLS.diverarmprosthetic, ","), DIVER_SLOTS)
+    eq("the utility arm's tools", table.concat(ProstheticsPlus.AutoHand.ARM_TOOLS.utilityarmprosthetic, ","), SIX_IN_ORDER)
+    eq("the advanced arm's tools", table.concat(ProstheticsPlus.AutoHand.ARM_TOOLS.medicarmprosthetic_advanced, ","),
         medic_slots("medicarmprosthetic_advanced"))
 end)
 
@@ -2623,7 +2623,7 @@ scenario("two utility arms, a five-tool arm's cutter in the other arm's hand, li
     tick(5)
     eq("nothing queued for the left arm", calls_into(left.OwnInventory), "")
     eq("no second cutter", count_printed("added plasma cutter"), 0)
-    eq("the left arm dropped for the round", ProstheticArmsPlus.state.arms[left.ID], nil)
+    eq("the left arm dropped for the round", ProstheticsPlus.state.arms[left.ID], nil)
     eq("the left arm untouched", slot_ids(left), table.concat({ ORIGINALS[1], ORIGINALS[2], ORIGINALS[3], "-", CROWBAR, "-" }, ","))
     tick(5)
     eq("never queued later", calls_into(left.OwnInventory), "")
@@ -2646,7 +2646,7 @@ for _, kind in ipairs(OTHER_ARMS) do
         tick(5)
         eq("nothing queued", call_ids(), "")
         eq("no second flashlight", count_printed("added flashlight"), 0)
-        eq("the utility arm dropped for the round", ProstheticArmsPlus.state.arms[utility.ID], nil)
+        eq("the utility arm dropped for the round", ProstheticsPlus.state.arms[utility.ID], nil)
     end)
 
     scenario(kind.name .. "'s own flashlight in its own hand: the five-tool utility arm still gets its flashlight", function()
@@ -2702,5 +2702,5 @@ end
 
 print = real_print
 for _, name in ipairs(stub_globals) do _G[name] = nil end
-ProstheticArmsPlus = nil
+ProstheticsPlus = nil
 return passed, failed

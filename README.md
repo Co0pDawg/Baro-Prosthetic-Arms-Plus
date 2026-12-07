@@ -1,6 +1,6 @@
-# Prosthetic Arms Plus
+# Prosthetics Plus
 
-**This mod was "Utility Arm Plus" and "Medic Arm" before.** It is both of them in one mod. Don't enable an old copy of either next to it: disable or remove them, and remove the old `UtilityArmPlus` and `MedicArm` folders from `LocalMods`.
+**This mod was "Utility Arm Plus" and "Medic Arm" before.** It is both of them in one mod. Don't enable an old copy of either next to it: disable or remove them, and remove the old `UtilityArmPlus` and `MedicArm` folders from `LocalMods`, and the `ProstheticArmsPlus` folder of a development copy of this mod.
 
 A Barotrauma mod for the Home & Harbor DLC's arm prosthetics:
 
@@ -35,7 +35,7 @@ You switch modes with an arm's mode keys, as with the DLC arms: the previous and
 
 ## Install
 
-Copy the `ProstheticArmsPlus` folder to `<Barotrauma install>\LocalMods\ProstheticArmsPlus`. Then enable **Prosthetic Arms Plus** in **Settings → Mods**, and enable **Lua For Barotrauma** too if you have it. If you had Utility Arm Plus or Medic Arm installed, remove their folders from `LocalMods` first. Saves made with them keep their arms: the item ids are unchanged, and a local copy of this mod also answers to the two old package names.
+Copy the `ProstheticsPlus` folder to `<Barotrauma install>\LocalMods\ProstheticsPlus`. Then enable **Prosthetics Plus** in **Settings → Mods**, and enable **Lua For Barotrauma** too if you have it. If you had Utility Arm Plus or Medic Arm installed, or a development copy of this mod in a `ProstheticArmsPlus` folder, remove their folders from `LocalMods` first. Saves made with them keep their arms: the item ids are unchanged, and a local copy of this mod also answers to the three old package names (Prosthetic Arms Plus, Utility Arm Plus and Medic Arm).
 
 ## Utility Arm
 
@@ -57,7 +57,7 @@ The game puts an arm's tools in it only once, when the arm is first made, so arm
 - An arm in bare hand mode, or not worn, simply gets the tools.
 - A worn arm with a tool out is switched to the bare hand for a moment, gets the tools, and is then switched back to the tool you had out. If that does not work (the console says `a tool is out of the arm; ...`), switch to the bare hand yourself and it is upgraded then.
 
-The console (F3) shows `[ProstheticArmsPlus] utilityarmprosthetic #<id>: added plasma cutter, crowbar and flashlight; ...` (or `added flashlight; ...`), ending with either `the new modes are ready.` (cycle to the new modes right away) or `the new modes appear after the next save and reload.` (save, quit to the menu and load the save again). An arm that already has all six tools is never given more, even when one of its new tools is the one in your hand.
+The console (F3) shows `[ProstheticsPlus] utilityarmprosthetic #<id>: added plasma cutter, crowbar and flashlight; ...` (or `added flashlight; ...`), ending with either `the new modes are ready.` (cycle to the new modes right away) or `the new modes appear after the next save and reload.` (save, quit to the menu and load the save again). An arm that already has all six tools is never given more, even when one of its new tools is the one in your hand.
 
 ## Automatic hand
 
@@ -72,7 +72,7 @@ With LuaCs, every arm of the mod (the Utility Arm and the DLC's worn utility arm
 - If another mod's own pickup fix has already put the item in your hands, the arm leaves its tool out.
 - If you pick a mode yourself while carrying, take the arm off, or die, the arm stays as you left it. A new round, or a save and reload while you carry the item, also forgets the switch back; the arm then stays in the bare hand until you pick a mode.
 - **Multiplayer:** the server handles picking things up from the floor, so that works for every player and every arm of the mod when the server has LuaCs and the mod. Dragging an item onto the arm's hand slot, or the quick-use equip, works in single player only for now: in multiplayer your game decides those first, and the server would refuse a tool that only your game had stowed, so the mod leaves them as in the DLC (switch to the bare hand first).
-- The console says `[ProstheticArmsPlus] auto hand on` at load. If something in the game does not behave as the mod expects, it says `auto hand off: <reason>` once and turns only this feature off; upgrading old arms keeps working.
+- The console says `[ProstheticsPlus] auto hand on` at load. If something in the game does not behave as the mod expects, it says `auto hand off: <reason>` once and turns only this feature off; upgrading old arms keeps working.
 - Upgrading [arms from an existing save](#arms-from-an-existing-save) is for utility arms only; medic arms are never touched by it.
 
 ## Medic Arm
@@ -141,7 +141,7 @@ Every arm of the mod (the utility arm and the DLC's worn utility arm, both medic
 | Diving suit helmet light | 200 | none (the suit powers it) |
 
 - **Multiplayer** (read from the game's and LuaCs's code; not yet tried in game): the wheel runs on your own game and sends the switch to the server as a LuaCs message; the server checks that your own character wears that arm, switches it, and lights the beams for everyone. It needs LuaCs and the mod on the server and on your game. A client can switch only the arms its own character wears.
-- The console says `[ProstheticArmsPlus] arm light off: <reason>` once if something in the game does not behave as the mod expects; the beams then stay off, and the rest of the mod keeps working.
+- The console says `[ProstheticsPlus] arm light off: <reason>` once if something in the game does not behave as the mod expects; the beams then stay off, and the rest of the mod keeps working.
 
 ### Surgery with the medic arm's saw
 
@@ -156,7 +156,7 @@ The saw stays in the arm's hand the whole time. Dragging the saw onto the limb s
 - **Why a script:** an arm's tool is locked in its hand, so the game ignores drags and double-clicks on it. The script watches for a double-click on the arm's saw while the health window is open, and then makes the same call the game makes for a double-clicked medical item.
 - **Multiplayer:** only the player doing the surgery needs LuaCs and the mod's Lua. The server needs neither: it receives the same treatment request a vanilla saw sends.
 - **Without LuaCs:** double-clicking the arm's saw does nothing. Use a vanilla bone saw for surgery.
-- **Console:** at load the console (F3) shows `[ProstheticArmsPlus] arm saw surgery on (v1.0.0): ...`. If something in the game does not behave as the script expects, it shows `[ProstheticArmsPlus] arm saw surgery off: <reason>` once and turns only this feature off.
+- **Console:** at load the console (F3) shows `[ProstheticsPlus] arm saw surgery on (v1.0.0): ...`. If something in the game does not behave as the script expects, it shows `[ProstheticsPlus] arm saw surgery off: <reason>` once and turns only this feature off.
 
 ### Not in this version
 
@@ -164,7 +164,7 @@ The saw stays in the arm's hand the whole time. Dragging the saw onto the limb s
 
 ## Diver's Arm
 
-The DLC's Harpoon Gun Arm, rebuilt with a working hand and two more tools. It looks like the DLC's harpoon arm with a pale teal tint, so you can tell the two apart. The DLC's harpoon arm is locked in gun mode and has no hand; the Diver's Arm has a bare hand and switches modes like the other arms.
+The DLC's Harpoon Gun Arm, rebuilt with a working hand and two more tools. It looks like the DLC's harpoon arm with a pale teal tint, so you can tell the two apart, and its forearm is cut off just below the wrist band so the hand joins it there (the DLC forearm's rounded end would cover the hand). The DLC's harpoon arm is locked in gun mode and has no hand; the Diver's Arm has a bare hand and switches modes like the other arms.
 
 | Mode | Tool |
 |---|---|
@@ -230,22 +230,22 @@ Every player needs the mod.
 
 ## Development
 
-- `ProstheticArmsPlus/` is the mod package:
+- `ProstheticsPlus/` is the mod package:
   - `filelist.xml` names the package, lists the old package names (`altnames`) and registers the four item files and the text file;
   - `Items/utilityarm.xml`: the utility arm override, its two tools and the DLC welding tool override (its beam); `Items/medicarm.xml`: the two medic arms and their four tools; `Items/diverarm.xml`: the Diver's Arm and its three tools; `Items/armlight.xml`: the shared arm flashlight (every arm's last tool), and in its top comment the beam every other tool carries and how it works;
   - `Texts/English.xml`: the names, descriptions and labels of all of them, and the utility arm's description override;
-  - `Lua/Autorun/init.lua` is the one start-up file (with a table of what each game mode registers); `Lua/core.lua` upgrades saved utility arms, `Lua/autohand.lua` is the automatic hand (its `AH.ARM_TOOLS` lists the arms it serves), `Lua/saw.lua` the saw surgery, `Lua/armwheel.lua` the tool wheel and `Lua/armlight.lua` the arm light (the switch, the beams, the battery drain, the multiplayer message). The Lua files are not listed in `filelist.xml`; LuaCs runs `Lua/Autorun` by itself. The mod's one global table is `ProstheticArmsPlus`.
+  - `Lua/Autorun/init.lua` is the one start-up file (with a table of what each game mode registers); `Lua/core.lua` upgrades saved utility arms, `Lua/autohand.lua` is the automatic hand (its `AH.ARM_TOOLS` lists the arms it serves), `Lua/saw.lua` the saw surgery, `Lua/armwheel.lua` the tool wheel and `Lua/armlight.lua` the arm light (the switch, the beams, the battery drain, the multiplayer message). The Lua files are not listed in `filelist.xml`; LuaCs runs `Lua/Autorun` by itself. The mod's one global table is `ProstheticsPlus`.
 - Only utility arms have an upgrade step: the medic arms and the Diver's Arm were never released, so they have none. A Medic Arm from a test save made before the flashlight (three tools) gets no flashlight and no upgrade; a new arm is needed.
 - `armwheel.lua` is shared unchanged with other arm mods and must stay free of any arm's ids: its top comment is the contract they rely on (`ArmWheel.VERSION`, `ArmWheel.active`, `ArmWheel.request_mode`, `ArmWheel.release`, from version 3 `ArmWheel.add_light_provider` and `ArmWheel.light_providers`, and the `armwheel.<arm id>.mode<N>` text keys) and lists every piece of game art it draws. A test pins its SHA-256, so an accidental edit fails. `tests/lua/armwheel_v2.lua` is the previous version, byte for byte, for the load-order tests.
 - `pwsh tools/preview_wheel.ps1 -OutDir <folder>` draws offline previews of the wheel (the 5-mode Medic Arm and Advanced Medic Arm and an 8-mode arm, each with the light slice, highlighted and idle) from your install's art, with the same layout numbers as `armwheel.lua` (a test keeps the two in step). It is a development tool: not part of the mod, and its images are not committed.
 - Lua tests: `lua tests/run_tests.lua` (Lua 5.2+) runs every suite in `tests/lua/` (the utility arm, the medic arms, the arm light, and the start-up file in each game mode) on the real Lua against stub game globals.
-- Lint: `luacheck ProstheticArmsPlus/Lua tests/run_tests.lua tests/lua` (config in `.luacheckrc`).
+- Lint: `luacheck ProstheticsPlus/Lua tests/run_tests.lua tests/lua` (config in `.luacheckrc`).
 - XML check: `python tests/check_xml.py` checks the whole package against your install. If the game is not in `D:/Steam Library/steamapps/common/Barotrauma`, set `BAROTRAUMA_DIR` or pass `--game-dir`. It also fails when the installed DLC arm no longer matches this mod's copy. The checker's engine is `tests/checks/engine.py`, each arm's rules `tests/checks/utility_arm.py`, `tests/checks/medic_arm.py` and `tests/checks/diver_arm.py`, and the arm light's `tests/checks/arm_light.py`. With `MINING_SONAR_PLUS_DIR` set to a Mining Sonar Plus checkout, the tests also merge the Diver's Arm's sonar onto that mod's handheld sonars.
 - Tests for the checker and the bundle: `python -m unittest discover -s tests -p "test_*.py"`. pytest works too.
 - Coding standards: [STANDARDS.md](STANDARDS.md). The Lua targets Lua 5.2 semantics (MoonSharp).
 - In-game test script: [TESTING.md](TESTING.md).
 - Steam Workshop: the page text, the preview image and the publishing steps are in [docs/workshop/](docs/workshop/PUBLISHING.md). `pwsh tools/make_preview.ps1` rebuilds the preview from your install. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
-- Repository: <https://github.com/Co0pDawg/Baro-Prosthetic-Arms-Plus>.
+- Repository: <https://github.com/Co0pDawg/Baro-Prosthetics-Plus>.
 
 ## License
 

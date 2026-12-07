@@ -19,7 +19,7 @@
 --     handler with the sending Client ({ Character, Connection }), and Send(message, connection,
 --     delivery) from the server delivers it to that client's handler (world.server_send_throws makes
 --     that Send raise). The server and the client are two loads of the scripts into separate
---     ProstheticArmsPlus tables over the shared stub globals.
+--     ProstheticsPlus tables over the shared stub globals.
 --   * Hook.Add keeps one function per name and event per process.
 --   * Character.Controlled is the client's controlled character; inside the server process (a server
 --     think, a server hook, the server's message handler, in a multiplayer world) it is nil, as on a
@@ -350,19 +350,19 @@ local function install_stubs()
     print = function(message) world.logs[#world.logs + 1] = tostring(message) end
 end
 
--- Loads core, auto hand and the arm light into a fresh ProstheticArmsPlus and installs the light for
+-- Loads core, auto hand and the arm light into a fresh ProstheticsPlus and installs the light for
 -- one process: "sp" (single player), "server" (a server process) or "client" (a multiplayer client).
 local function load_light(kind)
-    ProstheticArmsPlus = { Path = mod_dir, VERSION = "test" }
-    function ProstheticArmsPlus.Log(message) print("[ProstheticArmsPlus] " .. message) end
+    ProstheticsPlus = { Path = mod_dir, VERSION = "test" }
+    function ProstheticsPlus.Log(message) print("[ProstheticsPlus] " .. message) end
     for _, file in ipairs({ "core.lua", "autohand.lua", "armlight.lua" }) do
         assert(loadfile(mod_dir .. "/Lua/" .. file))()
     end
-    ProstheticArmsPlus.reset_state()
+    ProstheticsPlus.reset_state()
     world.side = kind == "client" and "client" or "server"
-    local AL = ProstheticArmsPlus.ArmLight
+    local AL = ProstheticsPlus.ArmLight
     AL.install(kind ~= "client", kind ~= "server")
-    return AL, ProstheticArmsPlus
+    return AL, ProstheticsPlus
 end
 
 local function logs_matching(fragment)
@@ -418,7 +418,7 @@ end)
 
 test("the provider is registered, and answers only for an arm the controlled character wears", function()
     local AL, arm, player = sp_world(4)
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     check("registered with the wheel", provider ~= nil)
     eq("off by default", provider.state(arm), false)
     local stranger = new_character()
@@ -435,7 +435,7 @@ end)
 
 test("light wanted with a charged battery lights exactly the held tool's beam and drains the battery", function()
     local AL, arm = sp_world(4)
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     provider.toggle(arm)
     eq("now wanted", provider.state(arm), true)
     think(0.05)
@@ -458,14 +458,14 @@ end)
 
 test("no battery, or an empty one: nothing lit and the slice says no battery", function()
     local _, arm = sp_world(4, 0)
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     provider.toggle(arm)
     think(2)
     eq("empty battery: nothing lit", lit_tools(arm), "")
     local on, hint = provider.state(arm)
     eq("still wanted", on, true)
     eq("the hint", hint, "no battery")
-    world.texts = { ["prostheticarmsplus.light.nobattery"] = "kein Akku" }
+    world.texts = { ["prostheticsplus.light.nobattery"] = "kein Akku" }
     on, hint = provider.state(arm)
     eq("the hint from the texts", hint, "kein Akku")
     arm.flashlight.OwnInventory.slots[1] = nil
@@ -476,7 +476,7 @@ end)
 
 test("a fresh battery brings the beam back without a new switch; a battery taken out puts it out", function()
     local _, arm = sp_world(5, 0.1)
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     provider.toggle(arm)
     think(0.05)
     eq("lit on the last charge", lit_tools(arm), "5:utilityarm_crowbar")
@@ -496,7 +496,7 @@ end)
 
 test("bare hand: nothing lit and nothing drained", function()
     local _, arm = sp_world(nil)
-    world.providers.ProstheticArmsPlus.toggle(arm)
+    world.providers.ProstheticsPlus.toggle(arm)
     think(5)
     eq("nothing lit", lit_tools(arm), "")
     eq("no drain", arm.flashlight.battery.Condition, 100)
@@ -504,7 +504,7 @@ end)
 
 test("flashlight mode: no beam and no drain here (the vanilla flashlight drains itself)", function()
     local _, arm = sp_world(6)
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     eq("the slice works in flashlight mode", provider.state(arm), false)
     provider.toggle(arm)
     think(5)
@@ -515,7 +515,7 @@ end)
 
 test("a tool switch moves the beam; stowed tools are dark; the DLC screwdriver has none", function()
     local _, arm, player = sp_world(4)
-    world.providers.ProstheticArmsPlus.toggle(arm)
+    world.providers.ProstheticsPlus.toggle(arm)
     think(0.3)
     eq("cutter lit", lit_tools(arm), "4:utilityarm_plasmacutter")
     stow(player, arm, 4, "Left")
@@ -538,12 +538,12 @@ test("another arm's tools stay dark", function()
     local right = new_medic_arm(100)
     wear(player, right, "Right")
     hold(player, right, 2, "Right")
-    world.providers.ProstheticArmsPlus.toggle(left)
+    world.providers.ProstheticsPlus.toggle(left)
     think(1)
     eq("the left arm's cutter lit", lit_tools(left), "4:utilityarm_plasmacutter")
     eq("the right arm's gun dark", lit_tools(right), "")
     eq("the right arm's battery untouched", right.flashlight.battery.Condition, 100)
-    world.providers.ProstheticArmsPlus.toggle(right)
+    world.providers.ProstheticsPlus.toggle(right)
     think(1)
     eq("each arm lights its own", lit_tools(left) .. "|" .. lit_tools(right), "4:utilityarm_plasmacutter|2:medicarm_syringegun")
     check("each arm drains its own battery", left.flashlight.battery.Condition < 100 and right.flashlight.battery.Condition < 100)
@@ -555,7 +555,7 @@ test("a tool of another arm in this arm's hand stays dark", function()
     local gun = medic.OwnInventory.slots[2]
     medic.OwnInventory.slots[2] = nil
     player.Inventory.limbs.LeftHand = gun -- not the utility arm's own tool (a bot's mix-up)
-    world.providers.ProstheticArmsPlus.toggle(arm)
+    world.providers.ProstheticsPlus.toggle(arm)
     think(1)
     eq("the medic arm's gun dark", gun.beam.IsOn, false)
     eq("nothing drained", arm.flashlight.battery.Condition, 100)
@@ -563,7 +563,7 @@ end)
 
 test("the arm taken off, or its wearer dead: every beam out and the switch forgotten", function()
     local AL, arm, player = sp_world(4)
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     provider.toggle(arm)
     think(0.3)
     eq("lit", lit_tools(arm), "4:utilityarm_plasmacutter")
@@ -587,7 +587,7 @@ end)
 
 test("an arm worn by someone else since the switch is put out and forgotten", function()
     local AL, arm, player = sp_world(4)
-    world.providers.ProstheticArmsPlus.toggle(arm)
+    world.providers.ProstheticsPlus.toggle(arm)
     think(0.3)
     take_off(player, arm, "Left")
     local other = new_character()
@@ -600,7 +600,7 @@ end)
 
 test("an arm put in a crate while its light is wanted: out and forgotten, the light stays on for others", function()
     local AL, arm, player = sp_world(4)
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     local other = new_character()
     local second = new_arm(100)
     wear(other, second, "Right")
@@ -627,7 +627,7 @@ end)
 
 test("switched off between passes: the battery is charged for the time lit, once", function()
     local AL, arm = sp_world(4)
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     provider.toggle(arm)
     think(0.05) -- the first pass lights the cutter
     eq("lit", lit_tools(arm), "4:utilityarm_plasmacutter")
@@ -648,7 +648,7 @@ end)
 
 test("an arm taken off between passes: the battery is charged for the time lit before it is forgotten", function()
     local AL, arm, player = sp_world(4)
-    world.providers.ProstheticArmsPlus.toggle(arm)
+    world.providers.ProstheticsPlus.toggle(arm)
     think(0.05)
     eq("lit", lit_tools(arm), "4:utilityarm_plasmacutter")
     take_off(player, arm, "Left")
@@ -665,7 +665,7 @@ end)
 
 test("a paused game drains nothing and changes nothing", function()
     local _, arm = sp_world(4)
-    world.providers.ProstheticArmsPlus.toggle(arm)
+    world.providers.ProstheticsPlus.toggle(arm)
     think(0.3)
     local before = arm.flashlight.battery.Condition
     Game.Paused = true
@@ -680,7 +680,7 @@ end)
 
 test("round end and round start put every beam out and forget every switch", function()
     local AL, arm = sp_world(4)
-    world.providers.ProstheticArmsPlus.toggle(arm)
+    world.providers.ProstheticsPlus.toggle(arm)
     think(0.3)
     local stray = new_tool("diverarm_knife")
     stray.beam.IsOn = true -- a beam saved lit
@@ -737,13 +737,13 @@ end)
 
 test("an engine failure logs one line, puts the beams out and turns the light off", function()
     local AL, arm = sp_world(4)
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     provider.toggle(arm)
     think(0.3)
     eq("lit before the failure", lit_tools(arm), "4:utilityarm_plasmacutter")
     world.inventory_throws = true
     think(0.3)
-    eq("one line", logs_matching("[ProstheticArmsPlus] arm light off: "), 1)
+    eq("one line", logs_matching("[ProstheticsPlus] arm light off: "), 1)
     check("with the error", logs_matching("inventory broke") == 1)
     eq("off", AL.enabled, false)
     eq("the beam put out although the same call keeps failing", lit_tools(arm), "")
@@ -759,7 +759,7 @@ end)
 
 test("a pass every quarter second, not every frame", function()
     local _, arm = sp_world(4)
-    world.providers.ProstheticArmsPlus.toggle(arm)
+    world.providers.ProstheticsPlus.toggle(arm)
     think(0.05)
     world.limb_reads = 0
     think(1)
@@ -787,16 +787,16 @@ end
 
 test("multiplayer: the slice sends the wanted state, the server lights it and answers", function()
     local server, client, arm = mp_world()
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     eq("off at first", provider.state(arm), false)
     provider.toggle(arm)
     local ask = (world.sent[1] or {}).message or {}
-    eq("one message to the server", ask.name, "ProstheticArmsPlus.armLight.set")
+    eq("one message to the server", ask.name, "ProstheticsPlus.armLight.set")
     eq("the arm and the wanted state", tostring((ask.values[1] or {})[2]) .. "," .. tostring((ask.values[2] or {})[2]),
         arm.ID .. ",true")
     check("the server switched it", server.wanted[arm.ID] ~= nil)
     local answer = world.sent[2] or {}
-    eq("answered", (answer.message or {}).name, "ProstheticArmsPlus.armLight.state")
+    eq("answered", (answer.message or {}).name, "ProstheticsPlus.armLight.state")
     eq("to the sender", answer.to, "player-connection")
     eq("the client shows it on", provider.state(arm), true)
     think(0.3, "server")
@@ -815,7 +815,7 @@ test("multiplayer: a client cannot switch a bot's or another player's arm", func
     wear(bot, bot_arm, "Right")
     hold(bot, bot_arm, 4, "Right")
     local function forged(target, on)
-        local message = Networking.Start("ProstheticArmsPlus.armLight.set")
+        local message = Networking.Start("ProstheticsPlus.armLight.set")
         message.WriteUInt16(target.ID)
         message.WriteBoolean(on)
         Networking.Send(message, DeliveryMethod.Reliable)
@@ -842,7 +842,7 @@ test("multiplayer: a client cannot switch a bot's or another player's arm", func
     eq("no character: nothing", server.wanted[arm.ID], nil)
     eq("never an off line", logs_matching("arm light off"), 0)
     world.sender = { Character = new_character(), Connection = "other" }
-    Networking.Send(Networking.Start("ProstheticArmsPlus.armLight.set"), DeliveryMethod.Reliable)
+    Networking.Send(Networking.Start("ProstheticsPlus.armLight.set"), DeliveryMethod.Reliable)
     eq("a message with no data is dropped", next(server.wanted), nil)
     eq("and the light stays on", server.enabled, true)
     eq("still no off line", logs_matching("arm light off"), 0)
@@ -852,9 +852,9 @@ test("multiplayer: the server reads the sender, never the controlled character",
     local server, _, arm, player = mp_world()
     world.sender = { Character = player, Connection = "player-connection" }
     world.controlled = nil -- the client's own controlled character is not the server's to see
-    world.providers.ProstheticArmsPlus.toggle(arm) -- own_arm needs a controlled character: nothing sent
+    world.providers.ProstheticsPlus.toggle(arm) -- own_arm needs a controlled character: nothing sent
     eq("nothing sent without a controlled character", #world.sent, 0)
-    local message = Networking.Start("ProstheticArmsPlus.armLight.set")
+    local message = Networking.Start("ProstheticsPlus.armLight.set")
     message.WriteUInt16(arm.ID)
     message.WriteBoolean(true)
     Networking.Send(message, DeliveryMethod.Reliable)
@@ -875,7 +875,7 @@ end)
 
 test("multiplayer: a remembered state of another character is not shown", function()
     local _, client, arm, player = mp_world()
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     provider.toggle(arm)
     eq("on for the player", provider.state(arm), true)
     take_off(player, arm, "Left")
@@ -888,7 +888,7 @@ end)
 
 test("multiplayer: the client forgets the state by the server's rule (arm off, wearer dead)", function()
     local server, client, arm, player = mp_world()
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     provider.toggle(arm)
     eq("on", provider.state(arm), true)
     take_off(player, arm, "Left")
@@ -906,7 +906,7 @@ end)
 
 test("multiplayer: a lost answer leaves the client's own guess, and the next pick corrects it", function()
     local server, client, arm = mp_world()
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     world.deliver = false
     provider.toggle(arm)
     eq("the client guesses on", provider.state(arm), true)
@@ -929,7 +929,7 @@ end)
 
 test("multiplayer: a refused request is answered off, and the client's guess is corrected", function()
     local server, client, arm, player = mp_world()
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     local function last_answer()
         local sent = world.sent[#world.sent] or {}
         local values = (sent.message or {}).values or {}
@@ -950,7 +950,7 @@ test("multiplayer: a refused request is answered off, and the client's guess is 
     -- A message that does not read as an ID and a state: no answer, and the light stays on.
     world.sender = { Character = player, Connection = "player-connection" }
     local sent_before = #world.sent
-    Networking.Send(Networking.Start("ProstheticArmsPlus.armLight.set"), DeliveryMethod.Reliable)
+    Networking.Send(Networking.Start("ProstheticsPlus.armLight.set"), DeliveryMethod.Reliable)
     eq("a malformed message is not answered", #world.sent, sent_before + 1)
     eq("the light stays on", server.enabled, true)
     eq("never an off line", logs_matching("arm light off"), 0)
@@ -964,7 +964,7 @@ end)
 
 test("multiplayer: a failure on the client forgets its answers and writes no beam", function()
     local server, client, arm = mp_world()
-    local provider = world.providers.ProstheticArmsPlus
+    local provider = world.providers.ProstheticsPlus
     provider.toggle(arm)
     think(0.3, "server")
     eq("lit by the server", lit_tools(arm), "4:utilityarm_plasmacutter")
@@ -990,7 +990,7 @@ test("a wheel that takes no light provider: one line, no slice, nothing else tou
     install_stubs()
     ArmWheel = { VERSION = 2 }
     local AL = load_light("sp")
-    eq("one line", logs_matching("[ProstheticArmsPlus] arm light off: the tool wheel (ArmWheel 2) takes no light provider"), 1)
+    eq("one line", logs_matching("[ProstheticsPlus] arm light off: the tool wheel (ArmWheel 2) takes no light provider"), 1)
     eq("off", AL.enabled, false)
     eq("no provider", next(world.providers), nil)
 end)
@@ -1000,7 +1000,7 @@ test("a multiplayer client whose networking fails: one line and the slice is not
     Game.IsMultiplayer = true
     world.receive_throws = true
     local AL = load_light("client")
-    eq("one line", logs_matching("[ProstheticArmsPlus] arm light off: "), 1)
+    eq("one line", logs_matching("[ProstheticsPlus] arm light off: "), 1)
     check("with the error", logs_matching("no networking here") == 1)
     eq("no provider: the slice is hidden", next(world.providers), nil)
     eq("off", AL.enabled, false)
@@ -1010,18 +1010,18 @@ test("what each process registers", function()
     install_stubs()
     load_light("sp")
     local hooks = world.hooks.server
-    check("single player: think, round end and start", hooks.think["ProstheticArmsPlus.armLightThink"] ~= nil
-        and hooks.roundEnd["ProstheticArmsPlus.armLightRoundEnd"] ~= nil
-        and hooks.roundStart["ProstheticArmsPlus.armLightRoundStart"] ~= nil)
+    check("single player: think, round end and start", hooks.think["ProstheticsPlus.armLightThink"] ~= nil
+        and hooks.roundEnd["ProstheticsPlus.armLightRoundEnd"] ~= nil
+        and hooks.roundStart["ProstheticsPlus.armLightRoundStart"] ~= nil)
     eq("single player: no net message", next(world.receivers), nil)
     install_stubs()
     load_light("server")
-    check("server: the switch message", world.receivers.server["ProstheticArmsPlus.armLight.set"] ~= nil)
+    check("server: the switch message", world.receivers.server["ProstheticsPlus.armLight.set"] ~= nil)
     eq("server: no provider", next(world.providers), nil)
     install_stubs()
     load_light("client")
-    check("client: the answer message", world.receivers.client["ProstheticArmsPlus.armLight.state"] ~= nil)
-    check("client: the provider", world.providers.ProstheticArmsPlus ~= nil)
+    check("client: the answer message", world.receivers.client["ProstheticsPlus.armLight.state"] ~= nil)
+    check("client: the provider", world.providers.ProstheticsPlus ~= nil)
 end)
 
 -- Runner ----------------------------------------------------------------------------------------------
@@ -1037,5 +1037,5 @@ for _, t in ipairs(tests) do
 end
 
 for _, name in ipairs(stub_globals) do _G[name] = nil end
-ProstheticArmsPlus = nil
+ProstheticsPlus = nil
 return passed, failed

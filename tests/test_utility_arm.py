@@ -510,7 +510,7 @@ class RegistrationTest(unittest.TestCase):
 
 
 GAME_DIR = Path(os.environ.get("BAROTRAUMA_DIR", check_xml.DEFAULT_GAME_DIR))
-PACKAGE = Path(__file__).resolve().parent.parent / "ProstheticArmsPlus"
+PACKAGE = Path(__file__).resolve().parent.parent / "ProstheticsPlus"
 
 
 @unittest.skipUnless((GAME_DIR / "Content").is_dir(), "Barotrauma is not installed")

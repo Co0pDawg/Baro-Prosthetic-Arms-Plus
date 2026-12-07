@@ -35,7 +35,7 @@ local world
 local function reset_world(mode)
     world = { hooks = {}, patches = {}, logs = {}, receives = {} }
     ArmWheel = nil
-    ProstheticArmsPlus = nil
+    ProstheticsPlus = nil
     CLIENT = mode.client
     SERVER = mode.server
     Game = { IsMultiplayer = mode.multiplayer, RoundStarted = false, Paused = false }
@@ -90,34 +90,34 @@ local MODES = {
 -- What each mode registers (init.lua's matrix), by event and identifier.
 local WANT = {
     ["single player"] = {
-        think = "ArmWheel.think,ProstheticArmsPlus.armLightThink,ProstheticArmsPlus.autoHandThink,"
-            .. "ProstheticArmsPlus.sawThink,ProstheticArmsPlus.think",
-        ["item.created"] = "ProstheticArmsPlus.itemCreated",
-        roundStart = "ProstheticArmsPlus.armLightRoundStart,ProstheticArmsPlus.roundStart",
-        roundEnd = "ProstheticArmsPlus.armLightRoundEnd,ProstheticArmsPlus.autoHandRoundEnd,ProstheticArmsPlus.roundEnd",
-        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticArmsPlus.freeHands,"
-            .. "ProstheticArmsPlus.picked",
+        think = "ArmWheel.think,ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,"
+            .. "ProstheticsPlus.sawThink,ProstheticsPlus.think",
+        ["item.created"] = "ProstheticsPlus.itemCreated",
+        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.roundStart",
+        roundEnd = "ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,ProstheticsPlus.roundEnd",
+        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.freeHands,"
+            .. "ProstheticsPlus.picked",
         receives = "",
         wheel_active = true,
         light_provider = true,
     },
     ["joined client (and a host's own game)"] = {
-        think = "ArmWheel.think,ProstheticArmsPlus.armLightThink,ProstheticArmsPlus.sawThink",
+        think = "ArmWheel.think,ProstheticsPlus.armLightThink,ProstheticsPlus.sawThink",
         ["item.created"] = "",
-        roundStart = "ProstheticArmsPlus.armLightRoundStart",
-        roundEnd = "ProstheticArmsPlus.armLightRoundEnd",
-        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticArmsPlus.freeHands",
-        receives = "ProstheticArmsPlus.armLight.state",
+        roundStart = "ProstheticsPlus.armLightRoundStart",
+        roundEnd = "ProstheticsPlus.armLightRoundEnd",
+        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.freeHands",
+        receives = "ProstheticsPlus.armLight.state",
         wheel_active = true,
         light_provider = true,
     },
     ["dedicated server (and a host's server process)"] = {
-        think = "ProstheticArmsPlus.armLightThink,ProstheticArmsPlus.autoHandThink,ProstheticArmsPlus.think",
-        ["item.created"] = "ProstheticArmsPlus.itemCreated",
-        roundStart = "ProstheticArmsPlus.armLightRoundStart,ProstheticArmsPlus.roundStart",
-        roundEnd = "ProstheticArmsPlus.armLightRoundEnd,ProstheticArmsPlus.autoHandRoundEnd,ProstheticArmsPlus.roundEnd",
-        patches = "ProstheticArmsPlus.freeHands,ProstheticArmsPlus.picked",
-        receives = "ProstheticArmsPlus.armLight.set",
+        think = "ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,ProstheticsPlus.think",
+        ["item.created"] = "ProstheticsPlus.itemCreated",
+        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.roundStart",
+        roundEnd = "ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,ProstheticsPlus.roundEnd",
+        patches = "ProstheticsPlus.freeHands,ProstheticsPlus.picked",
+        receives = "ProstheticsPlus.armLight.set",
         wheel_active = nil,
         light_provider = nil,
     },
@@ -137,31 +137,31 @@ for _, mode in ipairs(MODES) do
         eq("patches", names(world.patches), want.patches)
         eq("net messages received", names(world.receives), want.receives)
         eq("wheel", ArmWheel and ArmWheel.active, want.wheel_active)
-        eq("the arm light's provider", ArmWheel and ArmWheel.light_providers.ProstheticArmsPlus ~= nil, want.light_provider)
-        eq("the arm light is on", ProstheticArmsPlus.ArmLight.enabled, true)
+        eq("the arm light's provider", ArmWheel and ArmWheel.light_providers.ProstheticsPlus ~= nil, want.light_provider)
+        eq("the arm light is on", ProstheticsPlus.ArmLight.enabled, true)
         check("no arm light off line", not logged("arm light off"))
-        eq("one global table", type(ProstheticArmsPlus), "table")
-        eq("one version", ProstheticArmsPlus.VERSION, "1.0.0")
-        check("saw line", logged(mode.client and "[ProstheticArmsPlus] arm saw surgery on (v1.0.0)"
-            or "[ProstheticArmsPlus] arm saw surgery is client-side"))
-        check("auto hand line", logged("[ProstheticArmsPlus] auto hand on"))
+        eq("one global table", type(ProstheticsPlus), "table")
+        eq("one version", ProstheticsPlus.VERSION, "1.0.0")
+        check("saw line", logged(mode.client and "[ProstheticsPlus] arm saw surgery on (v1.0.0)"
+            or "[ProstheticsPlus] arm saw surgery is client-side"))
+        check("auto hand line", logged("[ProstheticsPlus] auto hand on"))
         check("loaded line", logged(mode.client and mode.multiplayer
-            and "[ProstheticArmsPlus] loaded (v1.0.0, multiplayer client)" or "[ProstheticArmsPlus] loaded (v1.0.0)"))
+            and "[ProstheticsPlus] loaded (v1.0.0, multiplayer client)" or "[ProstheticsPlus] loaded (v1.0.0)"))
     end)
 end
 
 test("the upgrade step's think failing to register leaves the saw, the wheel and the arm light installed", function()
     reset_world(MODES[1])
-    world.add_fails = "ProstheticArmsPlus.think"
+    world.add_fails = "ProstheticsPlus.think"
     local ok, err = pcall(load_mod)
-    check("the unwrapped Hook.Add raised", not ok and tostring(err):find("ProstheticArmsPlus.think refused", 1, true) ~= nil,
+    check("the unwrapped Hook.Add raised", not ok and tostring(err):find("ProstheticsPlus.think refused", 1, true) ~= nil,
         tostring(err))
     local think = world.hooks.think or {}
-    check("saw surgery installed", think["ProstheticArmsPlus.sawThink"] ~= nil)
-    check("saw line", logged("[ProstheticArmsPlus] arm saw surgery on (v1.0.0)"))
+    check("saw surgery installed", think["ProstheticsPlus.sawThink"] ~= nil)
+    check("saw line", logged("[ProstheticsPlus] arm saw surgery on (v1.0.0)"))
     check("the wheel installed", think["ArmWheel.think"] ~= nil and ArmWheel ~= nil and ArmWheel.active == true)
-    check("the arm light installed", think["ProstheticArmsPlus.armLightThink"] ~= nil
-        and ProstheticArmsPlus.ArmLight.enabled == true and ArmWheel.light_providers.ProstheticArmsPlus ~= nil)
+    check("the arm light installed", think["ProstheticsPlus.armLightThink"] ~= nil
+        and ProstheticsPlus.ArmLight.enabled == true and ArmWheel.light_providers.ProstheticsPlus ~= nil)
     check("no arm light off line", not logged("arm light off"))
 end)
 
@@ -178,8 +178,9 @@ test("no old global or log prefix is left", function()
     load_mod()
     eq("no UtilityArmPlus", rawget(_G, "UtilityArmPlus"), nil)
     eq("no MedicArm", rawget(_G, "MedicArm"), nil)
+    eq("no ProstheticArmsPlus", rawget(_G, "ProstheticArmsPlus"), nil)
     for _, line in ipairs(world.logs) do
-        check("prefix of: " .. line, line:find("[ProstheticArmsPlus] ", 1, true) == 1
+        check("prefix of: " .. line, line:find("[ProstheticsPlus] ", 1, true) == 1
             or line:find("[ArmWheel] ", 1, true) == 1)
     end
 end)

@@ -18,7 +18,7 @@ AW.hub_text, measured with the same fonts. A development tool: it is
 not part of the mod package, and no image it writes is committed.
 
 The $Layout, $Art and $Alpha tables must match AW.LAYOUT, AW.ART and AW.ALPHA in
-ProstheticArmsPlus/Lua/armwheel.lua; tests/test_medic_arm.py compares them.
+ProstheticsPlus/Lua/armwheel.lua; tests/test_medic_arm.py compares them.
 
 Targets PowerShell 7 on Windows (System.Drawing).
 
@@ -80,7 +80,7 @@ $Alpha = [ordered]@{ dim = 0.55; glow = 0.45; divider = 0.85; band = 0.8; idle =
 $MinIconSource = 4
 
 $Canvas = 440
-$ModDir = Join-Path $PSScriptRoot '../ProstheticArmsPlus'
+$ModDir = Join-Path $PSScriptRoot '../ProstheticsPlus'
 
 function Get-WheelGamePath {
     [CmdletBinding()]

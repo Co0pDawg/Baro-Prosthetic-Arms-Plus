@@ -50,7 +50,7 @@
   <armwheel.diverarmprosthetic.mode4>Flashlight</armwheel.diverarmprosthetic.mode4>
   <entityname.armflashlight>Arm Flashlight</entityname.armflashlight>
   <entitydescription.armflashlight>The built-in flashlight of a prosthetic arm. Holds a battery cell, which also powers the arm's tool beams.</entitydescription.armflashlight>
-  <prostheticarmsplus.light.nobattery>no battery</prostheticarmsplus.light.nobattery>
+  <prostheticsplus.light.nobattery>no battery</prostheticsplus.light.nobattery>
   <!-- The DLC's arm description names three tools; this lists all six (DLC Content/Texts/English/EnglishDLCFinal.xml). -->
   <Override>
     <entitydescription.utilityarmprosthetic>An arm prosthetic with a built in wrench, screwdriver, welding tool, plasma cutter, crowbar and flashlight.</entitydescription.utilityarmprosthetic>

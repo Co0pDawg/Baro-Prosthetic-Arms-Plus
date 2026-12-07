@@ -1,4 +1,4 @@
--- Prosthetic Arms Plus: the arms, their tools, the arm flashlight, the tools' beams and the texts are
+-- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams and the texts are
 -- XML. This one start-up file loads five Lua features; without LuaCs the rest of the mod works (the
 -- flashlight mode too; the beams stay off):
 --   * the upgrade step (Lua/core.lua): utility arms saved with fewer tools get the missing ones (the
@@ -33,15 +33,15 @@
 -- loading, and a joined client reaches the saw, the wheel and the arm light's slice before the return
 -- (tests/lua/bundle.lua checks both).
 
-ProstheticArmsPlus = {}
-ProstheticArmsPlus.Path = ...
-ProstheticArmsPlus.VERSION = "1.0.0"
+ProstheticsPlus = {}
+ProstheticsPlus.Path = ...
+ProstheticsPlus.VERSION = "1.0.0"
 
-function ProstheticArmsPlus.Log(message)
-    print("[ProstheticArmsPlus] " .. message)
+function ProstheticsPlus.Log(message)
+    print("[ProstheticsPlus] " .. message)
 end
 
-local PAP = ProstheticArmsPlus
+local PAP = ProstheticsPlus
 
 dofile(PAP.Path .. "/Lua/core.lua")
 dofile(PAP.Path .. "/Lua/autohand.lua")
@@ -76,10 +76,10 @@ if is_mp_client then
 end
 
 -- Hook.Add replaces a hook with the same name, so a Lua reload does not add a second copy.
-Hook.Add("think", "ProstheticArmsPlus.think", PAP.guarded("think", PAP.update))
-Hook.Add("item.created", "ProstheticArmsPlus.itemCreated", PAP.guarded("item.created", PAP.on_item_created))
-Hook.Add("roundStart", "ProstheticArmsPlus.roundStart", PAP.guarded("roundStart", PAP.on_round_start))
-Hook.Add("roundEnd", "ProstheticArmsPlus.roundEnd", PAP.guarded("roundEnd", PAP.on_round_end))
+Hook.Add("think", "ProstheticsPlus.think", PAP.guarded("think", PAP.update))
+Hook.Add("item.created", "ProstheticsPlus.itemCreated", PAP.guarded("item.created", PAP.on_item_created))
+Hook.Add("roundStart", "ProstheticsPlus.roundStart", PAP.guarded("roundStart", PAP.on_round_start))
+Hook.Add("roundEnd", "ProstheticsPlus.roundEnd", PAP.guarded("roundEnd", PAP.on_round_end))
 
 -- After cl_reloadlua / reloadlua mid-round, pick up the arms that already exist.
 if PAP.is_round_running() then PAP.scan() end

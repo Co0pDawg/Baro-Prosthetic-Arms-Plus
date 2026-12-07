@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-Builds the Steam Workshop preview image for Prosthetic Arms Plus.
+Builds the Steam Workshop preview image for Prosthetics Plus.
 
 .DESCRIPTION
-Draws docs/workshop/previews/prosthetic-arms-plus.png (512x512, PNG) from sprites in the player's own
+Draws docs/workshop/previews/prosthetics-plus.png (512x512, PNG) from sprites in the player's own
 Barotrauma install: the Home & Harbor arm sprites the mod's three arms use (the utility arm, the arm
 blade for the Medic Arm, the harpoon gun arm for the Diver's Arm), the last two tinted as in game. The
 image is the only place in this repo where game art appears; the mod package itself ships none.
@@ -20,7 +20,7 @@ pwsh tools/make_preview.ps1
 [CmdletBinding()]
 param(
     [string]$GameDir = $(if ($env:BAROTRAUMA_DIR) { $env:BAROTRAUMA_DIR } else { 'D:/Steam Library/steamapps/common/Barotrauma' }),
-    [string]$OutFile = (Join-Path $PSScriptRoot '../docs/workshop/previews/prosthetic-arms-plus.png')
+    [string]$OutFile = (Join-Path $PSScriptRoot '../docs/workshop/previews/prosthetics-plus.png')
 )
 
 Set-StrictMode -Version Latest
@@ -83,7 +83,7 @@ try {
         $outline.Dispose(); $fill.Dispose(); $path.Dispose(); $format.Dispose(); $family.Dispose()
     }
 
-    Add-Title -Text 'PROSTHETIC ARMS' -FontSize 66 -CenterX 256 -Top 14
+    Add-Title -Text 'PROSTHETICS' -FontSize 66 -CenterX 256 -Top 14
     Add-Title -Text 'PLUS' -FontSize 60 -CenterX 256 -Top 96
 
     # The three arms, upright, with their names. Rectangles are the item sprites in the DLC atlas; the

@@ -1277,7 +1277,7 @@ class HelperTest(unittest.TestCase):
 
 
 REPO = Path(__file__).resolve().parent.parent
-WHEEL = REPO / "ProstheticArmsPlus" / "Lua" / "armwheel.lua"
+WHEEL = REPO / "ProstheticsPlus" / "Lua" / "armwheel.lua"
 PREVIEW = REPO / "tools" / "preview_wheel.ps1"
 NUMBER = r"-?\d+(?:\.\d+)?"
 

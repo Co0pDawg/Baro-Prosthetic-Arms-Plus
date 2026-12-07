@@ -5,7 +5,7 @@ The in-game steps for Barotrauma 1.15.34.1. UI names in quotes are the game's En
 source (`Barotrauma/BarotraumaClient/ClientSource/...`). Names marked *(Steam)* are Steam's own web pages,
 not game texts.
 
-Prosthetic Arms Plus is one package with no add-ons, and it is original work, so there is no author to notify.
+Prosthetics Plus is one package with no add-ons, and it is original work, so there is no author to notify.
 It replaces Utility Arm Plus and Medic Arm, which were never published: there is no older Workshop item to
 update or retire.
 
@@ -13,17 +13,17 @@ update or retire.
 
 - [ ] The in-game test of the bundle passed ([TESTING.md](../../TESTING.md); the Utility Arm Plus part passed in
   single player on 1.15.34.1 before the bundle).
-- [ ] The preview image is `docs/workshop/previews/prosthetic-arms-plus.png` (512x512, under 1 MB:
+- [ ] The preview image is `docs/workshop/previews/prosthetics-plus.png` (512x512, under 1 MB:
   `Steam/Workshop.cs:19`; `EnglishVanilla.xml:230`). Rebuild it with `pwsh tools/make_preview.ps1` if
   you want to change it.
-- [ ] Copy `ProstheticArmsPlus/` from the repo's `main` into `<Barotrauma>/LocalMods/ProstheticArmsPlus/`,
-  replacing the old copy completely. Remove any `LocalMods/UtilityArmPlus/` or `LocalMods/MedicArm/` folder.
+- [ ] Copy `ProstheticsPlus/` from the repo's `main` into `<Barotrauma>/LocalMods/ProstheticsPlus/`,
+  replacing the old copy completely. Remove any `LocalMods/UtilityArmPlus/`, `LocalMods/MedicArm/` or `LocalMods/ProstheticArmsPlus/` folder.
 
 ### Two things the publish button does to the filelist
 
 - **The Title becomes the package name.** The Title box starts with the package name
   (`PublishTab.cs:221`), and the published copy's filelist gets `name` = the Title
-  (`Steam/Workshop.cs:219-225`). Leave the Title exactly as the package name: `Prosthetic Arms Plus`.
+  (`Steam/Workshop.cs:219-225`). Leave the Title exactly as the package name: `Prosthetics Plus`.
 - **The LocalMods filelist is rewritten.** After a publish the game saves the LocalMods filelist again
   with the new `steamworkshopid` (`PublishTab.cs:590-596`), and sets `gameversion` to the running game
   (`ContentManagement/ContentPackage/ModProject.cs:225-255`). So copy back only the `steamworkshopid`
@@ -49,15 +49,15 @@ finds this one.
 
 1. Main menu: "Mods" (`settingstab.mods`, `EnglishVanilla.xml:177`; `MainMenuScreen.cs:378-379`).
 2. The "Publish" tab (`workshopmenutab.publish`, `EnglishVanilla.xml:277`).
-3. Under "Not published" (`EnglishVanilla.xml:285`), select **Prosthetic Arms Plus**.
+3. Under "Not published" (`EnglishVanilla.xml:285`), select **Prosthetics Plus**.
 
 ## 2. Fill in the form
 
 | Field | Text key | Value |
 |---|---|---|
-| "Preview Image", "Browse..." | `EnglishVanilla.xml:205-206` | `docs/workshop/previews/prosthetic-arms-plus.png` |
-| "Title" | `EnglishVanilla.xml:201` | Leave it: `Prosthetic Arms Plus` |
-| "Description" | `EnglishVanilla.xml:202` | Paste all of `docs/workshop/prosthetic-arms-plus.bbcode` |
+| "Preview Image", "Browse..." | `EnglishVanilla.xml:205-206` | `docs/workshop/previews/prosthetics-plus.png` |
+| "Title" | `EnglishVanilla.xml:201` | Leave it: `Prosthetics Plus` |
+| "Description" | `EnglishVanilla.xml:202` | Paste all of `docs/workshop/prosthetics-plus.bbcode` |
 | "Mod version" | `EnglishVanilla.xml:283` | Check it reads `1.0.0`, the filelist's `modversion` |
 | "Change note" | `EnglishVanilla.xml:211` | The 1.0.0 section of `CHANGELOG.md`, without the `#` marks |
 | "Tags" | `EnglishVanilla.xml:240`, `9471-9472` | "Item", "Equipment" |
@@ -70,8 +70,8 @@ Steam overlay (`PublishTab.cs:600-603`); accept it.
 
 ## 3. Copy the Workshop id back to the repo
 
-Open `<Barotrauma>/LocalMods/ProstheticArmsPlus/filelist.xml` and copy its `steamworkshopid="..."`
-attribute into `ProstheticArmsPlus/filelist.xml` in the repo, on the `<contentpackage>` element. Change
+Open `<Barotrauma>/LocalMods/ProstheticsPlus/filelist.xml` and copy its `steamworkshopid="..."`
+attribute into `ProstheticsPlus/filelist.xml` in the repo, on the `<contentpackage>` element. Change
 nothing else in the repo copy. Commit it on a branch and open a draft PR, as for any change. Without the
 id in LocalMods, a later publish makes a new Workshop item instead of updating this one.
 
@@ -92,11 +92,11 @@ description says it is required.
 2. The game downloads and installs the Workshop copy right after the publish (`PublishTab.cs:544-584`),
    so it should already be listed. Subscribe on Steam only if it is missing (the owner can see Hidden
    items). Enable the Workshop copy.
-3. Start a round and check the console shows `[ProstheticArmsPlus] auto hand on`,
-   `[ProstheticArmsPlus] arm saw surgery on (v1.0.0): ...`, `[ArmWheel] tool wheel on (v3): ...` and
-   `[ProstheticArmsPlus] loaded (v1.0.0)`, with no `arm light off` line; that a Utility Arm cycles through
+3. Start a round and check the console shows `[ProstheticsPlus] auto hand on`,
+   `[ProstheticsPlus] arm saw surgery on (v1.0.0): ...`, `[ArmWheel] tool wheel on (v3): ...` and
+   `[ProstheticsPlus] loaded (v1.0.0)`, with no `arm light off` line; that a Utility Arm cycles through
    seven modes and its description lists six tools, and that a Medic Arm and a Diver's Arm each cycle
-   through five. The mod list shows one entry, **Prosthetic Arms Plus**.
+   through five. The mod list shows one entry, **Prosthetics Plus**.
 4. Disable the Workshop copy and enable the LocalMods copy again for development.
 
 ## 6. Switch to Public
@@ -111,8 +111,8 @@ Give Mod Support Bot the Workshop link.
 
 ## 8. Updating later
 
-1. Bump `modversion` in `ProstheticArmsPlus/filelist.xml` and `ProstheticArmsPlus.VERSION` in
-   `ProstheticArmsPlus/Lua/Autorun/init.lua` (the load lines and the suites in `tests/lua/` quote it). Add
+1. Bump `modversion` in `ProstheticsPlus/filelist.xml` and `ProstheticsPlus.VERSION` in
+   `ProstheticsPlus/Lua/Autorun/init.lua` (the load lines and the suites in `tests/lua/` quote it). Add
    a `CHANGELOG.md` entry. Never change `Lua/armwheel.lua` here alone: it is shared with other arm mods, and
    `tests/test_bundle.py` pins its hash.
 2. Run the tests (`README.md`, Development), then copy the package to `LocalMods/` as before, keeping

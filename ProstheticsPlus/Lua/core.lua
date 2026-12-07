@@ -1,8 +1,8 @@
--- Prosthetic Arms Plus upgrade step (core): finds utility arms saved with fewer tools than the mod
+-- Prosthetics Plus upgrade step (core): finds utility arms saved with fewer tools than the mod
 -- gives them now and adds the missing ones to their new slots: an arm saved before the mod was enabled
 -- holds only the three DLC tools and gets the plasma cutter, the crowbar and the arm flashlight; an arm
 -- saved by a version without the flashlight holds five and gets the flashlight. Loaded by
--- Lua/Autorun/init.lua with dofile; adds to the ProstheticArmsPlus table. Nothing here calls the game
+-- Lua/Autorun/init.lua with dofile; adds to the ProstheticsPlus table. Nothing here calls the game
 -- while loading.
 --
 -- Why Lua is needed: a saved arm has SpawnWithIdOnce satisfied, so the game never spawns the new
@@ -14,7 +14,7 @@
 -- game keeps a tool in the hand across save and load (SwappableProsthetic.cs:205-219, the saved
 -- Item.ProstheticSwappableIndex at Item.cs:358), so what an arm lacks is decided from both.
 
-local UAP = ProstheticArmsPlus
+local UAP = ProstheticsPlus
 
 UAP.ARM_IDS = { utilityarmprosthetic = true, utilityarmprosthetic_damaged = true }
 UAP.ORIGINAL_TOOLS = { "utilityarm_screwdriver", "utilityarm_wrench", "utilityarm_weldingtool" }

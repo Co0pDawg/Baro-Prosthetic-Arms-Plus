@@ -1,15 +1,15 @@
--- Runs every Lua test suite of Prosthetic Arms Plus on a plain Lua interpreter, from the repo root:
+-- Runs every Lua test suite of Prosthetics Plus on a plain Lua interpreter, from the repo root:
 --   lua tests/run_tests.lua            (Lua 5.2+; written to 5.2 semantics like the mod)
 -- Each suite in tests/lua/ builds its own stub game globals, loads the real Lua/Autorun/init.lua and
 -- returns (passed, failed). Between suites the runner removes every global a suite or the mod left
--- behind (ProstheticArmsPlus, ArmWheel, the stubs) and restores print, so no suite sees another's world.
+-- behind (ProstheticsPlus, ArmWheel, the stubs) and restores print, so no suite sees another's world.
 --   utility_arm  the upgrade step (Lua/core.lua) and auto hand (Lua/autohand.lua)
 --   medic_arm    saw surgery (Lua/saw.lua) and the tool wheel (Lua/armwheel.lua)
 --   arm_light    the arm light (Lua/armlight.lua): the switch, the beams, the battery, multiplayer
 --   bundle       the start-up file: what each game mode registers, and armwheel.lua unchanged
 
 local script_dir = (arg and arg[0] or ""):match("^(.*)[/\\][^/\\]*$") or "."
-local mod_dir = script_dir .. "/../ProstheticArmsPlus"
+local mod_dir = script_dir .. "/../ProstheticsPlus"
 local SUITES = { "utility_arm", "medic_arm", "arm_light", "bundle" }
 
 local real_print = print

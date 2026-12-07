@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_xml  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-PACKAGE = REPO / "ProstheticArmsPlus"
+PACKAGE = REPO / "ProstheticsPlus"
 # armwheel.lua is shared unchanged with other arm mods (its global ArmWheel is a public
 # contract): the SHA-256 of version 3 (light providers; version 2, the game-art look, is
 # tests/lua/armwheel_v2.lua; version 1 was the copy from the Medic Arm repo at commit
@@ -30,7 +30,7 @@ ARMWHEEL_SHA256 = "95ea51c44875dad336efff3ff47b8a4cee4285c6d929cd87066ee67b15e29
 ARMWHEEL_V2_SHA256 = "e2506db8099205e42754181777ded8d32218fa4b84fc4f01f40692151ed5718f"
 GAME_DIR = Path(os.environ.get("BAROTRAUMA_DIR", check_xml.DEFAULT_GAME_DIR))
 
-ALT = ' altnames="Utility Arm Plus, Medic Arm"'
+ALT = ' altnames="Prosthetic Arms Plus, Utility Arm Plus, Medic Arm"'
 FILES = (
     ("Item", "%ModDir%/Items/utilityarm.xml"),
     ("Item", "%ModDir%/Items/medicarm.xml"),
@@ -40,7 +40,7 @@ FILES = (
 )
 LINES = [f'  <{tag} file="{file}" />' for tag, file in FILES]
 FILELIST = "\n".join(
-    [f'<contentpackage name="Prosthetic Arms Plus"{ALT}>', *LINES, "</contentpackage>"]
+    [f'<contentpackage name="Prosthetics Plus"{ALT}>', *LINES, "</contentpackage>"]
 )
 
 
@@ -67,7 +67,7 @@ class BundleTest(unittest.TestCase):
     """Check 7: the name, the old names and the registered files."""
 
     def test_clean_filelist(self) -> None:
-        """The name, both old names (trimmed) and the five files pass."""
+        """The name, the three old names (trimmed) and the five files pass."""
         assert bundle_problems(FILELIST) == []
 
     def test_old_names_must_be_listed_exactly(self) -> None:
@@ -80,13 +80,13 @@ class BundleTest(unittest.TestCase):
         lowered = FILELIST.replace("Utility Arm Plus", "utility arm plus")
         problems = bundle_problems(lowered)
         assert len(problems) == 1 and '"Utility Arm Plus"' in problems[0]
-        assert len(bundle_problems(FILELIST.replace(ALT, ""))) == 2
+        assert len(bundle_problems(FILELIST.replace(ALT, ""))) == 3
 
     def test_name_and_files(self) -> None:
         """The package name and each of the five files are required."""
-        renamed = FILELIST.replace("Prosthetic Arms Plus", "Medic Arm")
+        renamed = FILELIST.replace("Prosthetics Plus", "Medic Arm")
         assert bundle_problems(renamed) == [
-            'filelist.xml: name is "Medic Arm", want "Prosthetic Arms Plus"'
+            'filelist.xml: name is "Medic Arm", want "Prosthetics Plus"'
         ]
         for (tag, file), line in zip(FILES, LINES):
             problems = bundle_problems(FILELIST.replace(line + "\n", ""))
@@ -137,7 +137,7 @@ class RealPackageTest(unittest.TestCase):
         index = check_xml.build_game_index(GAME_DIR)
         assert check_xml.check_package(GAME_DIR, PACKAGE, index) == []
         with tempfile.TemporaryDirectory() as tmp:
-            copy = Path(tmp) / "ProstheticArmsPlus"
+            copy = Path(tmp) / "ProstheticsPlus"
             shutil.copytree(PACKAGE, copy)
             arm = copy / "Items" / "utilityarm.xml"
             text = arm.read_text(encoding="utf-8")
@@ -151,7 +151,7 @@ class RealPackageTest(unittest.TestCase):
         """A changed DLC welder override, beam aside, is drift against the install."""
         index = check_xml.build_game_index(GAME_DIR)
         with tempfile.TemporaryDirectory() as tmp:
-            copy = Path(tmp) / "ProstheticArmsPlus"
+            copy = Path(tmp) / "ProstheticsPlus"
             shutil.copytree(PACKAGE, copy)
             arm = copy / "Items" / "utilityarm.xml"
             text = arm.read_text(encoding="utf-8")

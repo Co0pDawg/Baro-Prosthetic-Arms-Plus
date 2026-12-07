@@ -2,12 +2,12 @@
 
 ## 1.0.0 (unreleased)
 
-The first release of **Prosthetic Arms Plus**, for Barotrauma 1.15.34.1 with the Home & Harbor DLC. It is the two mods **Utility Arm Plus** (1.0.0, not released) and **Medic Arm** (0.1.0, not released) in one content package: one entry in the mod list, one Workshop item. The item ids and text keys are unchanged, and each arm does what it did, with three additions: with LuaCs the tool wheel serves every arm with several modes and no forced mode, the DLC arm blade and other mods' arms included, so the utility arm gets it too (a tap of its mode key cycles on key release; holding it opens the wheel); every arm has the arm light (a flashlight mode, and beams on its tools fed by that flashlight's battery); and automatic hand serves every arm in the package.
+The first release of **Prosthetics Plus**, for Barotrauma 1.15.34.1 with the Home & Harbor DLC. It is the two mods **Utility Arm Plus** (1.0.0, not released) and **Medic Arm** (0.1.0, not released) in one content package: one entry in the mod list, one Workshop item. The item ids and text keys are unchanged, and each arm does what it did, with three additions: with LuaCs the tool wheel serves every arm with several modes and no forced mode, the DLC arm blade and other mods' arms included, so the utility arm gets it too (a tap of its mode key cycles on key release; holding it opens the wheel); every arm has the arm light (a flashlight mode, and beams on its tools fed by that flashlight's battery); and automatic hand serves every arm in the package.
 
 ### The bundle
 
-- One package, `ProstheticArmsPlus`, named **Prosthetic Arms Plus**. Its filelist lists the old names **Utility Arm Plus** and **Medic Arm** in `altnames`, so a local copy also answers to them and saves made with the old mods keep loading. Don't enable an old copy next to it.
-- One text file with both mods' texts, and one Lua start-up file (`Lua/Autorun/init.lua`) for the five Lua features, with one global table, `ProstheticArmsPlus`, and one log prefix, `[ProstheticArmsPlus]` (the tool wheel keeps `[ArmWheel]`). Each feature registers in the same game modes as before.
+- One package, `ProstheticsPlus`, named **Prosthetics Plus**: it will hold eyes and a leg as well as arms. While in development (not released) it was named **Prosthetic Arms Plus**, in a `ProstheticArmsPlus` folder, with the global table and log prefix `ProstheticArmsPlus`. Its filelist lists the old names **Prosthetic Arms Plus**, **Utility Arm Plus** and **Medic Arm** in `altnames`, so a local copy also answers to them and saves made with the old mods keep loading. Don't enable an old copy next to it.
+- One text file with both mods' texts, and one Lua start-up file (`Lua/Autorun/init.lua`) for the five Lua features, with one global table, `ProstheticsPlus`, and one log prefix, `[ProstheticsPlus]` (the tool wheel keeps `[ArmWheel]`). Each feature registers in the same game modes as before.
 - One test command for the Lua (`lua tests/run_tests.lua`), one checker for the whole package (`python tests/check_xml.py`) and one unit-test command for it, with every test of both mods kept, plus checks for the bundle (the old names, the registered files, no id or text key defined twice) and a test that keeps the shared `armwheel.lua` unchanged.
 
 ### Utility Arm
@@ -37,6 +37,7 @@ The first release of **Prosthetic Arms Plus**, for Barotrauma 1.15.34.1 with the
 
 - **Diver's Arm**, a new arm prosthetic that looks like the DLC's Harpoon Gun Arm, tinted pale teal, with a hand: five modes, bare hand, harpoon gun (the DLC harpoon arm's own gun), diving knife, handheld sonar (battery-powered, as the vanilla one) and the arm flashlight. It has the arm light, automatic hand and the tool wheel. Not run in game yet.
 - Made at a regular fabricator from one Harpoon Gun Arm, one diving knife and one handheld sonar (no research, no skill), deconstructed into one Harpoon Gun Arm. No store sells it; its base price is 1000. It never spawns as loot.
+- **Forearm cut at the wrist.** The worn forearm is the top 54 rows of the DLC harpoon arm's 73-row forearm sprite (`sourcerect` `321,99,21,54`, `origin` `0.48,0.54`, the same top position on the limb), so it ends just below the wrist band: the full sprite's rounded end covered the whole hand. Not run in game yet.
 - With Mining Sonar Plus enabled, the arm's sonar is that mod's handheld sonar.
 - **Automatic hand** leaves the tool out when another mod's pickup retry has already put the item in your hands (works alongside another mod that retries pickups).
 

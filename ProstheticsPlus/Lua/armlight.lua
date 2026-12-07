@@ -1,7 +1,7 @@
--- Prosthetic Arms Plus arm light: the switch and the battery for the beams on the arms' tools.
+-- Prosthetics Plus arm light: the switch and the battery for the beams on the arms' tools.
 -- Loaded by Lua/Autorun/init.lua after Lua/core.lua and Lua/autohand.lua (it uses UAP.SIDES,
 -- UAP.to_array, UAP.identifier_of, AutoHand.is_own_tool / tools_of, and AutoHand.ARM_TOOLS while it
--- loads); its state is ProstheticArmsPlus.ArmLight.
+-- loads); its state is ProstheticsPlus.ArmLight.
 --
 -- The light of every arm of the package (Items/armlight.xml): its last tool is the arm flashlight,
 -- which holds the battery and is a vanilla flashlight while it is in the hand; every other tool but the
@@ -29,22 +29,22 @@
 -- saves) and at round start (a beam saved lit by a game that ended otherwise).
 --
 -- Multiplayer: the wheel runs on the client, so the switch is a LuaCs net message to the server,
--- "ProstheticArmsPlus.armLight.set" (the arm's ID, the wanted state). The server takes the sender from
+-- "ProstheticsPlus.armLight.set" (the arm's ID, the wanted state). The server takes the sender from
 -- the message (Networking.Receive hands the callback the sending Client, LuaCs NetworkingService.cs
 -- shared :119-123, server :38-57), looks for that ID only among the arms the sender's own character
 -- wears, so a client can switch no other character's arm (a bot's or another player's), and answers
--- every request that reads as an ID and a state with "ProstheticArmsPlus.armLight.state" (the ID, the
+-- every request that reads as an ID and a state with "ProstheticsPlus.armLight.state" (the ID, the
 -- state the server holds now: off for a refused request and while the server's light is off). The
 -- client shows its own guess at once and keeps the answer, which corrects it, to show the slice as on
 -- or off, and forgets it by the server's rule (arm off, wearer dead, removed).
 -- Single player: the slice calls this script directly.
 --
--- Every engine call is wrapped: a failure logs "[ProstheticArmsPlus] arm light off: <error>" once,
+-- Every engine call is wrapped: a failure logs "[ProstheticsPlus] arm light off: <error>" once,
 -- switches the beams it lit off where it can and turns the feature off for the session; the upgrade
 -- step, auto hand, saw surgery and the wheel do not depend on it. Idle (no arm's light wanted) the
 -- think returns at once.
 
-local UAP = ProstheticArmsPlus
+local UAP = ProstheticsPlus
 local AL = UAP.ArmLight or {}
 UAP.ArmLight = AL
 
@@ -52,10 +52,10 @@ AL.FLASHLIGHT = "armflashlight"
 AL.BEAM = "armlightbeam"
 AL.DRAIN_PER_SECOND = 0.2 -- the vanilla flashlight's (tools.xml, flashlight)
 AL.TICK = 0.25 -- seconds between passes while an arm's light is wanted
-AL.NET_SET = "ProstheticArmsPlus.armLight.set"
-AL.NET_STATE = "ProstheticArmsPlus.armLight.state"
-AL.PROVIDER = "ProstheticArmsPlus"
-AL.NO_BATTERY_KEY = "prostheticarmsplus.light.nobattery"
+AL.NET_SET = "ProstheticsPlus.armLight.set"
+AL.NET_STATE = "ProstheticsPlus.armLight.state"
+AL.PROVIDER = "ProstheticsPlus"
+AL.NO_BATTERY_KEY = "prostheticsplus.light.nobattery"
 AL.NO_BATTERY = "no battery"
 -- The tools that carry a beam (Items/*.xml; tests/checks/arm_light.py BEAM_TOOLS; tests/test_tool_lists.py
 -- pins both against the item XML). The round scans do not depend on it: AL.all_off looks for a beam on
@@ -469,9 +469,9 @@ function AL.install(authoritative, client)
     AL.mp_client = client and not authoritative
     local ok, err = pcall(function()
         if authoritative then
-            Hook.Add("think", "ProstheticArmsPlus.armLightThink", AL.update)
-            Hook.Add("roundEnd", "ProstheticArmsPlus.armLightRoundEnd", AL.on_round_end)
-            Hook.Add("roundStart", "ProstheticArmsPlus.armLightRoundStart", AL.on_round_start)
+            Hook.Add("think", "ProstheticsPlus.armLightThink", AL.update)
+            Hook.Add("roundEnd", "ProstheticsPlus.armLightRoundEnd", AL.on_round_end)
+            Hook.Add("roundStart", "ProstheticsPlus.armLightRoundStart", AL.on_round_start)
             if not client then Networking.Receive(AL.NET_SET, AL.on_set_message) end
             if UAP.is_round_running() then
                 local err = AL.all_off()
@@ -481,9 +481,9 @@ function AL.install(authoritative, client)
         if not client then return end
         if AL.mp_client then
             Networking.Receive(AL.NET_STATE, AL.on_state_message)
-            Hook.Add("think", "ProstheticArmsPlus.armLightThink", AL.client_update)
-            Hook.Add("roundEnd", "ProstheticArmsPlus.armLightRoundEnd", client_round_change)
-            Hook.Add("roundStart", "ProstheticArmsPlus.armLightRoundStart", client_round_change)
+            Hook.Add("think", "ProstheticsPlus.armLightThink", AL.client_update)
+            Hook.Add("roundEnd", "ProstheticsPlus.armLightRoundEnd", client_round_change)
+            Hook.Add("roundStart", "ProstheticsPlus.armLightRoundStart", client_round_change)
         end
         if type(ArmWheel) ~= "table" or type(ArmWheel.add_light_provider) ~= "function" then
             error("the tool wheel (ArmWheel " .. tostring(type(ArmWheel) == "table" and ArmWheel.VERSION)

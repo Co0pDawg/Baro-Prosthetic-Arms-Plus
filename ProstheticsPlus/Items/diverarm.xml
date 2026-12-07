@@ -6,6 +6,12 @@
     605-636): its item sprite, inventory icon, Body and forearm Wearable sprite, tinted pale teal 165,215,205,255 so
     it tells apart from the DLC arm and from the medic arms (pale green 185,225,195, pale blue 195,205,240).
     tests/check_xml.py pins those parts against the installed DLC arm.
+    The forearm Wearable sprite is cut at the wrist: the top 54 rows of the DLC's 73-row forearm (sourcerect
+    321,99,21,54 for 321,99,21,73), ending just below the wrist band, with origin 0.48,0.54 for the DLC's 0.48,0.4
+    (the same top position on the limb: 0.54 x 54 and 0.4 x 73 are both 29 rows). The full sprite's rounded end
+    covered the whole hand area: worn at a scale of about 0.6, the 73-row sprite reached 26 px below the limb
+    centre, and the hand sits 11 to 26 px below it. tests/check_xml.py pins the cut rect and origin and compares the
+    rest with the DLC's.
     The DLC arm is locked in gun mode with no hand (<SwappableProsthetic ForceMode="1"/>, DLC :635); this arm has a
     plain SwappableProsthetic, so mode 0 is a bare hand. Modes: 0 bare hand, then one per spawnwithid id in order:
     1 harpoon gun, 2 diving knife, 3 handheld sonar, 4 flashlight.
@@ -41,7 +47,7 @@
       <Item identifier="prostheticharpoongun" />
     </Deconstruct>
     <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
-      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,73" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.4"/>
+      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54"/>
       <!-- the arm blade's bare hand, shown in modes 0, 2, 3 and 4 -->
       <Sprite name="Diver's Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
         <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
@@ -62,7 +68,7 @@
       <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
     </Wearable>
     <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
-      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,73" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.4"/>
+      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54"/>
       <Sprite name="Diver's Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
         <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
       </Sprite>

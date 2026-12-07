@@ -27,7 +27,7 @@ import check_xml  # noqa: E402
 from checks import diver_arm, engine, medic_arm  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-PACKAGE = REPO / "ProstheticArmsPlus"
+PACKAGE = REPO / "ProstheticsPlus"
 GAME_DIR = Path(os.environ.get("BAROTRAUMA_DIR", check_xml.DEFAULT_GAME_DIR))
 MSP_DIR = os.environ.get("MINING_SONAR_PLUS_DIR", "")
 DLC = "%ModDir%/Content"
@@ -279,9 +279,55 @@ class ArmRuleTest(unittest.TestCase):
         problems = self.broken(lambda a: a.find("Body").set("width", "100"))
         assert has(problems, "<Body> differs from prostheticharpoongun's")
         problems = self.broken(
-            lambda a: a.find("Wearable/Sprite").set("origin", "0.52,0.60")
+            lambda a: a.find("Wearable/Sprite").set("scale", "1.0")
         )
         assert has(problems, "Wearable[0] forearm sprite differs")
+
+    def test_forearm_cut_at_the_wrist(self) -> None:
+        """Both forearm sprites are the DLC one's top 54 rows, origin 0.48,0.54."""
+        want = "want 321,99,21,54, origin 0.48,0.54 (the DLC forearm cut at the wrist)"
+        for side in (0, 1):
+            for name, value in (
+                ("sourcerect", "321,99,21,73"),
+                ("sourcerect", "321,99,21,50"),
+                ("origin", "0.48,0.4"),
+                ("origin", "0.48,0.5"),
+            ):
+                def change(
+                    arm: ET.Element, s: int = side, n: str = name, v: str = value
+                ) -> None:
+                    arm.findall("Wearable")[s].find("Sprite").set(n, v)
+
+                problems = self.broken(change)
+                assert has(problems, f"Wearable[{side}]: forearm sprite has "), problems
+                assert has(problems, want), problems
+                assert not has(problems, "forearm sprite differs"), problems
+                assert len(problems) == 1, problems
+
+    def test_dlc_forearm_is_the_one_cut(self) -> None:
+        """A DLC forearm moved, resized or re-centred on its atlas is named."""
+        cases = (
+            ("sourcerect", "321,100,21,73"),
+            ("sourcerect", "322,99,21,73"),
+            ("sourcerect", "321,99,20,73"),
+            ("sourcerect", "321,99,21,80"),
+            ("sourcerect", "321,99,21,53"),
+            ("origin", "0.5,0.4"),
+            ("origin", "0.48,0.45"),
+        )
+        for name, value in cases:
+            game = index()
+            for sprite in game.items[diver_arm.DLC_ARM_ID].iter("sprite"):
+                sprite.set(name, value)
+            problems = arm_problems(item(diver_arm.ARM_ID), game)
+            want = (
+                "prostheticharpoongun's forearm sprite is sourcerect "
+                f"{value if name == 'sourcerect' else '321,99,21,73'}, origin "
+                f"{value if name == 'origin' else '0.48,0.4'}; the cut was made from "
+                "321,99,21,73, origin 0.48,0.4"
+            )
+            assert sum(want in p for p in problems) == 2, (name, value, problems)
+            assert len(problems) == 2, (name, value, problems)
 
     def test_store(self) -> None:
         """No store sells it."""

@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from checks.engine import children, loaded_prefabs, split_list  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-PACKAGE = REPO / "ProstheticArmsPlus"
+PACKAGE = REPO / "ProstheticsPlus"
 LUA_FILES = ("core.lua", "autohand.lua", "armlight.lua")
 ITEM_FILES = ("utilityarm.xml", "medicarm.xml", "diverarm.xml", "armlight.xml")
 TEXTS = PACKAGE / "Texts" / "English.xml"

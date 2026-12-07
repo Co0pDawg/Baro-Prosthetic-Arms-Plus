@@ -1,4 +1,4 @@
-"""Check the Prosthetic Arms Plus content package against an installed Barotrauma.
+"""Check the Prosthetics Plus content package against an installed Barotrauma.
 
 Usage (from the repo root)::
 
@@ -6,7 +6,7 @@ Usage (from the repo root)::
 
 The install comes from ``--game-dir``, else the ``BAROTRAUMA_DIR`` environment
 variable, else ``D:/Steam Library/steamapps/common/Barotrauma``. ``mod_dir``
-defaults to the ``ProstheticArmsPlus`` folder next to this script's folder.
+defaults to the ``ProstheticsPlus`` folder next to this script's folder.
 ``--only utility-arm``, ``--only medic-arm`` or ``--only diver-arm`` runs one arm's
 rules on a package that holds only that arm, without the bundle checks or the arm
 light's rules (which span every arm, so they run only on the whole package).
@@ -39,13 +39,15 @@ Checks, against the real game and Home & Harbor DLC files:
 6. the utility arm's rules (``checks/utility_arm.py``: drift against the installed
    DLC arm, modes, the tools, the plasma flame), the medic arms' rules
    (``checks/medic_arm.py``: the arms, their tools, the advanced arm), the Diver's
-   Arm's rules (``checks/diver_arm.py``: the arm, its look against the DLC harpoon arm,
-   its recipe and price, its gun against the DLC arm's gun, its knife and sonar) and
+   Arm's rules (``checks/diver_arm.py``: the arm, its look against the DLC harpoon arm
+   with its forearm cut at the wrist, its recipe and price, its gun against the DLC
+   arm's gun, its knife and sonar) and
    the arm light's rules (``checks/arm_light.py``: no arm has a light or panel of its
    own, the shared flashlight is every arm's last tool, the flashlight tool, the
    tools' beams, the DLC welder override's drift);
-7. the bundle: the filelist is named ``Prosthetic Arms Plus``, lists the old package
-   names ``Utility Arm Plus`` and ``Medic Arm`` in ``altnames`` (comma-separated and
+7. the bundle: the filelist is named ``Prosthetics Plus``, lists the old package
+   names ``Prosthetic Arms Plus`` (this package's development name), ``Utility Arm
+   Plus`` and ``Medic Arm`` in ``altnames`` (comma-separated and
    trimmed, XMLExtensions.cs:316, ContentPackage.cs:444-445, matched exactly,
    :546), and registers the four item files and the text file;
 8. installed XML files that cannot be read, and registered Item files that are
@@ -90,9 +92,9 @@ from checks.engine import (  # noqa: F401  (re-exported for the tests)
     store_ids,
 )
 
-PACKAGE_NAME = "Prosthetic Arms Plus"
+PACKAGE_NAME = "Prosthetics Plus"
 # The packages this one replaces; a local copy that names them keeps old saves loading.
-ALT_NAMES = ("Utility Arm Plus", "Medic Arm")
+ALT_NAMES = ("Prosthetic Arms Plus", "Utility Arm Plus", "Medic Arm")
 # (filelist element, file) that the bundle must register.
 REGISTERED_FILES = (
     ("Item", "%ModDir%/Items/utilityarm.xml"),
@@ -389,11 +391,11 @@ def check_items(
 
 def main(argv: list[str] | None = None) -> int:
     """Run the checks from the command line and return the exit status."""
-    default_mod = Path(__file__).resolve().parent.parent / "ProstheticArmsPlus"
-    parser = argparse.ArgumentParser(description="Check the Prosthetic Arms Plus XML.")
+    default_mod = Path(__file__).resolve().parent.parent / "ProstheticsPlus"
+    parser = argparse.ArgumentParser(description="Check the Prosthetics Plus XML.")
     parser.add_argument(
         "mod_dir", type=Path, nargs="?", default=default_mod,
-        help="package folder (has filelist.xml); default: ProstheticArmsPlus",
+        help="package folder (has filelist.xml); default: ProstheticsPlus",
     )
     parser.add_argument(
         "--game-dir", type=Path,

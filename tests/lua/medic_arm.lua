@@ -352,12 +352,12 @@ end
 -- The utility arm's hooks and patches (upgrade step and auto hand) and the arm light's hooks,
 -- registered by the same init.lua.
 local UTILITY_PART = {
-    ["ProstheticArmsPlus.think"] = true, ["ProstheticArmsPlus.itemCreated"] = true,
-    ["ProstheticArmsPlus.roundStart"] = true, ["ProstheticArmsPlus.roundEnd"] = true,
-    ["ProstheticArmsPlus.autoHandThink"] = true, ["ProstheticArmsPlus.autoHandRoundEnd"] = true,
-    ["ProstheticArmsPlus.freeHands"] = true, ["ProstheticArmsPlus.picked"] = true,
-    ["ProstheticArmsPlus.armLightThink"] = true, ["ProstheticArmsPlus.armLightRoundEnd"] = true,
-    ["ProstheticArmsPlus.armLightRoundStart"] = true,
+    ["ProstheticsPlus.think"] = true, ["ProstheticsPlus.itemCreated"] = true,
+    ["ProstheticsPlus.roundStart"] = true, ["ProstheticsPlus.roundEnd"] = true,
+    ["ProstheticsPlus.autoHandThink"] = true, ["ProstheticsPlus.autoHandRoundEnd"] = true,
+    ["ProstheticsPlus.freeHands"] = true, ["ProstheticsPlus.picked"] = true,
+    ["ProstheticsPlus.armLightThink"] = true, ["ProstheticsPlus.armLightRoundEnd"] = true,
+    ["ProstheticsPlus.armLightRoundStart"] = true,
 }
 
 local function hook_count(event)
@@ -401,13 +401,13 @@ test("load on a client registers one think and says it is on", function()
     load_mod()
     -- The saw's think and the tool wheel's (armwheel.lua, tested below).
     eq("think hooks", hook_count("think"), 2)
-    check("named hook", world.hooks.think["ProstheticArmsPlus.sawThink"] ~= nil)
+    check("named hook", world.hooks.think["ProstheticsPlus.sawThink"] ~= nil)
     check("wheel hook", world.hooks.think["ArmWheel.think"] ~= nil)
-    eq("on line", logs_matching("[ProstheticArmsPlus] arm saw surgery on (v1.0.0): "), 1)
+    eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.0): "), 1)
     eq("types registered", table.concat(world.registered, " "),
         "Barotrauma.Inventory+SlotReference Barotrauma.VisualSlot Barotrauma.SwappableProsthetic"
         .. " Barotrauma.ConversationAction")
-    eq("one global table", type(ProstheticArmsPlus), "table")
+    eq("one global table", type(ProstheticsPlus), "table")
 end)
 
 test("a double-click on the arm's saw applies it once to the selected limb", function()
@@ -449,7 +449,7 @@ test("a click elsewhere, then one click on the saw, applies nothing", function()
     Inventory.SelectedSlot = on_saw
     click(true)
     eq("none across two saws", #world.applied, 0)
-    eq("still on", ProstheticArmsPlus.Saw.enabled, true)
+    eq("still on", ProstheticsPlus.Saw.enabled, true)
 end)
 
 test("two clicks on the saw across a change of patient apply nothing", function()
@@ -516,7 +516,7 @@ test("nothing without the arm's saw in the hand", function()
     double_click()
     eq("no applications", #world.applied, 0)
     eq("nothing dropped on the window", #world.dropped, 0)
-    eq("still on", ProstheticArmsPlus.Saw.enabled, true)
+    eq("still on", ProstheticsPlus.Saw.enabled, true)
 end)
 
 test("nothing with the health window closed, and no input read", function()
@@ -527,7 +527,7 @@ test("nothing with the health window closed, and no input read", function()
     eq("no applications", #world.applied, 0)
     eq("no input read", world.input_calls, 0)
     eq("no off line", logs_matching("off"), 0)
-    eq("still on", ProstheticArmsPlus.Saw.enabled, true)
+    eq("still on", ProstheticsPlus.Saw.enabled, true)
 end)
 
 test("nothing for a single click, or a double-click off the slot", function()
@@ -569,7 +569,7 @@ test("never for a character other than the controlled one", function()
     Inventory.SelectedSlot = slot_for(world.saw, world.player)
     Character.Controlled = nil
     double_click()
-    eq("still on without a controlled character", ProstheticArmsPlus.Saw.enabled, true)
+    eq("still on without a controlled character", ProstheticsPlus.Saw.enabled, true)
     Character.Controlled = new_character(9, "someone else")
     double_click()
     eq("no applications", #world.applied, 0)
@@ -582,7 +582,7 @@ test("nothing for a double-click on an empty hand slot", function()
     double_click()
     eq("no applications", #world.applied, 0)
     eq("nothing dropped on the window", #world.dropped, 0)
-    eq("still on", ProstheticArmsPlus.Saw.enabled, true)
+    eq("still on", ProstheticsPlus.Saw.enabled, true)
     eq("no off line", logs_matching("off"), 0)
 end)
 
@@ -598,7 +598,7 @@ test("nothing while paused or with the pause or settings menu open", function()
     double_click()
     eq("no applications", #world.applied, 0)
     eq("no input read", world.input_calls, 0)
-    eq("still on", ProstheticArmsPlus.Saw.enabled, true)
+    eq("still on", ProstheticsPlus.Saw.enabled, true)
     eq("no off line", logs_matching("off"), 0)
     -- A click on the saw just before pausing does not pair with one just after.
     GUI.GUI.SettingsMenuOpen = false
@@ -616,8 +616,8 @@ test("a throwing engine call turns the feature off with one log line", function(
     load_mod()
     Inventory.SelectedSlot = setmetatable({}, { __index = function() error("Cannot access field") end })
     click(false)
-    eq("off line", logs_matching("[ProstheticArmsPlus] arm saw surgery off: "), 1)
-    eq("off", ProstheticArmsPlus.Saw.enabled, false)
+    eq("off line", logs_matching("[ProstheticsPlus] arm saw surgery off: "), 1)
+    eq("off", ProstheticsPlus.Saw.enabled, false)
     Inventory.SelectedSlot = slot_for(world.saw, world.player)
     local calls = world.input_calls
     double_click()
@@ -632,7 +632,7 @@ test("a failing registration turns it off at load", function()
     -- The upgrade step's own Hook.Add calls are not wrapped and raise last, after saw and wheel.
     pcall(load_mod)
     eq("no hooks", hook_count("think"), 0)
-    eq("off line", logs_matching("[ProstheticArmsPlus] arm saw surgery off: "), 1)
+    eq("off line", logs_matching("[ProstheticsPlus] arm saw surgery off: "), 1)
     eq("no on line", logs_matching("surgery on"), 0)
 end)
 
@@ -1730,7 +1730,7 @@ test("load order: version 3 loaded after the previous version (2) replaces it; a
     load_mod() -- this mod: version 3 replaces it, then the arm light registers its provider
     check("replaced", ArmWheel ~= v2 and ArmWheel.VERSION == 3)
     eq("the old copy is off", v2.active, false)
-    check("the arm light's provider registered", ArmWheel.light_providers.ProstheticArmsPlus ~= nil)
+    check("the arm light's provider registered", ArmWheel.light_providers.ProstheticsPlus ~= nil)
     local provider = test_provider(world.arm, { on = false })
     ArmWheel.add_light_provider("a-test", provider)
     open_wheel("left")
@@ -1939,7 +1939,7 @@ test("a throwing patch registration turns the wheel off and leaves vanilla cycli
     eq("off line", logs_matching("[ArmWheel] tool wheel off: method not found"), 1)
     eq("no on line", logs_matching("tool wheel on"), 0)
     eq("inactive", ArmWheel.active, false)
-    eq("the saw is unaffected", ProstheticArmsPlus.Saw.enabled, true)
+    eq("the saw is unaffected", ProstheticsPlus.Saw.enabled, true)
     CharacterHealth.OpenHealthWindow = nil
     local arm = new_arm("medicarmprosthetic", MEDIC_TOOLS)
     wear(world.player, arm, "left")

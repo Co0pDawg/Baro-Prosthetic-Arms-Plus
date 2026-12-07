@@ -1,5 +1,5 @@
--- Prosthetic Arms Plus saw surgery: surgery with a medic arm's bone saw. Loaded by
--- Lua/Autorun/init.lua; its state is ProstheticArmsPlus.Saw.
+-- Prosthetics Plus saw surgery: surgery with a medic arm's bone saw. Loaded by
+-- Lua/Autorun/init.lua; its state is ProstheticsPlus.Saw.
 --
 -- Why it is needed: the arm makes its tool impossible to unhold (SwappableProsthetic.cs:260), and the
 -- inventory drops such an item before a drag or a double-click starts (client Inventory.cs:705-708),
@@ -19,12 +19,12 @@
 -- Every engine call and registration is wrapped: a failure logs "arm saw surgery off: <error>" once
 -- and turns the feature off for the session. The other features do not depend on it.
 
-local MA = ProstheticArmsPlus
+local MA = ProstheticsPlus
 local Saw = MA.Saw or {}
 MA.Saw = Saw
 
 Saw.TOOL = "medicarm_bonesaw"
-Saw.HOOK = "ProstheticArmsPlus.sawThink"
+Saw.HOOK = "ProstheticsPlus.sawThink"
 -- Types read here that LuaCs registers by default (DefaultLuaRegistrar.cs:74-83, client :217);
 -- registered again in case the installed LuaCs does not. Nothing private is made accessible.
 Saw.TYPES = { "Barotrauma.Inventory+SlotReference", "Barotrauma.VisualSlot" }
