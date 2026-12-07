@@ -7,10 +7,11 @@ A Barotrauma mod for the Home & Harbor DLC's arm prosthetics:
 - the DLC's **Utility Arm** gets three more tools, a **plasma cutter**, a **crowbar** and a **flashlight**;
 - a new **Medic Arm**, with a **bone saw**, a **syringe gun** and a **medicine pouch**, and the **Advanced Medic Arm**, made from a Medic Arm and an advanced syringe gun, with the advanced syringe gun instead;
 - a new **Diver's Arm**, made from the DLC's Harpoon Gun Arm, a diving knife and a handheld sonar: the harpoon arm with a hand, and a **harpoon gun**, a **diving knife** and a **handheld sonar**;
+- two new eye prosthetics, the [Ocular Thermal Illuminators](#ocular-thermal-illuminators) (the DLC's flashlight eyes and thermal eyes in one) and the [Ocular Medical Scanners](#ocular-medical-scanners) (a health scanner in the eye slot), and a new leg, the [Cybernetic Descendant Scooter Leg](#cybernetic-descendant-scooter-leg) (the DLC's Descendant leg with the scooter leg's motor);
 - every arm of the mod has a [flashlight mode](#arm-light) as its last mode: a flashlight in the arm's hand that holds a battery;
 - with LuaCs: [arms from an existing save](#arms-from-an-existing-save) get the utility arm's new tools, an [automatic hand](#automatic-hand) on every arm of the mod, [surgery with the medic arm's saw](#surgery-with-the-medic-arms-saw), a [tool wheel](#tool-wheel) to pick any arm's mode directly, and the [arm light](#arm-light): a beam on the tool in the arm's hand, switched from the tool wheel and fed by the battery in the arm's flashlight.
 
-**Tested in game:** the utility arm part was played through on Barotrauma 1.15.34.1 in single player, with no issues found; multiplayer has not been played yet. The medic arm part was run in game once: that build showed one fault, the bone saw floating past the end of the arm, which this version fixes. The first tool wheel was run once in single player on a Medic Arm: holding the key opened it and a mode could be picked. The previous build's forearm light was run once in single player: the tool wheel's light slice switched it, and that slice is the only part of the light confirmed in game (the light itself was replaced in this version, see [Arm light](#arm-light)). The new saw placement, the Advanced Medic Arm and its always-on health scanner, the hidden hand in syringe gun mode, the automatic hand on the medic arms, the new look of the tool wheel, the whole Diver's Arm, and all of this version's light (the flashlight mode, the beams, the battery drain, the wheel switch in multiplayer, utility arms gaining the flashlight) have not been run in game yet. [TESTING.md](TESTING.md) is the in-game check list.
+**Tested in game:** the utility arm part was played through on Barotrauma 1.15.34.1 in single player, with no issues found; multiplayer has not been played yet. The medic arm part was run in game once: that build showed one fault, the bone saw floating past the end of the arm, which this version fixes. The first tool wheel was run once in single player on a Medic Arm: holding the key opened it and a mode could be picked. The previous build's forearm light was run once in single player: the tool wheel's light slice switched it, and that slice is the only part of the light confirmed in game (the light itself was replaced in this version, see [Arm light](#arm-light)). The new saw placement, the Advanced Medic Arm and its always-on health scanner, the hidden hand in syringe gun mode, the automatic hand on the medic arms, the new look of the tool wheel, the whole Diver's Arm, all of this version's light (the flashlight mode, the beams, the battery drain, the wheel switch in multiplayer, utility arms gaining the flashlight), the two eye prosthetics and the scooter leg have not been run in game yet. [TESTING.md](TESTING.md) is the in-game check list.
 
 ## The arms
 
@@ -192,6 +193,42 @@ You need the DLC's **Harpoon Gun Arm** first (bought from the Descendants' armor
 
 The arm's sonar is a variant of the game's handheld sonar, so it always uses the handheld sonar that is active. With **Mining Sonar Plus** enabled it gets that mod's sonar: the longer range (9000), and with its O'Clock Look add-on the new ping sound, blips and overlay. Its LuaCs Extras find sonars by their sonar part, not by name, so the arm's sonar gets the biome colours, ore echoes and tinted border too. The Plant Scanner upgrade goes only on the submarine's sonar monitor, status monitor and nav terminal, so the arm's sonar, like a vanilla handheld sonar, never shows plants. Without Mining Sonar Plus it is the vanilla handheld sonar.
 
+## Eye prosthetics
+
+Two new eye prosthetics, made from the Home & Harbor DLC's eyes. They need no Lua. A character has one eye slot, so **only one eye prosthetic can be worn at a time**: the DLC's flashlight eyes and thermal eyes, and these two, all take that slot.
+
+### Ocular Thermal Illuminators
+
+The DLC's **flashlight eyes** and **thermal eyes** in one item, tinted amber so you can tell it apart. While you wear it you see the thermal view, as with the thermal eyes, and holding the aim key (right mouse button) lights the red beam from your eyes, as with the flashlight eyes. It needs no battery. That the beam and the thermal view work together is read from the game's code; it has not been seen in game.
+
+- **Make it** at a **Descendant fabricator** from one **flashlight eyes** and one **thermal eyes**, as the flashlight eyes are made: base time 10 seconds, mechanical 25 (the skill sets only the speed). No research is needed: the recipe is open to anyone with the two eyes. Both must be undamaged. The fabricator also takes ingredients from your own inventory, the eye slot included (`Fabricator.cs:938-942`), so take off worn eyes you want to keep.
+- **Deconstructing** it gives what deconstructing both eyes gives: aluminium, a light component, copper, two plastic and fulgurium.
+- **No store sells it.** You can sell it, at a base price of 1050 marks (the two eyes' 250 and 800). It never shows up as loot.
+
+### Ocular Medical Scanners
+
+Eye prosthetics with the vanilla **health scanner**'s display: while you wear them you see the health of the characters around you, as with a worn health scanner, but in the eye slot, so your head slot stays free for a helmet. They look like the DLC's thermal eyes (with the same faint red glow on the face), tinted pale green, and have no thermal view and no light.
+
+- **Make them** at a **medical fabricator** from one **health scanner**, one **FPGA circuit** and two **plastic**: base time 20 seconds, medical 40 (the skill sets only the speed). The health scanner must be undamaged; a worn one counts as an ingredient too.
+- **Deconstructing** them gives an FPGA circuit and a plastic.
+- **No store sells them.** You can sell them, at a base price of 250 marks (the health scanner's 150 plus 100). They never show up as loot.
+
+## Cybernetic Descendant Scooter Leg
+
+The DLC's **Descendant leg** with the **scooter leg**'s motor attached behind the calf, tinted a warm grey. It needs no Lua and does what both legs do:
+
+- walking: the Descendant leg's 10% faster movement and its bite wound protection;
+- swimming: the scooter leg's faster swimming. It holds one **battery cell**; while you swim fast it drains the battery, blows bubbles and makes the scooter's sound, and lets you swim fast while dragging someone or carrying something heavy, exactly as the scooter leg does.
+
+**Both speed bonuses need a charged battery cell in the leg.** The leg keeps the scooter leg's battery requirement, and the game applies a worn item's speed bonuses only while that requirement is met (`Character.cs:6608`), so without a charged, unbroken battery it walks and swims at normal speed. The bite wound protection works without one.
+
+The motor is a second picture on the same leg, placed by its origin; that it shows on both legs and both facings is read from the game's code and drawn by `tools/render_leg.ps1`, not seen in game.
+
+- **Make it** at a **Descendant fabricator** from one **Descendant leg** and one **scooter leg**: base time 20 seconds, medical 50 (the skill sets only the speed), no research. Both must be undamaged. Take the battery out of the scooter leg first: by the game's code it drops loose at the fabricator (`Fabricator.cs:446-458`).
+- **A worn leg counts as an ingredient.** The fabricator also takes ingredients from your own inventory, prosthetic slots included (`Fabricator.cs:938-942`), so take off a Descendant or scooter leg you wear and want to keep.
+- **Deconstructing** it (15 seconds) gives what the Descendant leg gives: two titanium-aluminium alloy, two steel and an FPGA circuit. Take its battery out first; by the game's code it comes out with the outputs (`Deconstructor.cs:352-362`).
+- **No store sells it.** You can sell it, at a base price of 1200 marks (the Descendant leg's 800 plus the scooter leg's 400). It never shows up as loot.
+
 ## Tool wheel
 
 Needs LuaCs on your own game (see [Requirements](#requirements)). It works for every arm prosthetic with several modes: the utility arm, the medic arms, the DLC's arm blade, and other mods' arms.
@@ -210,14 +247,14 @@ Needs LuaCs on your own game (see [Requirements](#requirements)). It works for e
 ## Compatibility
 
 - **Only the utility arm part overrides game items**: the DLC's `utilityarmprosthetic` (and the arm's description text) and the DLC's `utilityarm_weldingtool` (only to give it the beam). Any other mod that also overrides one of them conflicts with this one; only one version can be active, and the load order decides which (the mod higher in the list wins). If the other mod's arm wins and has fewer than six tool slots, this mod's Lua leaves arms alone and says so in the console.
-- The medic arms and the Diver's Arm are new items. They override no game or DLC item, text or research file, so they work next to the arm blade and other mods. You can wear any of the arms on either side, together with another prosthetic arm.
+- The medic arms, the Diver's Arm, the two eye prosthetics and the scooter leg are new items. They override no game or DLC item, text or research file, so they work next to the arm blade and other mods. You can wear any of the arms on either side, together with another prosthetic arm.
 - **Don't enable Utility Arm Plus or Medic Arm next to this mod**: it already contains both.
 - If a DLC update changes the utility arm, this mod's copy of it stays as it is until the mod is updated. `tests/check_xml.py` detects that.
 
 ## Removing the mod
 
 - Take the oxygen tank out of the utility arm's plasma cutter and the battery out of its flashlight first, or they are lost with the tools. When the mod is disabled, the plasma cutter, crowbar and flashlight vanish from every utility arm and the arm goes back to its four DLC modes.
-- Medic Arms, Advanced Medic Arms and Diver's Arms disappear with the mod, together with what their pouches, guns, sonars and flashlights hold.
+- Medic Arms, Advanced Medic Arms and Diver's Arms disappear with the mod, together with what their pouches, guns, sonars and flashlights hold. So do the two eye prosthetics and the scooter leg, with the battery in the leg.
 
 ## Multiplayer
 
@@ -231,16 +268,17 @@ Every player needs the mod.
 ## Development
 
 - `ProstheticsPlus/` is the mod package:
-  - `filelist.xml` names the package, lists the old package names (`altnames`) and registers the four item files and the text file;
-  - `Items/utilityarm.xml`: the utility arm override, its two tools and the DLC welding tool override (its beam); `Items/medicarm.xml`: the two medic arms and their four tools; `Items/diverarm.xml`: the Diver's Arm and its three tools; `Items/armlight.xml`: the shared arm flashlight (every arm's last tool), and in its top comment the beam every other tool carries and how it works;
+  - `filelist.xml` names the package, lists the old package names (`altnames`) and registers the six item files and the text file;
+  - `Items/utilityarm.xml`: the utility arm override, its two tools and the DLC welding tool override (its beam); `Items/medicarm.xml`: the two medic arms and their four tools; `Items/diverarm.xml`: the Diver's Arm and its three tools; `Items/armlight.xml`: the shared arm flashlight (every arm's last tool), and in its top comment the beam every other tool carries and how it works; `Items/eyes.xml`: the two eye prosthetics; `Items/legs.xml`: the scooter leg;
   - `Texts/English.xml`: the names, descriptions and labels of all of them, and the utility arm's description override;
   - `Lua/Autorun/init.lua` is the one start-up file (with a table of what each game mode registers); `Lua/core.lua` upgrades saved utility arms, `Lua/autohand.lua` is the automatic hand (its `AH.ARM_TOOLS` lists the arms it serves), `Lua/saw.lua` the saw surgery, `Lua/armwheel.lua` the tool wheel and `Lua/armlight.lua` the arm light (the switch, the beams, the battery drain, the multiplayer message). The Lua files are not listed in `filelist.xml`; LuaCs runs `Lua/Autorun` by itself. The mod's one global table is `ProstheticsPlus`.
 - Only utility arms have an upgrade step: the medic arms and the Diver's Arm were never released, so they have none. A Medic Arm from a test save made before the flashlight (three tools) gets no flashlight and no upgrade; a new arm is needed.
 - `armwheel.lua` is shared unchanged with other arm mods and must stay free of any arm's ids: its top comment is the contract they rely on (`ArmWheel.VERSION`, `ArmWheel.active`, `ArmWheel.request_mode`, `ArmWheel.release`, from version 3 `ArmWheel.add_light_provider` and `ArmWheel.light_providers`, and the `armwheel.<arm id>.mode<N>` text keys) and lists every piece of game art it draws. A test pins its SHA-256, so an accidental edit fails. `tests/lua/armwheel_v2.lua` is the previous version, byte for byte, for the load-order tests.
+- `pwsh tools/render_leg.ps1 -OutDir <folder>` draws the scooter leg as worn, 8 times its size, for the motor placements considered (A, B, C), facing right and left, from your install's DLC atlas, with the game's placement maths. Candidate B is the one in `Items/legs.xml`. Its image is not committed.
 - `pwsh tools/preview_wheel.ps1 -OutDir <folder>` draws offline previews of the wheel (the 5-mode Medic Arm and Advanced Medic Arm and an 8-mode arm, each with the light slice, highlighted and idle) from your install's art, with the same layout numbers as `armwheel.lua` (a test keeps the two in step). It is a development tool: not part of the mod, and its images are not committed.
 - Lua tests: `lua tests/run_tests.lua` (Lua 5.2+) runs every suite in `tests/lua/` (the utility arm, the medic arms, the arm light, and the start-up file in each game mode) on the real Lua against stub game globals.
 - Lint: `luacheck ProstheticsPlus/Lua tests/run_tests.lua tests/lua` (config in `.luacheckrc`).
-- XML check: `python tests/check_xml.py` checks the whole package against your install. If the game is not in `D:/Steam Library/steamapps/common/Barotrauma`, set `BAROTRAUMA_DIR` or pass `--game-dir`. It also fails when the installed DLC arm no longer matches this mod's copy. The checker's engine is `tests/checks/engine.py`, each arm's rules `tests/checks/utility_arm.py`, `tests/checks/medic_arm.py` and `tests/checks/diver_arm.py`, and the arm light's `tests/checks/arm_light.py`. With `MINING_SONAR_PLUS_DIR` set to a Mining Sonar Plus checkout, the tests also merge the Diver's Arm's sonar onto that mod's handheld sonars.
+- XML check: `python tests/check_xml.py` checks the whole package against your install. If the game is not in `D:/Steam Library/steamapps/common/Barotrauma`, set `BAROTRAUMA_DIR` or pass `--game-dir`. It also fails when the installed DLC arm no longer matches this mod's copy. The checker's engine is `tests/checks/engine.py`, each arm's rules `tests/checks/utility_arm.py`, `tests/checks/medic_arm.py` and `tests/checks/diver_arm.py`, the arm light's `tests/checks/arm_light.py`, and the eyes' and the leg's `tests/checks/eyes.py` and `tests/checks/legs.py` (each compares the parts copied from the DLC items with your install, so a DLC update that changes one fails). With `MINING_SONAR_PLUS_DIR` set to a Mining Sonar Plus checkout, the tests also merge the Diver's Arm's sonar onto that mod's handheld sonars.
 - Tests for the checker and the bundle: `python -m unittest discover -s tests -p "test_*.py"`. pytest works too.
 - Coding standards: [STANDARDS.md](STANDARDS.md). The Lua targets Lua 5.2 semantics (MoonSharp).
 - In-game test script: [TESTING.md](TESTING.md).
@@ -249,4 +287,4 @@ Every player needs the mod.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The MIT license covers this mod's code and XML. The mod ships no art: it uses the Home & Harbor DLC's arm art, the game's crowbar, bone saw, syringe gun, harpoon gun, diving knife, handheld sonar and flashlight art and, for the tool wheel, the game's own interface art, fonts and item icons, all from your own install. The Workshop preview image in `docs/workshop/previews/` is drawn from the DLC's arm sprites, which belong to their owner; it is not part of the mod package and not covered by the MIT license.
+MIT, see [LICENSE](LICENSE). The MIT license covers this mod's code and XML. The mod ships no art: it uses the Home & Harbor DLC's arm, eye and leg art, the game's crowbar, bone saw, syringe gun, harpoon gun, diving knife, handheld sonar and flashlight art and, for the tool wheel, the game's own interface art, fonts and item icons, all from your own install. The Workshop preview image in `docs/workshop/previews/` is drawn from the DLC's arm sprites, which belong to their owner; it is not part of the mod package and not covered by the MIT license.

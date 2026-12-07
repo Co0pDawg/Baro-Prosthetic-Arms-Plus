@@ -41,6 +41,14 @@ The first release of **Prosthetics Plus**, for Barotrauma 1.15.34.1 with the Hom
 - With Mining Sonar Plus enabled, the arm's sonar is that mod's handheld sonar.
 - **Automatic hand** leaves the tool out when another mod's pickup retry has already put the item in your hands (works alongside another mod that retries pickups).
 
+### Eyes and leg
+
+- **Ocular Thermal Illuminators**, new eye prosthetics: the DLC's flashlight eyes and thermal eyes in one item, tinted amber, with the thermal view while worn and the red beam while the aim key is held. Made at a Descendant fabricator from one flashlight eyes and one thermal eyes (mechanical 25, 10 s, as the flashlight eyes, no research), deconstructed into both eyes' outputs. No store sells it; its base price is 1050.
+- **Ocular Medical Scanners**, new eye prosthetics: the thermal eyes' look, tinted pale green, with the vanilla health scanner's display in the eye slot instead of the thermal view. Made at a medical fabricator from one health scanner, one FPGA circuit and two plastic (medical 40, 20 s), deconstructed into an FPGA circuit and a plastic. No store sells them; their base price is 250.
+- **Cybernetic Descendant Scooter Leg**, a new leg prosthetic: the DLC's Descendant leg with the scooter leg's motor drawn behind the calf, tinted warm grey. It has the Descendant leg's movement speed and bite protection and everything of the scooter leg (faster swimming, the drain only while swimming fast, bubbles and sound, swimming fast while encumbered); both speed bonuses need a charged battery cell in it, as the scooter leg's swimming does. Made at a Descendant fabricator from one Descendant leg and one scooter leg (medical 50, 20 s), deconstructed into the Descendant leg's outputs. No store sells it; its base price is 1200. `tools/render_leg.ps1` draws the motor placements considered.
+- None of the three needs Lua, and none has been run in game. The checker compares every part they copy with the installed DLC items.
+- A test now keeps the arm light's "no battery" text key in `Lua/armlight.lua` and `Texts/English.xml` in step.
+
 ### Arm light
 
 - **Arm light, version 2.** The previous build put a battery-free light on each arm's forearm with an always-visible **Light** tick box. It was run in game once (single player): the tool wheel's light slice switched it (the one part of the light confirmed in game), but the tick box was always on screen, and the light pointed out of the forearm, bobbed with the arm and pointed straight up while cutting or welding. It is removed from every arm, with its tick box, texts and checks.

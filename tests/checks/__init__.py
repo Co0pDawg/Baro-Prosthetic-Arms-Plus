@@ -1,1 +1,1 @@
-"""The Prosthetics Plus checker's engine and arm rules (see tests/check_xml.py)."""
+"""The Prosthetics Plus checker's engine and item rules (arms, eyes, leg) (see tests/check_xml.py)."""

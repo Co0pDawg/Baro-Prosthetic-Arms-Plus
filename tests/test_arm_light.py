@@ -9,6 +9,7 @@ installed.
 
 import copy
 import os
+import re
 import sys
 import unittest
 import xml.etree.ElementTree as ET
@@ -317,6 +318,19 @@ class WelderOverrideTest(unittest.TestCase):
         holdable.remove(holdable.find("LightComponent"))
         problems = self.drift(override)
         assert has(problems, "want one Holdable holding the one beam"), problems
+
+
+class NoBatteryTextTest(unittest.TestCase):
+    """The text key armlight.lua shows on the wheel without a battery exists."""
+
+    def test_the_lua_key_is_in_the_english_texts(self) -> None:
+        """AL.NO_BATTERY_KEY names a non-empty key of Texts/English.xml."""
+        lua = (PACKAGE / "Lua" / "armlight.lua").read_text(encoding="utf-8")
+        found = re.findall(r'^AL\.NO_BATTERY_KEY\s*=\s*"([^"]+)"', lua, re.MULTILINE)
+        assert len(found) == 1, found
+        texts = engine.parse_xml(PACKAGE / "Texts" / "English.xml")
+        keys, _ = check_xml.text_keys([texts])
+        assert found[0].lower() in keys, found[0]
 
 
 @unittest.skipUnless((GAME_DIR / "Content").is_dir(), "Barotrauma is not installed")

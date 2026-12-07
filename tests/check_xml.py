@@ -7,13 +7,15 @@ Usage (from the repo root)::
 The install comes from ``--game-dir``, else the ``BAROTRAUMA_DIR`` environment
 variable, else ``D:/Steam Library/steamapps/common/Barotrauma``. ``mod_dir``
 defaults to the ``ProstheticsPlus`` folder next to this script's folder.
-``--only utility-arm``, ``--only medic-arm`` or ``--only diver-arm`` runs one arm's
-rules on a package that holds only that arm, without the bundle checks or the arm
-light's rules (which span every arm, so they run only on the whole package).
+``--only utility-arm``, ``--only medic-arm``, ``--only diver-arm``, ``--only eyes`` or
+``--only legs`` runs one part's rules on a package that holds only that part, without
+the bundle checks or the arm light's rules (which span every arm, so they run only on
+the whole package).
 
 The engine (how the game reads the files) is ``checks/engine.py``; each arm's rules
 are ``checks/utility_arm.py``, ``checks/medic_arm.py`` and ``checks/diver_arm.py``, and
-the arm light's (shared by every arm) ``checks/arm_light.py``.
+the arm light's (shared by every arm) ``checks/arm_light.py``, and the eye items' and
+the scooter leg's ``checks/eyes.py`` and ``checks/legs.py``.
 Checks, against the real game and Home & Harbor DLC files:
 
 1. every mod XML file parses, every filelist content entry has a ``file`` that
@@ -44,12 +46,16 @@ Checks, against the real game and Home & Harbor DLC files:
    arm's gun, its knife and sonar) and
    the arm light's rules (``checks/arm_light.py``: no arm has a light or panel of its
    own, the shared flashlight is every arm's last tool, the flashlight tool, the
-   tools' beams, the DLC welder override's drift);
+   tools' beams, the DLC welder override's drift), the eye items' rules
+   (``checks/eyes.py``: each copied part against the installed DLC eyes and health
+   scanner, recipe, price, loot and tint) and the scooter leg's (``checks/legs.py``:
+   the Descendant leg's look and Wearables plus the scooter leg's parts against the
+   installed DLC legs, the motor sprite, recipe and price);
 7. the bundle: the filelist is named ``Prosthetics Plus``, lists the old package
    names ``Prosthetic Arms Plus`` (this package's development name), ``Utility Arm
    Plus`` and ``Medic Arm`` in ``altnames`` (comma-separated and
    trimmed, XMLExtensions.cs:316, ContentPackage.cs:444-445, matched exactly,
-   :546), and registers the four item files and the text file;
+   :546), and registers the six item files and the text file;
 8. installed XML files that cannot be read, and registered Item files that are
    missing, are named in the output; the run fails when one of them is a file these
    checks need (Vanilla.xml, a DLC filelist, either prosthetics XML, tools.xml).
@@ -66,7 +72,7 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from checks import arm_light, diver_arm, medic_arm, utility_arm
+from checks import arm_light, diver_arm, eyes, legs, medic_arm, utility_arm
 from checks.engine import (  # noqa: F401  (re-exported for the tests)
     DEFAULT_GAME_DIR,
     DLC_NAME,
@@ -101,6 +107,8 @@ REGISTERED_FILES = (
     ("Item", "%ModDir%/Items/medicarm.xml"),
     ("Item", "%ModDir%/Items/diverarm.xml"),
     ("Item", "%ModDir%/Items/armlight.xml"),
+    ("Item", "%ModDir%/Items/eyes.xml"),
+    ("Item", "%ModDir%/Items/legs.xml"),
     ("Text", "%ModDir%/Texts/English.xml"),
 )
 
@@ -139,7 +147,9 @@ ARM_LIGHT = Part(
         defined, game_dir, mod_dir, index
     ),
 )
-PARTS = (UTILITY_ARM, MEDIC_ARM, DIVER_ARM, ARM_LIGHT)
+EYES = Part("eyes", eyes.REQUIRED_IDS, eyes.OVERRIDE_IDS, eyes.check_part)
+LEGS = Part("legs", legs.REQUIRED_IDS, legs.OVERRIDE_IDS, legs.check_part)
+PARTS = (UTILITY_ARM, MEDIC_ARM, DIVER_ARM, ARM_LIGHT, EYES, LEGS)
 
 
 def check_package(
@@ -155,7 +165,7 @@ def check_package(
         game_dir: The Barotrauma install folder.
         mod_dir: The content package folder (holds filelist.xml).
         index: The game index from :func:`build_game_index`.
-        parts: The parts whose rules run (default: all four).
+        parts: The parts whose rules run (default: all six).
         bundle: Whether to run the bundle checks (check 7).
 
     Returns:
@@ -308,7 +318,7 @@ def check_items(
         mod_dir: The content package folder.
         index: The game index.
         mod_keys: The text keys the mod's Text files define (not overrides).
-        parts: The arms whose rules run.
+        parts: The parts whose rules run.
     """
     allowed = {i for part in parts for i in part.override_ids}
     defined: Defined = {}
@@ -404,7 +414,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only", choices=[part.name for part in PARTS if part is not ARM_LIGHT],
-        help="run one arm's rules on a package of that arm alone, without the "
+        help="run one part's rules on a package of that part alone, without the "
         "bundle checks",
     )
     args = parser.parse_args(argv)
