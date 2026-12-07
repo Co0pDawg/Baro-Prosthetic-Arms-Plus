@@ -205,6 +205,10 @@ local function reset_world(opts)
         dialogs = { IsDialogOpen = false },
     }
     ArmWheel = nil
+    -- The arm light (Lua/armlight.lua, tested in tests/lua/arm_light.lua) only registers here: no
+    -- arm in these tests is in a ParentInventory, so its light provider answers nil for every arm.
+    Item = { ItemList = {} }
+    world.net = {}
     Vector2 = function(x, y) return { X = x, Y = y } end
     Color = function(r, g, b, a) return { R = r, G = g, B = b, A = a } end
     CLIENT = opts.client ~= false
@@ -277,6 +281,7 @@ local function reset_world(opts)
             if world.event_error then error(world.event_error) end
             world.events[#world.events + 1] = { entity = entity, data = data }
         end,
+        Receive = function(name, fn) world.net[name] = fn end,
     }
     TextManager = {
         ContainsTag = function(key) return text_of(world.texts, key) ~= nil end,
@@ -344,12 +349,15 @@ local function double_click()
     click(true)
 end
 
--- The utility arm's hooks and patches (upgrade step and auto hand), registered by the same init.lua.
+-- The utility arm's hooks and patches (upgrade step and auto hand) and the arm light's hooks,
+-- registered by the same init.lua.
 local UTILITY_PART = {
     ["ProstheticArmsPlus.think"] = true, ["ProstheticArmsPlus.itemCreated"] = true,
     ["ProstheticArmsPlus.roundStart"] = true, ["ProstheticArmsPlus.roundEnd"] = true,
     ["ProstheticArmsPlus.autoHandThink"] = true, ["ProstheticArmsPlus.autoHandRoundEnd"] = true,
     ["ProstheticArmsPlus.freeHands"] = true, ["ProstheticArmsPlus.picked"] = true,
+    ["ProstheticArmsPlus.armLightThink"] = true, ["ProstheticArmsPlus.armLightRoundEnd"] = true,
+    ["ProstheticArmsPlus.armLightRoundStart"] = true,
 }
 
 local function hook_count(event)
@@ -914,7 +922,7 @@ local function load_wheel(version)
     local source = file:read("*a")
     file:close()
     if version then
-        local replaced, count = source:gsub("local VERSION = 2\n", "local VERSION = " .. version .. "\n")
+        local replaced, count = source:gsub("local VERSION = 3\n", "local VERSION = " .. version .. "\n")
         assert(count == 1, "VERSION line not found")
         source = replaced
     end
@@ -937,8 +945,8 @@ test("the tool wheel loads on a client: patches, think, opened members, on line"
     check("think", world.hooks.think["ArmWheel.think"] ~= nil)
     eq("opened", table.concat(world.accessible, ","), "linkedItems,requestedMode,IsAnotherItemTakingFireModeInput")
     eq("active", ArmWheel.active, true)
-    eq("version 2", ArmWheel.VERSION, 2)
-    eq("on line", logs_matching("[ArmWheel] tool wheel on (v2): "), 1)
+    eq("version 3", ArmWheel.VERSION, 3)
+    eq("on line", logs_matching("[ArmWheel] tool wheel on (v3): "), 1)
     eq("no art loaded at start", #world.art_made, 0)
 end)
 
@@ -1565,6 +1573,189 @@ test("the light slice flips the arm's lights in single player", function()
     eq("no lights, no slice", labels(), MEDIC_LABELS)
 end)
 
+-- Light providers (version 3) ------------------------------------------------------------------------
+
+-- The previous shared version, byte for byte (tests/lua/armwheel_v2.lua: armwheel.lua at version 2).
+local WHEEL_V2_PATH = mod_dir .. "/../tests/lua/armwheel_v2.lua"
+
+local function load_wheel_v2()
+    assert(loadfile(WHEEL_V2_PATH))()
+end
+
+-- A provider that answers for `arm` only, with on/hint from `state`, and records its toggles.
+local function test_provider(arm, state)
+    local provider = { toggles = 0, asked = 0 }
+    provider.state = function(item)
+        provider.asked = provider.asked + 1
+        if item ~= arm then return nil end
+        return state.on, state.hint
+    end
+    provider.toggle = function(item)
+        check("toggled for its arm", item == arm)
+        provider.toggles = provider.toggles + 1
+        state.on = not state.on
+    end
+    return provider
+end
+
+test("a light provider gets the slice and the toggle, and the arm's own lights are left alone", function()
+    local arm = wheel_world({ lights = true })
+    local state = { on = false }
+    local provider = test_provider(arm, state)
+    eq("registered", ArmWheel.add_light_provider("test", provider), true)
+    open_wheel("left")
+    eq("light slice last", labels(), MEDIC_LABELS .. "|Light: off")
+    aim(4, 5)
+    release("left")
+    eq("the provider toggled", provider.toggles, 1)
+    eq("the arm's own lights untouched", tostring(arm.lights[1].IsOn) .. tostring(arm.lights[2].IsOn), "falsefalse")
+    eq("no mode change", #world.sets, 0)
+    open_wheel("left")
+    eq("now on", labels(), MEDIC_LABELS .. "|Light: on")
+    local icon = art_draws(ART.icons, 704)[1] or {}
+    eq("in the game's green while on", icon.tint and (icon.tint.R .. "," .. icon.tint.G .. "," .. icon.tint.B), "154,213,163")
+    release("left")
+end)
+
+test("a provider's hint dims the slice and replaces the pick hint in the hub", function()
+    local arm = wheel_world()
+    ArmWheel.add_light_provider("test", test_provider(arm, { on = true, hint = "no battery" }))
+    open_wheel("left")
+    eq("on, with its slice", labels(), MEDIC_LABELS .. "|Light: on")
+    local icon = art_draws(ART.icons, 704)[1] or {}
+    check("dimmed although on", icon.tint ~= nil and icon.tint.A < 255 and icon.tint.R == icon.tint.G)
+    aim(4, 5)
+    world.drawn = {}
+    frame()
+    eq("the hint in the hub", drawn_texts(), "Light: on|no battery")
+    release("left")
+end)
+
+test("a provider gets the slice on a multiplayer client too; own lights still do not", function()
+    local arm = wheel_world({ lights = true, multiplayer = true })
+    local provider = test_provider(arm, { on = false })
+    ArmWheel.add_light_provider("test", provider)
+    open_wheel("left")
+    eq("light slice in multiplayer", labels(), MEDIC_LABELS .. "|Light: off")
+    aim(4, 5)
+    release("left")
+    eq("the provider toggled", provider.toggles, 1)
+    eq("no mode event", #world.events, 0)
+    ArmWheel.light_providers.test = nil
+    open_wheel("left")
+    eq("no provider: no slice in multiplayer, as in version 2", labels(), MEDIC_LABELS)
+    release("left")
+    eq("lights untouched", arm.lights[1].IsOn, false)
+end)
+
+test("a provider that answers nil leaves an arm-owned light its version-2 slice", function()
+    local arm = wheel_world({ lights = true })
+    local provider = test_provider({}, { on = true })
+    ArmWheel.add_light_provider("test", provider)
+    open_wheel("left")
+    eq("the arm's own light slice", labels(), MEDIC_LABELS .. "|Light: off")
+    check("the provider was asked", provider.asked > 0)
+    aim(4, 5)
+    release("left")
+    eq("both lights on", tostring(arm.lights[1].IsOn) .. tostring(arm.lights[2].IsOn), "truetrue")
+    eq("the provider not toggled", provider.toggles, 0)
+end)
+
+test("providers are asked in name order and the first that answers wins", function()
+    local arm = wheel_world()
+    local late = test_provider(arm, { on = true })
+    local early = test_provider(arm, { on = false })
+    ArmWheel.add_light_provider("zeta", late)
+    ArmWheel.add_light_provider("alpha", early)
+    open_wheel("left")
+    eq("alpha's state", labels(), MEDIC_LABELS .. "|Light: off")
+    aim(4, 5)
+    release("left")
+    eq("alpha toggled", early.toggles, 1)
+    eq("zeta not", late.toggles, 0)
+end)
+
+test("a raising provider is skipped with one line; the wheel stays on", function()
+    local arm = wheel_world()
+    ArmWheel.add_light_provider("broken", { state = function() error("state boom", 0) end, toggle = function() end })
+    ArmWheel.add_light_provider("good", test_provider(arm, { on = false }))
+    open_wheel("left")
+    eq("the good provider's slice", labels(), MEDIC_LABELS .. "|Light: off")
+    release("left")
+    open_wheel("left")
+    release("left")
+    eq("one line", logs_matching("[ArmWheel] light provider broken skipped: state boom"), 1)
+    eq("still on", ArmWheel.active, true)
+    ArmWheel.light_providers.good = { state = function() return false end, toggle = function() error("toggle boom", 0) end }
+    open_wheel("left")
+    aim(4, 5)
+    release("left")
+    eq("a toggle error: one line", logs_matching("[ArmWheel] light provider good toggle failed: toggle boom"), 1)
+    eq("still on after it", ArmWheel.active, true)
+end)
+
+test("add_light_provider refuses what is not a name and a provider with both functions", function()
+    wheel_world()
+    eq("no name", ArmWheel.add_light_provider(nil, { state = print, toggle = print }), false)
+    eq("no table", ArmWheel.add_light_provider("x", print), false)
+    eq("no toggle", ArmWheel.add_light_provider("x", { state = print }), false)
+    eq("no state", ArmWheel.add_light_provider("x", { toggle = print }), false)
+    eq("nothing registered", ArmWheel.light_providers.x, nil)
+end)
+
+test("load order: the previous version (2) loaded after version 3 steps aside; the provider stays", function()
+    local arm = wheel_world()
+    local v3 = ArmWheel
+    local provider = test_provider(arm, { on = false })
+    ArmWheel.add_light_provider("test", provider)
+    load_wheel_v2()
+    check("still version 3", ArmWheel == v3 and ArmWheel.VERSION == 3)
+    open_wheel("left")
+    eq("the provider's slice", labels(), MEDIC_LABELS .. "|Light: off")
+    aim(4, 5)
+    release("left")
+    eq("toggled", provider.toggles, 1)
+end)
+
+test("load order: version 3 loaded after the previous version (2) replaces it; a provider then works", function()
+    reset_world()
+    CharacterHealth.OpenHealthWindow = nil
+    world.prevented = {}
+    load_wheel_v2() -- another mod's copy, loaded first
+    local v2 = ArmWheel
+    eq("version 2 first", v2.VERSION, 2)
+    eq("version 2 has no providers", v2.add_light_provider, nil)
+    world.arm = new_arm("medicarmprosthetic", MEDIC_TOOLS, { lights = true })
+    wear(world.player, world.arm, "left")
+    load_mod() -- this mod: version 3 replaces it, then the arm light registers its provider
+    check("replaced", ArmWheel ~= v2 and ArmWheel.VERSION == 3)
+    eq("the old copy is off", v2.active, false)
+    check("the arm light's provider registered", ArmWheel.light_providers.ProstheticArmsPlus ~= nil)
+    local provider = test_provider(world.arm, { on = false })
+    ArmWheel.add_light_provider("a-test", provider)
+    open_wheel("left")
+    eq("the provider's slice", labels(), MEDIC_LABELS .. "|Light: off")
+    aim(4, 5)
+    release("left")
+    eq("toggled", provider.toggles, 1)
+    eq("the arm's own lights untouched", world.arm.lights[1].IsOn, false)
+end)
+
+test("an arm-owned light still gets its slice and flip after version 2 is replaced", function()
+    reset_world()
+    CharacterHealth.OpenHealthWindow = nil
+    world.prevented = {}
+    load_wheel_v2()
+    load_mod()
+    world.arm = new_arm("ekmod_bigarm", MEDIC_TOOLS, { lights = true })
+    wear(world.player, world.arm, "left")
+    open_wheel("left")
+    eq("its own light slice", labels(), MEDIC_LABELS .. "|Light: off")
+    aim(4, 5)
+    release("left")
+    eq("both lights on", tostring(world.arm.lights[1].IsOn) .. tostring(world.arm.lights[2].IsOn), "truetrue")
+end)
+
 test("a multiplayer client: no light slice; the request goes through the arm's event", function()
     local arm = wheel_world({ lights = true, multiplayer = true })
     open_wheel("left")
@@ -1648,40 +1839,41 @@ test("version guard: same version does nothing, higher replaces, lower is ignore
     check("same version: same patch", world.patches["ArmWheel.updateLocalControls"].fn == patch)
     eq("same version: nothing registered", #world.registered, registered)
     eq("same version: no second on line", logs_matching("tool wheel on"), 0)
-    load_wheel(3)
+    load_wheel(4)
     check("higher: a new table", ArmWheel ~= first)
-    eq("higher: its version", ArmWheel.VERSION, 3)
+    eq("higher: its version", ArmWheel.VERSION, 4)
     check("higher: replaced the patch", world.patches["ArmWheel.updateLocalControls"].fn ~= patch)
-    eq("higher: on line", logs_matching("[ArmWheel] tool wheel on (v3): "), 1)
+    eq("higher: on line", logs_matching("[ArmWheel] tool wheel on (v4): "), 1)
     eq("higher: the old copy is off", first.active, false)
+    check("higher: keeps the light providers", ArmWheel.light_providers == first.light_providers)
     local second = ArmWheel
     load_wheel()
     check("lower: ignored", ArmWheel == second)
-    eq("lower: still 3", ArmWheel.VERSION, 3)
+    eq("lower: still 4", ArmWheel.VERSION, 4)
     tap("left")
     eq("the newer copy works", modes_set(), "1")
 end)
 
-test("a version-1 copy loaded after version 2 steps aside", function()
+test("a version-1 copy loaded after version 3 steps aside", function()
     wheel_world()
     local v2 = ArmWheel
     local patches = {}
     for id, patch in pairs(world.patches) do patches[id] = patch.fn end
     local think = world.hooks.think["ArmWheel.think"]
     load_wheel(1)
-    check("still version 2", ArmWheel == v2 and ArmWheel.VERSION == 2)
+    check("still version 3", ArmWheel == v2 and ArmWheel.VERSION == 3)
     for id, fn in pairs(patches) do check("patch " .. id .. " kept", world.patches[id].fn == fn) end
     check("draw patch kept", world.patches["ArmWheel.guiDraw"].fn == patches["ArmWheel.guiDraw"])
     check("think kept", world.hooks.think["ArmWheel.think"] == think)
     eq("no second on line", logs_matching("tool wheel on"), 0)
     open_wheel("left")
-    eq("version 2 draws its art", #art_draws(ART.ring), 1)
+    eq("version 3 draws its art", #art_draws(ART.ring), 1)
     aim(1, 4)
     release("left")
     eq("and picks", modes_set(), "1")
 end)
 
-test("version 2 loaded after a version-1 copy replaces it cleanly", function()
+test("version 3 loaded after a version-1 copy replaces it cleanly", function()
     reset_world()
     CharacterHealth.OpenHealthWindow = nil
     world.prevented = {}
@@ -1696,13 +1888,13 @@ test("version 2 loaded after a version-1 copy replaces it cleanly", function()
     press("left") -- the old copy holds a press when the new one arrives
     check("the old copy took the press", v1.press ~= nil)
     load_wheel()
-    check("replaced", ArmWheel ~= v1 and ArmWheel.VERSION == 2)
+    check("replaced", ArmWheel ~= v1 and ArmWheel.VERSION == 3)
     eq("the old copy is off", v1.active, false)
     eq("its press dropped", v1.press, nil)
     check("draw patch replaced", world.patches["ArmWheel.guiDraw"].fn ~= old_draw)
     check("controls patch replaced", world.patches["ArmWheel.updateLocalControls"].fn ~= old_controls)
     check("think replaced", world.hooks.think["ArmWheel.think"] ~= old_think)
-    eq("on line", logs_matching("[ArmWheel] tool wheel on (v2): "), 1)
+    eq("on line", logs_matching("[ArmWheel] tool wheel on (v3): "), 1)
     release("left")
     open_wheel("left")
     eq("the new copy draws", #art_draws(ART.ring), 1)
@@ -1717,7 +1909,7 @@ test("a newer copy releases the sprites the copy it replaces holds", function()
     release("left")
     eq("eight sprites cached", #world.art_made, 8)
     local v2 = ArmWheel
-    load_wheel(3)
+    load_wheel(4)
     eq("all eight removed", world.art_removed, 8)
     eq("the old cache is gone", v2.art, nil)
     open_wheel("left")

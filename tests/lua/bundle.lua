@@ -1,5 +1,5 @@
 -- Tests for the bundle's start-up file (Lua/Autorun/init.lua): one suite of tests/run_tests.lua.
--- It loads the real init.lua, with all four features, in each game mode against stubs that let every
+-- It loads the real init.lua, with all five features, in each game mode against stubs that let every
 -- feature register, and checks which hooks and patches each mode gets (the matrix in init.lua's
 -- header). A hosted game is two of these: its own game is a multiplayer client, its server process a
 -- dedicated server. The stubs only record:
@@ -8,6 +8,7 @@
 --   * LuaUserData has the members the installs call (RegisterType, MakeFieldAccessible,
 --     MakeMethodAccessible, CreateEnumTable, CreateStatic); nothing is checked about them here.
 --   * Game.RoundStarted is false, so the upgrade step's load-time scan does not run.
+--   * Networking.Receive(name, fn) records the message name (the arm light's switch and answer).
 
 local mod_dir = assert((...), "run through tests/run_tests.lua")
 local init_path = mod_dir .. "/Lua/Autorun/init.lua"
@@ -32,7 +33,7 @@ end
 local world
 
 local function reset_world(mode)
-    world = { hooks = {}, patches = {}, logs = {} }
+    world = { hooks = {}, patches = {}, logs = {}, receives = {} }
     ArmWheel = nil
     ProstheticArmsPlus = nil
     CLIENT = mode.client
@@ -46,6 +47,7 @@ local function reset_world(mode)
         end,
         Patch = function(identifier) world.patches[identifier] = true end,
     }
+    Networking = { Receive = function(name) world.receives[name] = true end }
     LuaUserData = {
         RegisterType = function(name) return { descriptor = name } end,
         MakeFieldAccessible = function() end,
@@ -87,30 +89,36 @@ local MODES = {
 -- What each mode registers (init.lua's matrix), by event and identifier.
 local WANT = {
     ["single player"] = {
-        think = "ArmWheel.think,ProstheticArmsPlus.autoHandThink,ProstheticArmsPlus.sawThink,"
-            .. "ProstheticArmsPlus.think",
+        think = "ArmWheel.think,ProstheticArmsPlus.armLightThink,ProstheticArmsPlus.autoHandThink,"
+            .. "ProstheticArmsPlus.sawThink,ProstheticArmsPlus.think",
         ["item.created"] = "ProstheticArmsPlus.itemCreated",
-        roundStart = "ProstheticArmsPlus.roundStart",
-        roundEnd = "ProstheticArmsPlus.autoHandRoundEnd,ProstheticArmsPlus.roundEnd",
+        roundStart = "ProstheticArmsPlus.armLightRoundStart,ProstheticArmsPlus.roundStart",
+        roundEnd = "ProstheticArmsPlus.armLightRoundEnd,ProstheticArmsPlus.autoHandRoundEnd,ProstheticArmsPlus.roundEnd",
         patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticArmsPlus.freeHands,"
             .. "ProstheticArmsPlus.picked",
+        receives = "",
         wheel_active = true,
+        light_provider = true,
     },
     ["joined client (and a host's own game)"] = {
-        think = "ArmWheel.think,ProstheticArmsPlus.sawThink",
+        think = "ArmWheel.think,ProstheticArmsPlus.armLightThink,ProstheticArmsPlus.sawThink",
         ["item.created"] = "",
-        roundStart = "",
-        roundEnd = "",
+        roundStart = "ProstheticArmsPlus.armLightRoundStart",
+        roundEnd = "ProstheticArmsPlus.armLightRoundEnd",
         patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticArmsPlus.freeHands",
+        receives = "ProstheticArmsPlus.armLight.state",
         wheel_active = true,
+        light_provider = true,
     },
     ["dedicated server (and a host's server process)"] = {
-        think = "ProstheticArmsPlus.autoHandThink,ProstheticArmsPlus.think",
+        think = "ProstheticArmsPlus.armLightThink,ProstheticArmsPlus.autoHandThink,ProstheticArmsPlus.think",
         ["item.created"] = "ProstheticArmsPlus.itemCreated",
-        roundStart = "ProstheticArmsPlus.roundStart",
-        roundEnd = "ProstheticArmsPlus.autoHandRoundEnd,ProstheticArmsPlus.roundEnd",
+        roundStart = "ProstheticArmsPlus.armLightRoundStart,ProstheticArmsPlus.roundStart",
+        roundEnd = "ProstheticArmsPlus.armLightRoundEnd,ProstheticArmsPlus.autoHandRoundEnd,ProstheticArmsPlus.roundEnd",
         patches = "ProstheticArmsPlus.freeHands,ProstheticArmsPlus.picked",
+        receives = "ProstheticArmsPlus.armLight.set",
         wheel_active = nil,
+        light_provider = nil,
     },
 }
 
@@ -126,7 +134,11 @@ for _, mode in ipairs(MODES) do
             eq(event .. " hooks", names(world.hooks[event]), want[event])
         end
         eq("patches", names(world.patches), want.patches)
+        eq("net messages received", names(world.receives), want.receives)
         eq("wheel", ArmWheel and ArmWheel.active, want.wheel_active)
+        eq("the arm light's provider", ArmWheel and ArmWheel.light_providers.ProstheticArmsPlus ~= nil, want.light_provider)
+        eq("the arm light is on", ProstheticArmsPlus.ArmLight.enabled, true)
+        check("no arm light off line", not logged("arm light off"))
         eq("one global table", type(ProstheticArmsPlus), "table")
         eq("one version", ProstheticArmsPlus.VERSION, "1.0.0")
         check("saw line", logged(mode.client and "[ProstheticArmsPlus] arm saw surgery on (v1.0.0)"

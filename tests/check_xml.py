@@ -8,10 +8,12 @@ The install comes from ``--game-dir``, else the ``BAROTRAUMA_DIR`` environment
 variable, else ``D:/Steam Library/steamapps/common/Barotrauma``. ``mod_dir``
 defaults to the ``ProstheticArmsPlus`` folder next to this script's folder.
 ``--only utility-arm``, ``--only medic-arm`` or ``--only diver-arm`` runs one arm's
-rules on a package that holds only that arm, without the bundle checks.
+rules on a package that holds only that arm, without the bundle checks or the arm
+light's rules (which span every arm, so they run only on the whole package).
 
 The engine (how the game reads the files) is ``checks/engine.py``; each arm's rules
-are ``checks/utility_arm.py``, ``checks/medic_arm.py`` and ``checks/diver_arm.py``.
+are ``checks/utility_arm.py``, ``checks/medic_arm.py`` and ``checks/diver_arm.py``, and
+the arm light's (shared by every arm) ``checks/arm_light.py``.
 Checks, against the real game and Home & Harbor DLC files:
 
 1. every mod XML file parses, every filelist content entry has a ``file`` that
@@ -25,8 +27,8 @@ Checks, against the real game and Home & Harbor DLC files:
    has a usable sheetelementsize, and the area the game draws (the sheet cell when
    there is a sheetindex, else the sourcerect) fits its PNG;
 3. no identifier is defined twice in the mod (across all its Item files), the only
-   ``<Override>`` is the utility arm's (which must override a game or DLC item), and
-   no other item's id already exists in the game or DLC;
+   ``<Override>``s are the utility arm's and the DLC welding tool's (each must override
+   a game or DLC item), and no other item's id already exists in the game or DLC;
 4. every ``spawnwithid`` id, ``variantof`` base, Fabricate/Deconstruct item and Price
    ``storeidentifier`` exists (items and stores: those in the Item files the
    installed Vanilla and DLC filelists register), and every recipe entry names an
@@ -36,14 +38,16 @@ Checks, against the real game and Home & Harbor DLC files:
    define;
 6. the utility arm's rules (``checks/utility_arm.py``: drift against the installed
    DLC arm, modes, the tools, the plasma flame), the medic arms' rules
-   (``checks/medic_arm.py``: the arms, their tools, the advanced arm, the light, which
-   the utility arm carries too) and the Diver's Arm's rules (``checks/diver_arm.py``:
-   the arm, its look against the DLC harpoon arm, its recipe and price, its light, its
-   gun against the DLC arm's gun, its knife and sonar);
+   (``checks/medic_arm.py``: the arms, their tools, the advanced arm), the Diver's
+   Arm's rules (``checks/diver_arm.py``: the arm, its look against the DLC harpoon arm,
+   its recipe and price, its gun against the DLC arm's gun, its knife and sonar) and
+   the arm light's rules (``checks/arm_light.py``: no arm has a light or panel of its
+   own, the shared flashlight is every arm's last tool, the flashlight tool, the
+   tools' beams, the DLC welder override's drift);
 7. the bundle: the filelist is named ``Prosthetic Arms Plus``, lists the old package
    names ``Utility Arm Plus`` and ``Medic Arm`` in ``altnames`` (comma-separated and
    trimmed, XMLExtensions.cs:316, ContentPackage.cs:444-445, matched exactly,
-   :546), and registers the three item files and the text file;
+   :546), and registers the four item files and the text file;
 8. installed XML files that cannot be read, and registered Item files that are
    missing, are named in the output; the run fails when one of them is a file these
    checks need (Vanilla.xml, a DLC filelist, either prosthetics XML, tools.xml).
@@ -60,7 +64,7 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from checks import diver_arm, medic_arm, utility_arm
+from checks import arm_light, diver_arm, medic_arm, utility_arm
 from checks.engine import (  # noqa: F401  (re-exported for the tests)
     DEFAULT_GAME_DIR,
     DLC_NAME,
@@ -94,6 +98,7 @@ REGISTERED_FILES = (
     ("Item", "%ModDir%/Items/utilityarm.xml"),
     ("Item", "%ModDir%/Items/medicarm.xml"),
     ("Item", "%ModDir%/Items/diverarm.xml"),
+    ("Item", "%ModDir%/Items/armlight.xml"),
     ("Text", "%ModDir%/Texts/English.xml"),
 )
 
@@ -124,7 +129,15 @@ MEDIC_ARM = Part(
 DIVER_ARM = Part(
     "diver-arm", diver_arm.REQUIRED_IDS, diver_arm.OVERRIDE_IDS, diver_arm.check_part
 )
-PARTS = (UTILITY_ARM, MEDIC_ARM, DIVER_ARM)
+ARM_LIGHT = Part(
+    "arm-light",
+    arm_light.REQUIRED_IDS,
+    arm_light.OVERRIDE_IDS,
+    lambda defined, game_dir, mod_dir, index, _keys: arm_light.check_part(
+        defined, game_dir, mod_dir, index
+    ),
+)
+PARTS = (UTILITY_ARM, MEDIC_ARM, DIVER_ARM, ARM_LIGHT)
 
 
 def check_package(
@@ -388,7 +401,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Barotrauma install folder; default: $BAROTRAUMA_DIR or the Steam path",
     )
     parser.add_argument(
-        "--only", choices=[part.name for part in PARTS],
+        "--only", choices=[part.name for part in PARTS if part is not ARM_LIGHT],
         help="run one arm's rules on a package of that arm alone, without the "
         "bundle checks",
     )

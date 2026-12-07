@@ -1,13 +1,16 @@
--- Prosthetic Arms Plus: the arms, their tools, the arm light and the texts are XML. This one
--- start-up file loads four Lua features; without LuaCs the rest of the mod works:
---   * the upgrade step (Lua/core.lua): utility arms that existed before the mod was enabled get the
---     plasma cutter and crowbar (new arms get all five tools from the XML);
+-- Prosthetic Arms Plus: the arms, their tools, the arm flashlight, the tools' beams and the texts are
+-- XML. This one start-up file loads five Lua features; without LuaCs the rest of the mod works (the
+-- flashlight mode too; the beams stay off):
+--   * the upgrade step (Lua/core.lua): utility arms saved with fewer tools get the missing ones (the
+--     plasma cutter, crowbar and flashlight; new arms get all six tools from the XML);
 --   * auto hand (Lua/autohand.lua): picking up something that needs the hand of one of the package's
 --     arms stows the arm's tool, and the tool comes back when that hand is free;
 --   * saw surgery (Lua/saw.lua): with the health window open, a double-click on a medic arm's saw in
 --     its hand slot applies it like a vanilla bone saw;
 --   * the tool wheel (Lua/armwheel.lua, shared unchanged with other arm mods, global ArmWheel): hold
---     an arm's mode key to pick a mode.
+--     an arm's mode key to pick a mode;
+--   * the arm light (Lua/armlight.lua): the wheel's light slice switches the beam on the arm's tool in
+--     hand, fed by the battery in the arm's flashlight.
 --
 -- Lua/Autorun (STANDARDS.md): runs only while the mod is enabled. CLIENT is true in single player and
 -- on a multiplayer client, false on a dedicated server; a hosted game is a multiplayer client of its
@@ -19,11 +22,14 @@
 --   auto hand inventory-move patch   yes            yes (inert)    yes (inert)       both processes
 --   saw surgery                      yes            yes            no                game (client)
 --   tool wheel                       yes            yes            no                game (client)
+--   arm light: beams, drain, switch  yes            no             yes (net message) server process
+--   arm light: wheel slice           yes (direct)   yes (message)  no                game (client)
 --
--- Order: the three scripts only define functions while they load (core, auto hand, saw; nothing calls
--- the game). Then the features register: auto hand before the upgrade step, as before, then saw
--- surgery and the tool wheel, whose installs are wrapped and never raise, and only then the
--- multiplayer-client return and the upgrade step's own hooks. Those Hook.Add calls are not wrapped,
+-- Order: the four scripts only define functions while they load (core, auto hand, saw, arm light;
+-- nothing calls the game). Then the features register: auto hand before the upgrade step, as before,
+-- then saw surgery, the tool wheel and the arm light (after the wheel, whose light provider it
+-- registers), whose installs are wrapped and never raise, and only then the multiplayer-client return
+-- and the upgrade step's own hooks. Those Hook.Add calls are not wrapped,
 -- so a failure there can no longer keep the client-side features from loading, which it could not
 -- when they were separate mods; and a joined client must reach the saw and the wheel before the return.
 
@@ -40,6 +46,7 @@ local PAP = ProstheticArmsPlus
 dofile(PAP.Path .. "/Lua/core.lua")
 dofile(PAP.Path .. "/Lua/autohand.lua")
 dofile(PAP.Path .. "/Lua/saw.lua")
+dofile(PAP.Path .. "/Lua/armlight.lua")
 
 PAP.reset_state()
 
@@ -58,6 +65,10 @@ PAP.Saw.install(CLIENT == true)
 if CLIENT == true then
     dofile(PAP.Path .. "/Lua/armwheel.lua")
 end
+
+-- The arm light: its think and switch where the game is authoritative (single player, a server
+-- process), its wheel slice on a client (single player, a multiplayer client).
+PAP.ArmLight.install(is_mp_client ~= true, CLIENT == true)
 
 if is_mp_client then
     PAP.Log("loaded (v" .. PAP.VERSION .. ", multiplayer client): the server upgrades the arms.")

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Items>
+  <!--
+    The arm light, shared by every arm of the package (Items/utilityarm.xml, medicarm.xml, diverarm.xml).
+
+    The flashlight mode: armflashlight below is the last tool of every arm (utility arm mode 6, the medic arms'
+    and the Diver's Arm's mode 4). It is the vanilla flashlight (Content/Items/Tools/tools.xml, flashlight)
+    held in the arm's hand: a variant keeps the flashlight's Holdable with its two LightComponents (lit only
+    while the Holdable is active, i.e. held, and switched by the battery's condition through their IsActive
+    conditionals), the Holdable's OnActive drain of 0.2 condition per second from the contained mobilebattery
+    (StatusEffect Condition="-0.2" times deltaTime, StatusEffect.cs:3250-3255, applied while held,
+    Holdable.cs:1686-1693), and its one-slot battery ItemContainer. A battery goes in by drag onto the held
+    flashlight, as a tank onto the utility arm's held cutter (Inventory.cs:633-658 -> ItemContainer.Combine);
+    auto hand never stows a tool for an item it can hold (Lua/autohand.lua). While the flashlight is stowed in
+    the arm its body is disabled, so its Holdable does not run and nothing drains (Holdable.cs:1686).
+    Built like the other arm tools: hidden from menus, the parent's loot, price, recipe, deconstruct and upgrade
+    data cleared, one-handed (the vanilla slots also include Any and Head), the house Remove effect when it
+    leaves every inventory. The flashlight's own Body (48x15), sprite and inventory icon are kept: the arm's
+    hand stays visible in this mode and holds it, and the tool wheel shows its icon.
+
+    The beam: every other tool of every arm, except the DLC's screwdriver and wrench, carries one LightComponent
+    with identifier="armlightbeam" nested in its holdable-type component (Holdable, or MeleeWeapon for the bone
+    saw and the diving knife):
+      <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true"
+                      IsOn="false" InheritParentIsActive="false">
+        <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+      </LightComponent>
+    The flashlight's main beam (same colour, cone texture and directional cone) at 480 of its 800 range (60%):
+    the flashlight mode stays the full-strength light. How it works (Barotrauma 1.15.34.1 source):
+      * It shines where the tool points: a light whose ParentBody is not set follows the item's own body
+        (client LightComponent.cs:80-92: position, and rotation from body.DrawRotation), and a held tool's body
+        is posed and aimed by its Holdable (Holdable.cs:1717-1740). The component it is nested in decides only
+        whether it inherits that component's IsActive.
+      * InheritParentIsActive="false": otherwise the holdable's activation at every equip would switch it on
+        (ItemComponent.cs:96-112, 462-471; LightComponent.cs:301-306). So it is lit only when Lua/armlight.lua
+        sets IsOn (single player and server; the server sends the state to every client, LightComponent server
+        :12-43, client :190-194). IsOn is saved (LightComponent.cs:104); Lua/armlight.lua switches every beam off
+        at round end, before the campaign saves.
+      * No powerconsumption: it needs no voltage (LightComponent.cs:468); its power comes from the battery in
+        the arm's flashlight, which Lua/armlight.lua drains at the flashlight's 0.2 condition per second while
+        a beam is lit. Without LuaCs the beams stay off.
+      * It starts at the tool's body centre (the sprite origin). LightOffset is left at 0: on a held item it is
+        a fixed shift in world axes that does not turn with the aim (GetLightOffset rotates by the editor-only
+        Item.RotationRad, LightComponent client :138-144; LightManager.cs:277 adds it unrotated).
+      * Dark while the tool is stowed in the arm: its body is disabled there (LightComponent.cs:445-451).
+    The DLC screwdriver and wrench have no Body (the DLC's ClearAll removes it), so a light on them would never
+    be lit while held and has no aim to follow; they carry no beam (see the welder override in utilityarm.xml).
+  -->
+  <Item identifier="armflashlight" variantof="flashlight" hideinmenus="true">
+    <ClearAll>
+      <PreferredContainer/>
+      <Deconstruct/>
+      <Fabricate/>
+      <Price/>
+      <Quality/>
+      <Upgrade/>
+    </ClearAll>
+    <Holdable slots="RightHand,LeftHand"/>
+    <ItemComponent>
+      <StatusEffect type="OnNotContained" targettype="This" delay="1">
+        <Remove />
+      </StatusEffect>
+    </ItemComponent>
+  </Item>
+</Items>

@@ -21,10 +21,13 @@ import check_xml  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 PACKAGE = REPO / "ProstheticArmsPlus"
 # armwheel.lua is shared unchanged with other arm mods (its global ArmWheel is a public
-# contract): the SHA-256 of version 2 (the game-art look; version 1 was the copy from the
-# Medic Arm repo at commit 610f8b6). A change to the file is a new shared version, made on
-# purpose in every mod that ships it.
-ARMWHEEL_SHA256 = "e2506db8099205e42754181777ded8d32218fa4b84fc4f01f40692151ed5718f"
+# contract): the SHA-256 of version 3 (light providers; version 2, the game-art look, is
+# tests/lua/armwheel_v2.lua; version 1 was the copy from the Medic Arm repo at commit
+# 610f8b6). A change to the file is a new shared version, made on purpose in every mod that
+# ships it.
+ARMWHEEL_SHA256 = "95ea51c44875dad336efff3ff47b8a4cee4285c6d929cd87066ee67b15e29b37"
+# The previous version, kept byte for byte for the load-order tests (tests/lua/medic_arm.lua).
+ARMWHEEL_V2_SHA256 = "e2506db8099205e42754181777ded8d32218fa4b84fc4f01f40692151ed5718f"
 GAME_DIR = Path(os.environ.get("BAROTRAUMA_DIR", check_xml.DEFAULT_GAME_DIR))
 
 ALT = ' altnames="Utility Arm Plus, Medic Arm"'
@@ -32,6 +35,7 @@ FILES = (
     ("Item", "%ModDir%/Items/utilityarm.xml"),
     ("Item", "%ModDir%/Items/medicarm.xml"),
     ("Item", "%ModDir%/Items/diverarm.xml"),
+    ("Item", "%ModDir%/Items/armlight.xml"),
     ("Text", "%ModDir%/Texts/English.xml"),
 )
 LINES = [f'  <{tag} file="{file}" />' for tag, file in FILES]
@@ -53,12 +57,17 @@ class ArmWheelTest(unittest.TestCase):
         data = (PACKAGE / "Lua" / "armwheel.lua").read_bytes()
         assert hashlib.sha256(data).hexdigest() == ARMWHEEL_SHA256
 
+    def test_previous_version_fixture_is_version_2(self) -> None:
+        """The load-order tests' version 2 is the shipped version 2, byte for byte."""
+        data = (REPO / "tests" / "lua" / "armwheel_v2.lua").read_bytes()
+        assert hashlib.sha256(data).hexdigest() == ARMWHEEL_V2_SHA256
+
 
 class BundleTest(unittest.TestCase):
     """Check 7: the name, the old names and the registered files."""
 
     def test_clean_filelist(self) -> None:
-        """The name, both old names (trimmed) and the four files pass."""
+        """The name, both old names (trimmed) and the five files pass."""
         assert bundle_problems(FILELIST) == []
 
     def test_old_names_must_be_listed_exactly(self) -> None:
@@ -74,7 +83,7 @@ class BundleTest(unittest.TestCase):
         assert len(bundle_problems(FILELIST.replace(ALT, ""))) == 2
 
     def test_name_and_files(self) -> None:
-        """The package name and each of the four files are required."""
+        """The package name and each of the five files are required."""
         renamed = FILELIST.replace("Prosthetic Arms Plus", "Medic Arm")
         assert bundle_problems(renamed) == [
             'filelist.xml: name is "Medic Arm", want "Prosthetic Arms Plus"'
@@ -136,6 +145,22 @@ class RealPackageTest(unittest.TestCase):
             arm.write_text(text.replace(old, new, 1), encoding="utf-8")
             problems = check_xml.check_package(GAME_DIR, copy, index)
         want = "drifted from the installed DLC arm"
+        assert any(want in p for p in problems), problems
+
+    def test_real_welder_override_drift_bites(self) -> None:
+        """A changed DLC welder override, beam aside, is drift against the install."""
+        index = check_xml.build_game_index(GAME_DIR)
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "ProstheticArmsPlus"
+            shutil.copytree(PACKAGE, copy)
+            arm = copy / "Items" / "utilityarm.xml"
+            text = arm.read_text(encoding="utf-8")
+            start = text.index('<Item identifier="utilityarm_weldingtool"')
+            old = '<RepairTool barrelpos="18,2"/>'
+            changed = text[:start] + text[start:].replace(old, '<RepairTool barrelpos="19,2"/>', 1)
+            arm.write_text(changed, encoding="utf-8")
+            problems = check_xml.check_package(GAME_DIR, copy, index)
+        want = "utilityarm_weldingtool drifted from the installed DLC welder"
         assert any(want in p for p in problems), problems
 
 

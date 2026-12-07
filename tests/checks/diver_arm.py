@@ -1,15 +1,15 @@
 """The Diver's Arm checks: the arm, its harpoon gun, diving knife and handheld sonar.
 
-On the shared engine, with the medic arms' arm, light and tool rules
-(``checks/medic_arm.py``):
+On the shared engine, with the medic arms' arm and tool rules (``checks/medic_arm.py``);
+the arm light (no light of its own, the shared flashlight as its last tool, the tools'
+beams) is checked by ``checks/arm_light.py``:
 
 * the arm (``diverarmprosthetic``) passes the medic arms' arm check (one ItemContainer
-  whose ``spawnwithid`` is its three tools in mode order, capacity 3, two Wearables with
-  the forearm and one hand sprite per mode on their own hand), with the hand hidden in
-  mode 1 (the harpoon gun, as on the DLC arm) and shown in modes 0, 2 and 3; it has a
-  plain SwappableProsthetic (no ``ForceMode``, which would lock it in one mode as
-  the DLC arm is); and its light and tick box pass the light rules and equal the
-  Medic Arm's;
+  whose ``spawnwithid`` is its four tools in mode order, the shared ``armflashlight``
+  last, capacity 4, two Wearables with the forearm and one hand sprite per mode on
+  their own hand), with the hand hidden in mode 1 (the harpoon gun, as on the DLC arm)
+  and shown in modes 0, 2, 3 and 4; it has a plain SwappableProsthetic (no
+  ``ForceMode``, which would lock it in one mode as the DLC arm is);
 * it looks like the installed DLC Harpoon Gun Arm (``prostheticharpoongun``): its item
   Sprite, InventoryIcon and Body, and each Wearable's forearm sprite (attributes, its
   name aside), equal the DLC arm's; its tint (both colours set, equal) is not a medic
@@ -28,8 +28,8 @@ On the shared engine, with the medic arms' arm, light and tool rules
   wheel draws icons); ``diverarm_harpoongun`` is a variant of ``harpoongun``,
   ``diverarm_knife`` of ``divingknife`` and ``diverarm_sonar`` of ``handheldsonar``;
 * the gun keeps a RangedWeapon with no skill requirement and a container that takes
-  ``harpoonammo``, and its ClearAll, InventoryIcon, Sprite, RangedWeapon, Holdable and
-  ItemContainer equal the installed DLC arm's gun's
+  ``harpoonammo``, and its ClearAll, InventoryIcon, Sprite, RangedWeapon, Holdable (its
+  beam aside) and ItemContainer equal the installed DLC arm's gun's
   (``prostheticharpoongun_harpoongun``);
 * the knife keeps a MeleeWeapon with an Attack, a Body covering its sprite (a melee
   weapon hits only with its body), and the vanilla knife's scale, handle, hold angle and
@@ -63,24 +63,20 @@ from checks.engine import (
     split_list,
     store_ids,
 )
-from checks.medic_arm import ADV_ARM_ID as MEDIC_ADV_ARM_ID
-from checks.medic_arm import ARM_ID as MEDIC_ARM_ID
 from checks.medic_arm import (
     BODY_COVER_X,
     BODY_COVER_Y,
-    FLASHLIGHT_ID,
     PRICE_STEP,
     TINT_ATTRIBUTES,
     accepted,
     base_price,
     check_arm,
-    check_light,
     check_tool,
     forearm_sprites,
-    light_parts,
     overlap,
     recipe_entries,
 )
+from checks.arm_light import strip_beams
 from checks.utility_arm import undo_paths
 
 ARM_ID = "diverarmprosthetic"
@@ -88,6 +84,8 @@ GUN_ID = "diverarm_harpoongun"
 KNIFE_ID = "diverarm_knife"
 SONAR_ID = "diverarm_sonar"
 TOOLS = (GUN_ID, KNIFE_ID, SONAR_ID)
+# The arm's tools in mode order: its own three, then the package's shared flashlight.
+ARM_TOOLS = (*TOOLS, "armflashlight")
 VARIANT_BASES = {
     GUN_ID: "harpoongun", KNIFE_ID: "divingknife", SONAR_ID: "handheldsonar"
 }
@@ -296,7 +294,7 @@ def check_gun_matches_dlc(
     bases = [(attr(g, "variantof") or "").lower() for g in (gun, dlc_gun)]
     if bases[0] != bases[1]:
         yield f"{label}: its variantof is not {DLC_GUN_ID}'s"
-    mine, theirs = without_paths(gun), without_paths(dlc_gun)
+    mine, theirs = without_paths(strip_beams(gun)), without_paths(dlc_gun)
     for part in GUN_PARTS:
         ours, dlc = children(mine, part), children(theirs, part)
         if len(ours) != 1 or len(dlc) != 1:
@@ -412,20 +410,8 @@ def check_part(
     if ARM_ID in defined:
         source, arm, _ = defined[ARM_ID]
         label = f"{source}: {ARM_ID}"
-        yield from check_arm(arm, label, TOOLS, HIDDEN_HAND_MODES)
+        yield from check_arm(arm, label, ARM_TOOLS, HIDDEN_HAND_MODES)
         yield from check_arm_extras(arm, label)
-        yield from check_light(arm, label, mod_keys, index.items.get(FLASHLIGHT_ID))
-        for medic_id in (MEDIC_ARM_ID, MEDIC_ADV_ARM_ID):
-            if medic_id in defined:
-                theirs = light_parts(defined[medic_id][1])
-                mine = light_parts(arm)
-                if [e.tag for e in mine] != [e.tag for e in theirs] or any(
-                    diff_elements(a, b) is not None for a, b in zip(mine, theirs)
-                ):
-                    yield (
-                        f"{label}: its lights and tick box differ from the "
-                        f"{medic_id}'s"
-                    )
         dlc_arm = index.items.get(DLC_ARM_ID)
         if dlc_arm is None:
             yield f"{label}: the installed game has no {DLC_ARM_ID} to look like"

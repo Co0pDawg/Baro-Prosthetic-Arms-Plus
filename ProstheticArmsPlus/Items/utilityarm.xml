@@ -2,20 +2,22 @@
 <Items>
   <!--
     Utility Arm Plus. The override is a copy of the Home & Harbor DLC's utilityarmprosthetic
-    (DLC Content/Items/Prosthetics/Prosthetics.xml, lines 311-368 in DLC 1.28.1.0) with four changes only:
+    (DLC Content/Items/Prosthetics/Prosthetics.xml, lines 311-368 in DLC 1.28.1.0) with three changes only:
       1. DLC file paths use %ModDir:Home &amp; Harbor Expansion% (inside this mod %ModDir% would mean this mod).
-      2. The ItemContainer holds 5 tools; the two new ones come last, so modes 1-3 keep their order.
-      3. Each Wearable has a mode 4 sprite (a copy of its mode 3 welding tool sprite) and a mode 5 sprite
-         (a copy of its mode 0 hand sprite: the crowbar is held in the arm's hand, which stays visible).
-      4. The medic arms' battery-less light, copied unchanged from Items/medicarm.xml (whose header comment
-         explains it): one LightComponent in each Wearable's Forearm sprite, and the CustomInterface tick box
-         "Light" that switches them. Arms saved without it load as before: a saved item's components are
-         matched by name (Item.cs:4600-4632), so the saved Wearables, ItemContainer (the tools) and
-         SwappableProsthetic (the mode) still find their own data, and the new lights and tick box start from
-         these defaults (off). The CustomInterface sits where the medic arms have it.
+      2. The ItemContainer holds 6 tools; the three new ones come last, so modes 1-3 keep their order:
+         4 plasma cutter, 5 crowbar, 6 the arm flashlight (armflashlight, Items/armlight.xml).
+      3. Each Wearable has a mode 4 sprite (a copy of its mode 3 welding tool sprite), and mode 5 and mode 6
+         sprites (copies of its mode 0 hand sprite: the crowbar and the flashlight are held in the arm's hand,
+         which stays visible).
+    The arm carries no light of its own: the flashlight mode is the arm's light, and every other tool but the
+    screwdriver and the wrench carries a beam fed by that flashlight's battery (Items/armlight.xml, Lua/armlight.lua).
+    Arms saved by the version that had a forearm light and a "Light" tick box load as before: a saved item's
+    components are matched by name (Item.cs:4600-4632), so the saved Wearables, ItemContainer (the tools) and
+    SwappableProsthetic (the mode) still find their own data and the saved light and tick box are ignored.
+    Utility arms saved with five (or three) tools get the missing ones from the upgrade step (Lua/core.lua).
     tests/check_xml.py fails when the installed DLC arm no longer matches this copy with those changes undone.
     utilityarmprosthetic_damaged is a variant of utilityarmprosthetic, so it inherits all of this unchanged
-    (it redefines each Wearable with status effects and the Sound only, so the Forearm sprites keep their light).
+    (it redefines each Wearable with status effects and the Sound only).
   -->
   <Override>
     <Item identifier="utilityarmprosthetic" category="Equipment,Medical" tags="smallitem,prosthetic,multimodeprosthetic" scale="0.55" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light">
@@ -39,12 +41,7 @@
         <Item identifier="rubber" />
       </Deconstruct>
       <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
-        <Sprite name="Utility Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="144,1,19,47" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.5,0.44">
-          <LightComponent range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
-            <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
-            <StatusEffect type="OnNotContained" targettype="This" IsOn="false"/>
-          </LightComponent>
-        </Sprite>
+        <Sprite name="Utility Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="144,1,19,47" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.5,0.44"/>
         <Sprite name="Utility Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="146,48,19,25" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.42,0.3" depthlimb="LeftForearm">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>
@@ -65,15 +62,14 @@
         <Sprite name="Utility Arm Crowbar" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="146,48,19,25" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.42,0.3" depthlimb="LeftForearm">
           <Conditional mode="5" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>
+        <!-- Utility Arm Plus: mode 6 shows the arm's hand (a copy of mode 0); the held armflashlight draws itself in that hand -->
+        <Sprite name="Utility Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="146,48,19,25" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.42,0.3" depthlimb="LeftForearm">
+          <Conditional mode="6" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
         <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
       </Wearable>
       <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
-        <Sprite name="Utility Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="144,1,19,47" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.5,0.44">
-          <LightComponent range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
-            <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
-            <StatusEffect type="OnNotContained" targettype="This" IsOn="false"/>
-          </LightComponent>
-        </Sprite>
+        <Sprite name="Utility Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="144,1,19,47" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.5,0.44"/>
         <Sprite name="Utility Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="146,48,19,25" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.42,0.3" depthlimb="RightForearm">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>
@@ -95,17 +91,54 @@
         <Sprite name="Utility Arm Crowbar" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="146,48,19,25" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.42,0.3" depthlimb="RightForearm">
           <Conditional mode="5" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>
+        <!-- Utility Arm Plus: mode 6 shows the arm's hand (a copy of mode 0); the held armflashlight draws itself in that hand -->
+        <Sprite name="Utility Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="146,48,19,25" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.42,0.3" depthlimb="RightForearm">
+          <Conditional mode="6" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
         <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
       </Wearable>
-      <ItemContainer capacity="5" maxstacksize="1" locked="true" drawinventory="false" showcontainedstateindicator="false" removecontaineditemsondeconstruct="true" SpawnWithIdOnce="true" spawnwithid="utilityarm_screwdriver,utilityarm_wrench,utilityarm_weldingtool,utilityarm_plasmacutter,utilityarm_crowbar" allowdraganddrop="false" allowswappingcontaineditems="false"/>
-      <!-- Utility Arm Plus: the arm light's tick box, a copy of the medic arms' (Items/medicarm.xml) -->
-      <CustomInterface canbeselected="false" drawhudwhenequipped="true" allowuioverlap="true">
-        <GuiFrame relativesize="0.16,0.15" anchor="CenterLeft" pivot="BottomLeft" relativeoffset="0.006,-0.05" style="ItemUI"/>
-        <TickBox text="medicarm.light" targetitemcomponent="LightComponent" propertyname="IsOn" ContinuousSignal="false" GetValueInterval="1"/>
-      </CustomInterface>
+      <ItemContainer capacity="6" maxstacksize="1" locked="true" drawinventory="false" showcontainedstateindicator="false" removecontaineditemsondeconstruct="true" SpawnWithIdOnce="true" spawnwithid="utilityarm_screwdriver,utilityarm_wrench,utilityarm_weldingtool,utilityarm_plasmacutter,utilityarm_crowbar,armflashlight" allowdraganddrop="false" allowswappingcontaineditems="false"/>
       <SwappableProsthetic>
         <SwapSound file="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/OTHER_prostheticToolSwitch.ogg" range="500"/>
       </SwappableProsthetic>
+    </Item>
+  </Override>
+
+  <!--
+    Mode 3: the DLC's own welding tool, overridden only to carry the arm light's beam (Items/armlight.xml). The
+    override is the installed DLC's utilityarm_weldingtool (DLC Prosthetics.xml:447-465 in DLC 1.28.1.0) with
+    two changes only: DLC file paths use %ModDir:Home &amp; Harbor Expansion%, and the Holdable holds the beam.
+    tests/check_xml.py fails when the installed DLC welder no longer equals this copy with those changes undone.
+    The DLC screwdriver and wrench (modes 1 and 2) get no beam and are not overridden: the DLC clears their Body
+    (<Body/> in their ClearAll, DLC Prosthetics.xml:416, 434), and a light on an item without a body is never
+    lit while held (LightComponent.cs:445-451) and has no aim to follow (Holdable.Update returns without a
+    body, Holdable.cs:1686).
+  -->
+  <Override>
+    <Item identifier="utilityarm_weldingtool" variantof="weldingtool" hideinmenus="true">
+      <ClearAll>
+        <PreferredContainer/>
+        <Deconstruct/>
+        <Fabricate/>
+        <Price/>
+        <Quality/>
+        <Upgrade/>
+      </ClearAll>
+      <Body width="1" height="1"/>
+      <Sprite name="Utility Arm Welding Tool" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="205,1,36,15" limb="RightHand" scale="0.6" origin="0.3,0.5"/>
+      <Holdable slots="RightHand,LeftHand" aimpos="100,0" barrelpos="20,2" handle1="0,0" handle2="0,0">
+        <!-- the arm light's beam (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+          <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+        </LightComponent>
+      </Holdable>
+      <RepairTool barrelpos="18,2"/>
+      <ItemContainer hideitems="true"/>
+      <ItemComponent>
+        <StatusEffect type="OnNotContained" targettype="This" delay="1">
+          <Remove />
+        </StatusEffect>
+      </ItemComponent>
     </Item>
   </Override>
 
@@ -116,6 +149,7 @@
     a variant element with attributes merges into the parent's element and keeps its children.
     Body radius="0": the vanilla plasma cutter's Body has radius="40" (the welding tool's has none), and a
     merged radius would turn the welder's 1x1 box into a capsule.
+    The Holdable also holds the arm light's beam (Items/armlight.xml), the one addition to the welder's parts.
     Needs an oxygen tank inside, like the vanilla plasma cutter. Never a welding fuel tank: the vanilla
     plasma cutter makes a welding fuel tank explode on use (Content/Items/Tools/tools.xml, the OnUse effect on
     weldingfueltank), and this cutter inherits that.
@@ -131,7 +165,12 @@
     </ClearAll>
     <Body width="1" height="1" radius="0"/>
     <Sprite name="Utility Arm Welding Tool" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="205,1,36,15" limb="RightHand" scale="0.6" origin="0.3,0.5"/>
-    <Holdable slots="RightHand,LeftHand" aimpos="100,0" barrelpos="20,2" handle1="0,0" handle2="0,0"/>
+    <Holdable slots="RightHand,LeftHand" aimpos="100,0" barrelpos="20,2" handle1="0,0" handle2="0,0">
+      <!-- the arm light's beam (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+        <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+      </LightComponent>
+    </Holdable>
     <RepairTool barrelpos="18,2"/>
     <ItemContainer hideitems="true"/>
     <ItemComponent>
@@ -151,7 +190,8 @@
     ClearAll, because a cleared element is removed even when the variant redefines it.
     scale 0.35 makes the 130 px sprite about 45 px long. Holdable handle1/handle2 (unscaled sprite pixels) put
     the fist on the shaft near its straight end, so it looks held in the hand. The tuning values all sit on the
-    item line and the Holdable line below; check them in game (TESTING.md check 5).
+    item line and the Holdable line below; check them in game (TESTING.md check 5). The Holdable holds the arm
+    light's beam (Items/armlight.xml).
   -->
   <Item identifier="utilityarm_crowbar" variantof="crowbar" hideinmenus="true" scale="0.35">
     <ClearAll>
@@ -164,7 +204,12 @@
       <Upgrade/>
     </ClearAll>
     <Body width="1" height="1"/>
-    <Holdable slots="RightHand,LeftHand" controlpose="true" aimpos="45,10" holdangle="60" handle1="-45,0" handle2="-45,0"/>
+    <Holdable slots="RightHand,LeftHand" controlpose="true" aimpos="45,10" holdangle="60" handle1="-45,0" handle2="-45,0">
+      <!-- the arm light's beam (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+        <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+      </LightComponent>
+    </Holdable>
     <ItemComponent>
       <StatusEffect type="OnNotContained" targettype="This" delay="1">
         <Remove />

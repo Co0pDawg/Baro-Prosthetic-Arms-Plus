@@ -31,8 +31,8 @@ REMOVE = (
     '<ItemComponent><StatusEffect type="OnNotContained" targettype="This" delay="1">'
     "<Remove/></StatusEffect></ItemComponent>"
 )
-SPAWN = "medicarm_bonesaw,medicarm_syringegun,medicarm_pouch"
-ADV_SPAWN = "medicarm_bonesaw,medicarm_advancedsyringegun,medicarm_pouch"
+SPAWN = "medicarm_bonesaw,medicarm_syringegun,medicarm_pouch,armflashlight"
+ADV_SPAWN = "medicarm_bonesaw,medicarm_advancedsyringegun,medicarm_pouch,armflashlight"
 TINT = 'InventoryIconColor="185,225,195,255" SpriteColor="185,225,195,255"'
 ADV_TINT = 'InventoryIconColor="195,205,240,255" SpriteColor="195,205,240,255"'
 ARM_PRICE = (
@@ -56,22 +56,6 @@ ADV_DECON = (
 )
 
 
-# The arm light as in medicarm.xml: one per forearm sprite, no battery, off by default.
-LIGHT = (
-    '<LightComponent range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" '
-    'IsOn="false" InheritParentIsActive="false"><LightTexture texture="Content/v.png"/>'
-    '<StatusEffect type="OnNotContained" targettype="This" IsOn="false"/>'
-    "</LightComponent>"
-)
-TICK = (
-    '<TickBox text="medicarm.light" targetitemcomponent="LightComponent" '
-    'propertyname="IsOn" ContinuousSignal="false" GetValueInterval="1"/>'
-)
-INTERFACE = (
-    '<CustomInterface canbeselected="false" drawhudwhenequipped="true" '
-    f'allowuioverlap="true"><GuiFrame relativesize="0.16,0.15"/>{TICK}'
-    "</CustomInterface>"
-)
 # The Advanced Medic Arm's health scanner, as in medicarm.xml.
 SCANNER = '<StatusHUD drawhudwhenequipped="true"/>'
 # The 1x1 sprite that hides the hand (modes 1 and 2).
@@ -88,17 +72,18 @@ def hand(side: str, mode: int, rect: str = "4,0,4,4") -> str:
 
 
 def wearable(side: str, extra: str = "") -> str:
-    """Return a fixture Wearable: the forearm and one hand sprite per mode 0..3."""
+    """Return a fixture Wearable: the forearm and one hand sprite per mode 0..4."""
     return (
         f'<Wearable limbtype="{side}Forearm" '
         f'prostheticslimbtypes="{side}Forearm,{side}Hand" '
         f'slots="Any,{side}HandProsthetic">'
         f'<Sprite name="Forearm" texture="{TEX}" sourcerect="0,0,8,8" '
-        f'limb="{side}Forearm">{LIGHT}</Sprite>'
+        f'limb="{side}Forearm"/>'
         + hand(side, 0)
         + hand(side, 1, HIDE)
         + hand(side, 2, HIDE)
         + hand(side, 3)
+        + hand(side, 4)
         + extra
         + '<Sound file="Content/s.ogg"/></Wearable>'
     )
@@ -113,8 +98,7 @@ ARM = (
     + ARM_DECON
     + wearable("Left")
     + wearable("Right")
-    + f'<ItemContainer capacity="3" SpawnWithIdOnce="true" spawnwithid="{SPAWN}"/>'
-    + INTERFACE
+    + f'<ItemContainer capacity="4" SpawnWithIdOnce="true" spawnwithid="{SPAWN}"/>'
     + f'<SwappableProsthetic><SwapSound file="{SOUND}"/></SwappableProsthetic></Item>'
 )
 # The Advanced Medic Arm: the arm with exactly the intended differences.
@@ -125,7 +109,7 @@ ADV_ARM = (
     .replace(ARM_FAB, ADV_FAB)
     .replace(ARM_DECON, ADV_DECON)
     .replace(SPAWN, ADV_SPAWN)
-    .replace(INTERFACE, INTERFACE + SCANNER)
+    .replace("<SwappableProsthetic>", SCANNER + "<SwappableProsthetic>")
 )
 # The saw's holding values as in medicarm.xml: the blade's, and a grip at SAW_GRIP.
 SAW_HANDLES = 'handle1="-6.88,-0.83" handle2="-6.88,-0.83"'
@@ -166,7 +150,10 @@ POUCH = (
     '<ItemContainer capacity="1"><Containable items="chem,medical" '
     'excludeditems="tool,weapon"/></ItemContainer>' + REMOVE + "</Item>"
 )
-MOD_ITEMS = f"<Items>{ARM}{ADV_ARM}{SAW}{GUN}{ADV_GUN}{POUCH}</Items>"
+# The package's shared flashlight (Items/armlight.xml), each arm's mode 4; its own rules
+# are tests/test_arm_light.py's.
+FLASHLIGHT = '<Item identifier="armflashlight" variantof="flashlight"/>'
+MOD_ITEMS = f"<Items>{ARM}{ADV_ARM}{SAW}{GUN}{ADV_GUN}{POUCH}{FLASHLIGHT}</Items>"
 
 VANILLA_ITEMS = """<Items>
   <Item identifier="plastic"><Sprite texture="Content/v.png"/></Item>
@@ -256,9 +243,8 @@ MOD_TEXT = (
     + "".join(
         f"<entityname.{i}>N</entityname.{i}>"
         f"<entitydescription.{i}>D</entitydescription.{i}>"
-        for i in medic_arm.MOD_IDS
+        for i in (*medic_arm.MOD_IDS, "armflashlight")
     )
-    + "<medicarm.light>Light</medicarm.light>"
     + "</infotexts>"
 )
 
@@ -510,7 +496,7 @@ class IdentifierTest(unittest.TestCase):
 
     def test_unknown_ids_are_reported(self) -> None:
         """spawnwithid, variantof, recipe ids and stores must exist."""
-        bad = MOD_ITEMS.replace("medicarm_pouch\"/>", "medicarm_drill\"/>", 1)
+        bad = MOD_ITEMS.replace("medicarm_pouch,", "medicarm_drill,", 1)
         assert has(problems_for(bad), "spawnwithid medicarm_drill does not exist")
         bad = MOD_ITEMS.replace('variantof="bonesaw"', 'variantof="nosuchitem"')
         assert has(problems_for(bad), "variantof base nosuchitem does not exist")
@@ -557,11 +543,11 @@ class ArmTest(unittest.TestCase):
             '<ItemContainer capacity="1"/><SwappableProsthetic>',
         )
         assert has(problems_for(second), "expected exactly one ItemContainer, found 2")
-        bad = MOD_ITEMS.replace('capacity="3"', 'capacity="4"')
-        assert has(problems_for(bad), "capacity 4 but 3 spawnwithid ids")
+        bad = MOD_ITEMS.replace('capacity="4"', 'capacity="3"')
+        assert has(problems_for(bad), "capacity 3 but 4 spawnwithid ids")
 
     def test_one_hand_sprite_per_mode(self) -> None:
-        """Each Wearable has exactly one sprite per mode 0..3 and nothing else."""
+        """Each Wearable has exactly one sprite per mode 0..4 and nothing else."""
         missing = MOD_ITEMS.replace(hand("Right", 3), "")
         assert problems_for(missing) == [
             f"Items/items.xml: {arm}: Wearable[1] has 0 sprites for mode 3, want 1"
@@ -569,20 +555,22 @@ class ArmTest(unittest.TestCase):
         ]
         twice = MOD_ITEMS.replace(hand("Left", 2, HIDE), hand("Left", 2, HIDE) * 2)
         assert has(problems_for(twice), "Wearable[0] has 2 sprites for mode 2")
-        extra = MOD_ITEMS.replace(hand("Left", 3), hand("Left", 3) + hand("Left", 4))
+        extra = MOD_ITEMS.replace(hand("Left", 4), hand("Left", 4) + hand("Left", 5))
         assert has(problems_for(extra), "Wearable[0] has 1 sprite(s) that are neither")
         no_forearm = MOD_ITEMS.replace(
             f'<Sprite name="Forearm" texture="{TEX}" sourcerect="0,0,8,8" '
-            f'limb="LeftForearm">{LIGHT}</Sprite>',
+            'limb="LeftForearm"/>',
             "",
         )
         assert has(problems_for(no_forearm), "Wearable[0] has 0 forearm sprites")
 
-    def test_spawnwithid_is_the_three_tools_in_order(self) -> None:
-        """A repeated or reordered tool id breaks the modes."""
+    def test_spawnwithid_is_the_four_tools_in_order(self) -> None:
+        """A repeated, reordered or missing tool id breaks the modes."""
         for spawn in (
-            "medicarm_bonesaw,medicarm_bonesaw,medicarm_pouch",
-            "medicarm_syringegun,medicarm_bonesaw,medicarm_pouch",
+            "medicarm_bonesaw,medicarm_bonesaw,medicarm_pouch,armflashlight",
+            "medicarm_syringegun,medicarm_bonesaw,medicarm_pouch,armflashlight",
+            "medicarm_bonesaw,medicarm_syringegun,armflashlight,medicarm_pouch",
+            "medicarm_bonesaw,medicarm_syringegun,medicarm_pouch",
         ):
             with self.subTest(spawn=spawn):
                 bad = MOD_ITEMS.replace(SPAWN, spawn)
@@ -1208,7 +1196,7 @@ class ScannerTest(unittest.TestCase):
 
     def test_base_arm_has_no_scanner(self) -> None:
         """The Medic Arm gets none; adding one to it is also drift from the other."""
-        bad = swap(ARM, INTERFACE, INTERFACE + SCANNER)
+        bad = swap(ARM, "<SwappableProsthetic>", SCANNER + "<SwappableProsthetic>")
         problems = problems_for(bad)
         want = "medicarmprosthetic: has 1 StatusHUD(s); only medicarmprosthetic_adv"
         assert has(problems, want), problems
@@ -1217,208 +1205,6 @@ class ScannerTest(unittest.TestCase):
         """The StatusHUD is an intended difference; the clean package has no drift."""
         assert not has(problems_for(), "drifted")
         assert not has(problems_for(), "StatusHUD")
-
-
-class LightTest(unittest.TestCase):
-    """Check 12: the arm light and its tick box."""
-
-    def test_one_light_in_each_forearm_sprite(self) -> None:
-        """Exactly one light per forearm sprite, and none anywhere else."""
-        two = swap(ARM, f"{LIGHT}</Sprite>", f"{LIGHT}{LIGHT}</Sprite>")
-        want = "medicarmprosthetic: Wearable[0] forearm sprite has 2 LightComponents"
-        assert has(problems_for(two), want)
-        none = MOD_ITEMS.replace(f"{LIGHT}</Sprite>", "</Sprite>")
-        problems = problems_for(none)
-        for arm in ("medicarmprosthetic", "medicarmprosthetic_advanced"):
-            for position in (0, 1):
-                where = f"{arm}: Wearable[{position}] forearm sprite"
-                assert has(problems, where, "has 0 LightComponents"), problems
-        loose = swap(ARM, INTERFACE, INTERFACE + LIGHT)
-        want = "medicarmprosthetic: 3 LightComponents, want one"
-        assert has(problems_for(loose), want)
-        lit = hand("Left", 0).replace("<Cond", LIGHT + "<Cond")
-        in_hand = swap(ARM, hand("Left", 0), lit)
-        assert has(problems_for(in_hand), "medicarmprosthetic: 3 LightComponents")
-
-    def test_light_needs_no_battery_and_starts_off(self) -> None:
-        """No powerconsumption, InheritParentIsActive false, not on by default."""
-        for old, new, want in (
-            ('range="480"', 'range="480" powerconsumption="10"', "powerconsumption"),
-            (' InheritParentIsActive="false"', "", 'InheritParentIsActive="false"'),
-            (
-                'InheritParentIsActive="false"', 'InheritParentIsActive="true"',
-                'InheritParentIsActive="false"',
-            ),
-            ('IsOn="false" Inherit', 'IsOn="true" Inherit', "on by default"),
-        ):
-            with self.subTest(new=new):
-                bad = swap(ARM, old, new)
-                assert has(problems_for(bad), "medicarmprosthetic: Wearable[", want)
-
-    def test_light_is_the_flashlights_beam(self) -> None:
-        """The flashlight's colour and a directional cone."""
-        for old, new, want in (
-            (
-                'lightcolor="0.5,0.5,0.5,1.0"', 'lightcolor="1,1,1,1"',
-                "lightcolor is '1,1,1,1'",
-            ),
-            ('lightcolor="0.5,0.5,0.5,1.0" ', "", "lightcolor is None"),
-            ('directional="true"', 'directional="false"', 'needs directional="true"'),
-            ('directional="true" ', "", 'needs directional="true"'),
-        ):
-            with self.subTest(new=new):
-                bad = swap(ARM, old, new)
-                assert has(problems_for(bad), "medicarmprosthetic: Wearable[", want)
-        old = 'lightcolor="0.5,0.5,0.5,1.0"'
-        same = MOD_ITEMS.replace(old, 'lightcolor="0.50,0.5,0.5,1"')
-        assert problems_for(same) == []
-
-    def test_light_switches_off_on_the_floor(self) -> None:
-        """The OnNotContained effect must set IsOn false on This."""
-        effect = '<StatusEffect type="OnNotContained" targettype="This" IsOn="false"/>'
-        for new in (
-            "",
-            effect.replace("OnNotContained", "OnContained"),
-            effect.replace('"This"', '"Character"'),
-            effect.replace('IsOn="false"', 'IsOn="true"'),
-        ):
-            with self.subTest(new=new):
-                bad = swap(ARM, effect, new)
-                assert has(problems_for(bad), "a dropped arm would keep shining")
-
-    def test_light_weaker_than_the_flashlight(self) -> None:
-        """At most 60% of the installed flashlight's range; the default range counts."""
-        weaker = MOD_ITEMS.replace('range="480"', 'range="479"')
-        assert problems_for(weaker) == []
-        bad = swap(ARM, 'range="480"', 'range="481"')
-        want = "the light's range is 481, more than 60% of the flashlight's 800"
-        assert has(problems_for(bad), want)
-        default = swap(ARM, 'range="480" ', "")
-        weak = VANILLA_ITEMS.replace('range="800"', 'range="150"')
-        want = "range is 100 (the default), more than 60% of the flashlight's 150"
-        assert has(problems_for(default, vanilla=weak), want)
-        gone = VANILLA_ITEMS.replace('identifier="flashlight"', 'identifier="torch"')
-        want = "the installed game has no flashlight light to compare with"
-        assert has(problems_for(vanilla=gone), want)
-
-    def test_one_interface_with_a_tick_box_bound_to_the_lights(self) -> None:
-        """One CustomInterface, not selectable, drawn while worn, one bound TickBox."""
-        assert has(problems_for(swap(ARM, INTERFACE, "")), "want one CustomInterface")
-        twice = swap(ARM, INTERFACE, INTERFACE * 2)
-        assert has(problems_for(twice), "want one CustomInterface (the light's tick")
-        for old, new, want in (
-            ('canbeselected="false"', 'canbeselected="true"', 'canbeselected="false"'),
-            ('canbeselected="false" ', "", 'canbeselected="false"'),
-            ('drawhudwhenequipped="true" ', "", 'drawhudwhenequipped="true"'),
-            ('propertyname="IsOn" ', "", "want one TickBox bound to IsOn"),
-            (TICK, TICK * 2, "want one TickBox bound to IsOn"),
-            ('"LightComponent" ', '"Powered" ', 'targetitemcomponent is "Powered"'),
-            ('ContinuousSignal="false" ', "", 'ContinuousSignal="false"'),
-            ('text="medicarm.light"', 'text="medicarm.lamp"', '"medicarm.lamp" is not'),
-            (TICK, TICK + '<Button text="x" keybind="NextFireMode"/>', "would take"),
-        ):
-            with self.subTest(new=new):
-                bad = swap(ARM, old, new)
-                assert has(problems_for(bad), "medicarmprosthetic: ", want)
-
-    def test_tick_box_label_is_in_the_texts(self) -> None:
-        """The label key must be defined by the mod's texts."""
-        text = MOD_TEXT.replace("<medicarm.light>Light</medicarm.light>", "")
-        problems = problems_for(text=text)
-        assert has(problems, 'the TickBox label "medicarm.light" is not in the mod')
-
-    def test_light_differences_between_the_arms_are_drift(self) -> None:
-        """The drift check covers the lights and the tick box too."""
-        want = "medicarmprosthetic_advanced drifted from medicarmprosthetic"
-        dimmer = swap(ARM, 'range="480"', 'range="400"')
-        assert has(problems_for(dimmer), want, "LightComponent[0] @range")
-        frame = swap(ADV_ARM, 'relativesize="0.16,0.15"', 'relativesize="0.2,0.2"')
-        assert has(problems_for(frame), want, "CustomInterface[0]/GuiFrame[0]")
-
-
-# The utility arm override with the medic arms' light (Items/utilityarm.xml, change 4),
-# reduced to what the light rules read, and the DLC's worn variant of it, which
-# redefines both Wearables with status effects and the Sound (DLC Prosthetics.xml:361).
-UTILITY_ARM = (
-    '<Item identifier="utilityarmprosthetic">'
-    + "".join(
-        f'<Wearable limbtype="{side}Forearm"><Sprite name="Forearm" texture="{TEX}" '
-        f'limb="{side}Forearm">{LIGHT}</Sprite>{hand(side, 0)}'
-        '<Sound file="Content/s.ogg"/></Wearable>'
-        for side in ("Left", "Right")
-    )
-    + '<ItemContainer capacity="5"/>'
-    + INTERFACE
-    + "<SwappableProsthetic/></Item>"
-)
-WORN = (
-    '<Item identifier="utilityarmprosthetic_damaged" variantof="utilityarmprosthetic">'
-    '<ClearAll><PreferredContainer/><Fabricate/></ClearAll>'
-    + "".join(
-        f'<Wearable limbtype="{side}Forearm"><StatusEffect type="OnWearing"/>'
-        '<Sound file="Content/s.ogg"/></Wearable>'
-        for side in ("Left", "Right")
-    )
-    + "</Item>"
-)
-
-
-class UtilityLightTest(unittest.TestCase):
-    """The utility arm's light: the light rules, its worn variant, the Medic Arm's."""
-
-    def problems(
-        self, utility: str = UTILITY_ARM, worn: str = WORN, keys: str = "medicarm.light"
-    ) -> list[str]:
-        """Return check_utility_light's problems for fixture arms."""
-        defined = {
-            "utilityarmprosthetic": ("u.xml", ET.fromstring(utility), True),
-            "medicarmprosthetic": ("m.xml", ET.fromstring(ARM), False),
-        }
-        index = check_xml.GameIndex(
-            items={"utilityarmprosthetic_damaged": ET.fromstring(worn)}
-        )
-        items = ET.fromstring(VANILLA_ITEMS)
-        flashlight = next(i for i in items if i.get("identifier") == "flashlight")
-        return list(
-            medic_arm.check_utility_light(defined, index, {keys}, flashlight)
-        )
-
-    def test_clean(self) -> None:
-        """The override and its merged worn variant pass, with the Medic Arm's light."""
-        assert self.problems() == []
-
-    def test_no_utility_arm_is_no_problem(self) -> None:
-        """A package without the utility arm override has nothing to check."""
-        defined = {"medicarmprosthetic": ("m.xml", ET.fromstring(ARM), False)}
-        index = check_xml.GameIndex()
-        assert list(medic_arm.check_utility_light(defined, index, set(), None)) == []
-
-    def test_light_rules_run_on_the_override(self) -> None:
-        """A light the rules refuse, or a label the texts lack, is named."""
-        lit = UTILITY_ARM.replace('IsOn="false" Inherit', 'IsOn="true" Inherit', 1)
-        problems = self.problems(lit)
-        assert has(problems, "u.xml: utilityarmprosthetic: Wearable[0]", "by default")
-        assert has(problems, "utilityarmprosthetic_damaged (merged): Wearable[0]")
-        assert has(self.problems(keys="other"), 'label "medicarm.light" is not')
-        bare = UTILITY_ARM.replace(INTERFACE, "")
-        assert has(self.problems(bare), "utilityarmprosthetic: want one CustomInterf")
-
-    def test_a_worn_variant_that_loses_a_light_is_named(self) -> None:
-        """A variant that dropped a forearm sprite would lose that side's light."""
-        dropped = WORN.replace("<StatusEffect", "<Sprite/><StatusEffect", 1)
-        assert self.problems(worn=dropped) == [
-            "u.xml: utilityarmprosthetic_damaged (merged): 1 LightComponents, want "
-            "one per Wearable, each in its forearm sprite (a light elsewhere has no "
-            "limb to shine from while worn)"
-        ]
-
-    def test_the_lights_must_equal_the_medic_arms(self) -> None:
-        """A light the rules accept but the Medic Arm does not have is named."""
-        dim = UTILITY_ARM.replace('range="480"', 'range="400"', 1)
-        assert self.problems(dim) == [
-            "u.xml: utilityarmprosthetic: <LightComponent> differs from the "
-            "medicarmprosthetic's: LightComponent @range: \"400\" vs \"480\""
-        ]
 
 
 class MergeTest(unittest.TestCase):

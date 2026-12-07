@@ -1,10 +1,13 @@
--- Prosthetic Arms Plus upgrade step (core): finds utility arms that were saved before the mod was
--- enabled (they hold only the three DLC tools) and adds the plasma cutter and crowbar to their two new
--- slots. Loaded by Lua/Autorun/init.lua with dofile; adds to the ProstheticArmsPlus table. Nothing
--- here calls the game while loading.
+-- Prosthetic Arms Plus upgrade step (core): finds utility arms saved with fewer tools than the mod
+-- gives them now and adds the missing ones to their new slots: an arm saved before the mod was enabled
+-- holds only the three DLC tools and gets the plasma cutter, the crowbar and the arm flashlight; an arm
+-- saved by a version without the flashlight holds five and gets the flashlight. Loaded by
+-- Lua/Autorun/init.lua with dofile; adds to the ProstheticArmsPlus table. Nothing here calls the game
+-- while loading.
 --
--- Why Lua is needed: a saved arm has SpawnWithIdOnce satisfied, so the game never spawns the two
--- new tools into it. A new arm gets all five from the XML and is left alone.
+-- Why Lua is needed: a saved arm has SpawnWithIdOnce satisfied, so the game never spawns the new
+-- tools into it. A new arm gets all six from the XML and is left alone. The medic arms and the
+-- Diver's Arm are not released yet, so no saved one lacks a tool and they have no upgrade step.
 --
 -- An arm's tools are the ones inside it plus the one its wearer holds in the arm's own hand: the
 -- game keeps a tool in the hand across save and load (SwappableProsthetic.cs:205-219, the saved
@@ -14,26 +17,28 @@ local UAP = ProstheticArmsPlus
 
 UAP.ARM_IDS = { utilityarmprosthetic = true, utilityarmprosthetic_damaged = true }
 UAP.ORIGINAL_TOOLS = { "utilityarm_screwdriver", "utilityarm_wrench", "utilityarm_weldingtool" }
-UAP.NEW_TOOLS = { "utilityarm_plasmacutter", "utilityarm_crowbar" } -- mode 4, mode 5
+UAP.NEW_TOOLS = { "utilityarm_plasmacutter", "utilityarm_crowbar", "armflashlight" } -- modes 4, 5, 6
 UAP.ALL_TOOLS = {
     "utilityarm_screwdriver", "utilityarm_wrench", "utilityarm_weldingtool",
-    "utilityarm_plasmacutter", "utilityarm_crowbar",
+    "utilityarm_plasmacutter", "utilityarm_crowbar", "armflashlight",
 }
 UAP.TOOL_SLOT = {} -- tool identifier -> its slot (1-based) = its mode
 for slot, tool in ipairs(UAP.ALL_TOOLS) do UAP.TOOL_SLOT[tool] = slot end
-UAP.TOOL_NAMES = { utilityarm_plasmacutter = "plasma cutter", utilityarm_crowbar = "crowbar" }
+UAP.TOOL_NAMES = {
+    utilityarm_plasmacutter = "plasma cutter", utilityarm_crowbar = "crowbar", armflashlight = "flashlight",
+}
 -- Each prosthetic arm slot and the hand it works (SwappableProsthetic.GetCorrespondingHandSlotTypes,
 -- SwappableProsthetic.cs:524-530). Names index the InvSlotType table LuaCs provides.
 UAP.SIDES = {
     { prosthetic = "LeftHandProsthetic", hand = "LeftHand" },
     { prosthetic = "RightHandProsthetic", hand = "RightHand" },
 }
-UAP.SLOT_COUNT = 5
+UAP.SLOT_COUNT = 6
 UAP.PASS_INTERVAL = 1.0 -- seconds between passes over the candidate arms
 UAP.STABLE_TIME = 1.0 -- an arm must look the same for this long before tools are added
 UAP.SPAWN_TIMEOUT = 10.0 -- seconds to wait for queued tools to land in the arm
 UAP.EPSILON = 0.001
-UAP.OUT_LINE = "a tool is out of the arm; it gets the plasma cutter and crowbar once all its tools are "
+UAP.OUT_LINE = "a tool is out of the arm; it gets its new tools once all its tools are "
     .. "back (switch to the bare hand or take the arm off)."
 
 -- Helpers -----------------------------------------------------------------------------------------
@@ -64,7 +69,7 @@ function UAP.is_arm(item)
     return identifier ~= nil and UAP.ARM_IDS[identifier] == true
 end
 
--- True for one of the five tools a utility arm holds.
+-- True for one of the six tools a utility arm holds.
 function UAP.is_tool(item)
     local identifier = UAP.identifier_of(item)
     return identifier ~= nil and UAP.TOOL_SLOT[identifier] ~= nil
@@ -138,10 +143,21 @@ local function note_once(rec, key, message)
     UAP.Log(arm_name(rec) .. ": " .. message)
 end
 
+-- "a", "a and b", "a, b and c".
 local function tool_names(tools)
     local names = {}
     for i, tool in ipairs(tools) do names[i] = UAP.TOOL_NAMES[tool] or tool end
-    return table.concat(names, " and ")
+    if #names <= 2 then return table.concat(names, " and ") end
+    return table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
+end
+
+-- True when `item` in a hand belongs to the prosthetic `arm` worn on that hand's side: one of the
+-- tools auto hand lists for it (Lua/autohand.lua, AutoHand.ARM_TOOLS). The arm flashlight is a tool
+-- of every arm of the package, so a medic arm's or the Diver's Arm's flashlight in its own hand is
+-- that arm's, never a utility arm's on the other side.
+local function owned_by(arm, item)
+    if arm == nil or UAP.AutoHand == nil then return false end
+    return try(function() return UAP.AutoHand.is_own_tool(arm, item) end) == true
 end
 
 -- Reading an arm --------------------------------------------------------------------------------------
@@ -164,7 +180,8 @@ end
 
 -- Who wears an arm and which of its tools the wearer holds: { inventory, character, side, tool,
 -- other } (tool: the arm's tool in the arm's own hand; other: a utility-arm tool in the opposite
--- hand when no utility arm is worn on that side, so it can only be this arm's), or nil when nobody
+-- hand when no utility arm is worn on that side and the arm worn there, if any, does not own it, so
+-- it can only be this arm's), or nil when nobody
 -- wears the arm. With two utility arms worn each one counts only the tool in its own hand. A new tool
 -- in the opposite hand happens when a bot equips it there: after the refresh the new tools' hands
 -- are not restricted until the arm's slot changes (SwappableProsthetic.cs:64-80, 279-309), and on
@@ -182,7 +199,9 @@ function UAP.read_hand(item)
                 if other_side ~= side then
                     local other_arm = try(function() return inventory.GetItemInLimbSlot(InvSlotType[other_side.prosthetic]) end)
                     local in_hand = try(function() return inventory.GetItemInLimbSlot(InvSlotType[other_side.hand]) end)
-                    if not UAP.is_arm(other_arm) and UAP.is_tool(in_hand) then other = in_hand end
+                    if not UAP.is_arm(other_arm) and UAP.is_tool(in_hand) and not owned_by(other_arm, in_hand) then
+                        other = in_hand
+                    end
                 end
             end
             return {
@@ -204,11 +223,11 @@ end
 --   "blocked"      the arm holds something that is not one of its tools, or a tool twice;
 --   "out"          a DLC tool is neither in the arm nor in its hand;
 --   "held"         nothing is missing and a tool is in a hand (an upgraded arm in use);
---   "full"         all five tools inside, in mode order;
---   "unordered"    all five tools inside, out of mode order;
+--   "full"         all six tools inside, in mode order;
+--   "unordered"    all six tools inside, out of mode order;
 --   "held_missing" a new tool is missing and a tool is in the hand (the second value lists what to add);
 --   "missing"      a new tool is missing and the others are all inside (the second value lists what
---                  to add, plasma cutter before crowbar).
+--                  to add, in mode order: plasma cutter, crowbar, flashlight).
 function UAP.plan(slots, held, other)
     local have, any = {}, false
     for i = 1, UAP.SLOT_COUNT do
@@ -339,9 +358,42 @@ function UAP.linked_count(item)
     end)
 end
 
+-- True when the arm may own a tool this script cannot see, so adding a "missing" tool could make a
+-- duplicate: its cached tool list (linkedItems) holds all SLOT_COUNT tools, or more live tools (not
+-- removed) than the arm's slots and the hands show (`slots`, `held`, `other` as for UAP.plan). The
+-- list is built from the tools the arm had (SwappableProsthetic.cs:121, 203-252), so each live entry
+-- is a tool that exists; one not seen is somewhere this script does not look (a bot can hold a new
+-- tool in a hand that belongs to another prosthetic: new tools' hand slots are restricted only when
+-- the arm's slot type changes, SwappableProsthetic.cs:64-80). A tool that left every inventory removes
+-- itself (its OnNotContained Remove), and its removed entry does not count, so a lost tool is given
+-- back (except from a full list of SLOT_COUNT, which always blocks). A list shorter than what is seen (an old list before the refresh) never blocks. Holds for
+-- any list size: a five-tool arm (list 5, five seen) gets the flashlight, a three-tool arm (list 3,
+-- three seen) its three tools, and a four- or five-tool arm whose tool a bot holds out of sight gets
+-- nothing. Not covered: a list rebuilt without the unseen tool (after a load it holds only what the
+-- arm and its own hand had, SwappableProsthetic.cs:209-214), which looks like a missing tool.
+function UAP.may_own_unseen(item, slots, held, other)
+    local list = try(function()
+        local linked = UAP.swappable_of(item).linkedItems
+        if type(linked) ~= "table" then return nil end
+        return linked
+    end)
+    if list == nil then return false end
+    if #list >= UAP.SLOT_COUNT then return true end
+    local live = 0
+    for i = 1, #list do
+        local entry = list[i]
+        if try(function() return entry.Removed end) ~= true then live = live + 1 end
+    end
+    local seen = (held and 1 or 0) + (other and 1 or 0)
+    for i = 1, UAP.SLOT_COUNT do
+        if slots[i] then seen = seen + 1 end
+    end
+    return live > seen
+end
+
 -- SwappableProsthetic builds its list of tools (linkedItems) once, at its first Update after the
 -- arm has contents, and never again (SwappableProsthetic.cs:121,203). Clearing the private field
--- makes the next Update rebuild it from the five tools (and sync clients on a server). Returns true
+-- makes the next Update rebuild it from the six tools (and sync clients on a server). Returns true
 -- when the field was set.
 function UAP.refresh(item)
     local ok, err = pcall(function() UAP.swappable_of(item).linkedItems = nil end)
@@ -418,8 +470,11 @@ local function upgrade_held(rec, worn)
         note_once(rec, "out_logged", UAP.OUT_LINE)
         return
     end
+    -- Re-plan with the stowed tool inside, and with the arm's tool in the opposite hand (a bot's)
+    -- still counted, as the first plan counted it: without it that tool would be queued again.
+    local other = worn.other ~= nil and UAP.identifier_of(worn.other) or nil
     local inventory, _, slots = UAP.read_slots(rec.item)
-    local plan, missing = UAP.plan(slots or {}, nil)
+    local plan, missing = UAP.plan(slots or {}, nil, other)
     if inventory == nil or plan ~= "missing" then
         UAP.give_back(rec)
         note_once(rec, "out_logged", UAP.OUT_LINE)
@@ -428,7 +483,7 @@ local function upgrade_held(rec, worn)
     UAP.queue_tools(rec, inventory, missing)
 end
 
--- An arm with all five tools, a short cached list and one of its tools in its own hand: stow that
+-- An arm with all six tools, a short cached list and one of its tools in its own hand: stow that
 -- tool, put the tools in mode order, refresh and hand the tool back (UAP.drop -> UAP.give_back), so
 -- the wearer keeps the mode they chose. When the stow does not free the arm, it stays a candidate
 -- and is refreshed quietly once its tools are all inside (the "full" / "unordered" branch).
@@ -524,7 +579,7 @@ function UAP.process(rec)
 
     local plan, detail = UAP.plan(slots, held, other)
     if plan == "full" or plan == "unordered" then
-        -- All five tools and no record of adding them: after a Lua reload between the tools landing
+        -- All six tools and no record of adding them: after a Lua reload between the tools landing
         -- and the next pass, the arm's cached tool list can still hold the old three. Refresh quietly.
         local moved = plan == "unordered" and UAP.put_in_order(inventory, items)
         local count = UAP.linked_count(rec.item)
@@ -533,7 +588,7 @@ function UAP.process(rec)
         return
     end
     if plan == "held" then
-        -- All five tools are accounted for. When the cached list is still short (a Lua reload between
+        -- All six tools are accounted for. When the cached list is still short (a Lua reload between
         -- the tools landing and the refresh) and the arm's own hand holds a tool, rebuild it as an
         -- upgrade with a tool out does (stow, put in order, refresh, hand back); otherwise done.
         local count = UAP.linked_count(rec.item)
@@ -552,12 +607,7 @@ function UAP.process(rec)
         local seen = signature(slots, held, other)
         if rec.signature == seen and state.clock - rec.seen_at >= UAP.STABLE_TIME - UAP.EPSILON then
             rec.signature = nil
-            local count = UAP.linked_count(rec.item)
-            if count ~= nil and count >= UAP.SLOT_COUNT then
-                -- Its tool list already holds five: the "missing" tool is somewhere this script does not
-                -- look (a bot can hold a new tool in the other hand, because new tools' hand slots are
-                -- restricted only when the arm's slot type changes, SwappableProsthetic.cs:64-80).
-                -- Adding one would make a duplicate.
+            if UAP.may_own_unseen(rec.item, slots, held, other) then
                 UAP.drop(rec)
                 return
             end

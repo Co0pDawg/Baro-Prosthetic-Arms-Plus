@@ -3,5 +3,6 @@
   <Item file="%ModDir%/Items/utilityarm.xml" />
   <Item file="%ModDir%/Items/medicarm.xml" />
   <Item file="%ModDir%/Items/diverarm.xml" />
+  <Item file="%ModDir%/Items/armlight.xml" />
   <Text file="%ModDir%/Texts/English.xml" />
 </contentpackage>

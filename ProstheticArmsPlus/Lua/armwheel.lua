@@ -30,11 +30,34 @@
 --   ArmWheel.release() (from version 2) frees what the copy holds (its cached sprites). A copy
 --                      that replaces an older one sets the old one's `active` to false and calls its
 --                      release() when it has one, before installing.
+--   ArmWheel.add_light_provider(name, provider) -> boolean  (from version 3)
+--                      registers a light provider under the string `name` (a later call with the
+--                      same name replaces it); false, and nothing registered, unless `name` is a
+--                      string and `provider` a table with the functions state and toggle:
+--                        provider.state(arm_item) -> on[, hint]  asked each time the wheel opens on
+--                          an arm: nil when this provider has no switchable light for that arm,
+--                          else true or false (whether the light is on), and optionally a hint
+--                          string, shown in the hub under the light slice in place of "release to
+--                          select"; with a hint the slice is drawn dimmed (the light is switched but
+--                          cannot shine, e.g. "no battery");
+--                        provider.toggle(arm_item)  called when the light slice is picked.
+--                      Providers are asked in name order and the first that answers gets the light
+--                      slice, in single player and in multiplayer alike (a provider reaches its own
+--                      server). An arm no provider answers for keeps the version-2 slice: its own
+--                      LightComponents, flipped directly, single player only. A provider that
+--                      raises is skipped with one log line ([ArmWheel] light provider <name> ...);
+--                      the wheel stays on. Callable whether or not the wheel is active.
+--   ArmWheel.light_providers  (from version 3) the registered providers by name. A copy that
+--                      replaces an older one keeps the older one's providers.
 --   Text keys (optional, in any mod's texts): armwheel.<arm identifier>.mode<N> labels mode N of that
 --   arm (N = 0 for the bare hand); armwheel.hand labels every arm's bare hand; armwheel.light.on and
 --   armwheel.light.off (from version 2) label the light slice. Without them the hub names a slice
 --   after the tool, "Hand", "Light: on" or "Light: off". A slice shows only an icon; its name appears
 --   in the hub while it is highlighted.
+--
+-- Version 3: light providers (ArmWheel.add_light_provider above), so a mod whose arms have no
+-- LightComponents of their own, or that switches its light through its own server code, gets the
+-- light slice in single player and multiplayer. Everything in the version-2 contract is unchanged.
 --
 -- Version 2: the look (a ring in the sonar display's own art, one icon per slice, the highlighted
 -- name in the hub) and two fixes from the first in-game run of version 1:
@@ -71,7 +94,7 @@
 --          hand's slice, on the side the arm is worn.
 --   light  Content/Items/InventoryIconAtlas.png 704,320,64,64: the flashlight's InventoryIcon
 --          (Content/Items/Tools/tools.xml:786). The light slice, in GUIStyle.Green while the light is
---          on and dimmed while it is off.
+--          on and dimmed while it is off or its provider gives a hint (it cannot shine).
 --   placeholder  Content/UI/CommandUIAtlas.png 639,926,128,80: the bag slot icon, InventorySlot.Bag
 --          (style.xml:1806-1808). A slice whose tool has no usable icon (or whose icons fail to draw).
 --   icons  each tool's own InventoryIcon (client ItemPrefab.cs), else its Sprite; a sprite under 4 px
@@ -105,7 +128,7 @@
 -- Every registration and engine call is wrapped: an error logs "[ArmWheel] tool wheel off: <error>"
 -- once and the wheel stops acting for the session, so vanilla cycling is back.
 
-local VERSION = 2
+local VERSION = 3
 
 if type(ArmWheel) == "table" and type(ArmWheel.VERSION) == "number" and ArmWheel.VERSION >= VERSION then
     return
@@ -120,7 +143,10 @@ if type(previous) == "table" then
     if type(previous.release) == "function" then pcall(previous.release) end
 end
 
-local AW = { VERSION = VERSION, active = false }
+local AW = { VERSION = VERSION, active = false, light_providers = {} }
+if type(previous) == "table" and type(previous.light_providers) == "table" then
+    AW.light_providers = previous.light_providers
+end
 ArmWheel = AW
 
 AW.HOLD_TIME = 0.25 -- seconds; a shorter press is a tap
@@ -329,6 +355,35 @@ function AW.request_mode(arm, mode, component)
     return result
 end
 
+-- Public: see the contract at the top.
+function AW.add_light_provider(name, provider)
+    if type(name) ~= "string" or type(provider) ~= "table" then return false end
+    if type(provider.state) ~= "function" or type(provider.toggle) ~= "function" then return false end
+    AW.light_providers[name] = provider
+    return true
+end
+
+-- The light slice's entry for an arm: from the first provider (in name order) that answers, else
+-- from the arm's own LightComponents (single player only, as in version 2), else nil.
+local function light_entry(arm)
+    local names = {}
+    for name in pairs(AW.light_providers) do names[#names + 1] = name end
+    table.sort(names)
+    for _, name in ipairs(names) do
+        local provider = AW.light_providers[name]
+        local ok, on, hint = pcall(provider.state, arm)
+        if not ok then
+            AW.note("provider " .. name, "light provider " .. name .. " skipped: " .. tostring(on))
+        elseif on ~= nil then
+            if type(hint) ~= "string" or hint == "" then hint = nil end
+            return { provider = provider, provider_name = name, on = on == true, hint = hint }
+        end
+    end
+    local lights = components_named(arm, "LightComponent")
+    if #lights > 0 and not AW.is_mp_client() then return { on = lights[1].IsOn == true } end
+    return nil
+end
+
 -- Public: see the contract at the top. Removes each cached sprite (Sprite.Remove, Sprite.cs:244).
 function AW.release()
     local art = AW.art
@@ -470,8 +525,9 @@ local function polar(x, y, radius, angle)
 end
 
 -- Builds the wheel when it opens: the slices (bare hand, each tool in mode order, and the light
--- switch when the arm has lights and the game is not multiplayer, where the tick box switches it),
--- their labels, icons and places, and the style. Nothing is looked up again until the next opening.
+-- switch when a light provider answers for the arm, or the arm has lights of its own and the game is
+-- not multiplayer), their labels, icons and places, and the style. Nothing is looked up again until
+-- the next opening.
 -- Every slice's icon list ends with the placeholder, so a slice never falls back to text.
 function AW.open(press)
     local arm, component = press.arm, press.component
@@ -495,12 +551,15 @@ function AW.open(press)
             icons = with_placeholder(icons_of(tool)),
         }
     end
-    local lights = components_named(arm, "LightComponent")
-    if #lights > 0 and not AW.is_mp_client() then
-        local on = lights[1].IsOn == true
+    local light = light_entry(arm)
+    if light ~= nil then
+        local on = light.on
         entries[#entries + 1] = {
             light = true,
             on = on,
+            hint = light.hint,
+            provider = light.provider,
+            provider_name = light.provider_name,
             label = on and (text("armwheel.light.on") or AW.LIGHT_ON) or (text("armwheel.light.off") or AW.LIGHT_OFF),
             icons = with_placeholder(art.light and { art.light } or {}),
         }
@@ -547,7 +606,15 @@ local function release(press)
         local entry = press.highlighted and press.entries[press.highlighted]
         if entry == nil then return end
         if entry.light then
-            if not AW.is_mp_client() then flip_lights(press.arm) end
+            if entry.provider ~= nil then
+                local ok, err = pcall(entry.provider.toggle, press.arm)
+                if not ok then
+                    AW.note("provider " .. entry.provider_name .. " toggle",
+                        "light provider " .. entry.provider_name .. " toggle failed: " .. tostring(err))
+                end
+            elseif not AW.is_mp_client() then
+                flip_lights(press.arm)
+            end
         else
             AW.request_mode(press.arm, entry.mode, press.component)
         end
@@ -777,11 +844,11 @@ function AW.draw(press, sb)
     if not draw_art(sb, "disc", x, y, white, nil, 0, Vector2(hub, hub)) then
         circle(sb, x, y, L.hub_radius * s, text_color, 1.5 * s)
     end
-    -- Icons only: the light's in green while on and dimmed while off.
+    -- Icons only: the light's in green while on and dimmed while off or unable to shine (a hint).
     for i, entry in ipairs(entries) do
         local tint
         if entry.light then
-            tint = entry.on and color(view.green) or color({ 255, 255, 255, 255 }, AW.ALPHA.light_off)
+            tint = (entry.on and entry.hint == nil) and color(view.green) or color({ 255, 255, 255, 255 }, AW.ALPHA.light_off)
         else
             tint = (i == press.highlighted) and white or color({ 255, 255, 255, 255 }, AW.ALPHA.idle)
         end
@@ -798,7 +865,7 @@ function AW.draw(press, sb)
     -- The hub's name and hint, fitted inside the hub (cached per slice and for the centre).
     local rows, name_color
     if highlighted ~= nil then
-        highlighted.hub = highlighted.hub or AW.hub_text(press, highlighted.label, AW.HINT_PICK)
+        highlighted.hub = highlighted.hub or AW.hub_text(press, highlighted.label, highlighted.hint or AW.HINT_PICK)
         rows, name_color = highlighted.hub, color(view.green)
     else
         press.cancel_hub = press.cancel_hub or AW.hub_text(press, AW.CANCEL_LABEL, AW.HINT_KEEP)

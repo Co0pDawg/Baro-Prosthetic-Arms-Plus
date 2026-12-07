@@ -2,8 +2,8 @@
 
 Carried over from the Medic Arm checker, on the shared engine:
 
-* each arm has exactly one ItemContainer whose ``spawnwithid`` is its three tools in
-  mode order and whose capacity equals that count, and two Wearables (left forearm,
+* each arm has exactly one ItemContainer whose ``spawnwithid`` is its four tools in
+  mode order (the shared ``armflashlight`` last) and whose capacity equals that count, and two Wearables (left forearm,
   then right), each with the forearm sprite and exactly one sprite per mode 0..N, on
   that Wearable's own hand and conditional on the SwappableProsthetic; the hand is
   hidden (a 1x1 sprite) in the saw and syringe gun modes and shown in the others;
@@ -37,18 +37,8 @@ Carried over from the Medic Arm checker, on the shared engine:
   scanner (exactly one StatusHUD drawn while worn, with no power setting; the Medic
   Arm has none): everything else is compared element by element, so the two arms
   cannot drift apart;
-* each arm's light: each Wearable's forearm sprite holds exactly one LightComponent
-  and the arm has no other, with no ``powerconsumption`` (no battery), the
-  flashlight's colour and directional cone, ``InheritParentIsActive="false"``, not on
-  by default, an ``OnNotContained`` effect that switches it off on the floor, and a
-  range of at most 60% of the installed flashlight's; and exactly one CustomInterface,
-  not selectable and drawn while the arm is worn, whose one TickBox is bound to the
-  lights' ``IsOn`` (``targetitemcomponent="LightComponent"``,
-  ``ContinuousSignal="false"``) with a label the mod's texts define, and no element
-  with a keybind;
-* the utility arm carries the same light (Items/utilityarm.xml, intended change 4):
-  the override and the DLC's worn variant merged onto it pass the light rules above,
-  and the override's lights and tick box equal the Medic Arm's.
+* neither arm carries a light of its own; their last tool, the shared flashlight, and
+  the beams on their tools are the arm light's (``checks/arm_light.py``).
 """
 
 import copy
@@ -80,8 +70,6 @@ from checks.engine import (
     split_list,
     store_ids,
 )
-from checks.utility_arm import ARM_ID as UTILITY_ARM_ID
-from checks.utility_arm import DAMAGED_ARM_ID as UTILITY_DAMAGED_ID
 
 ARM_ID = "medicarmprosthetic"
 ADV_ARM_ID = "medicarmprosthetic_advanced"
@@ -89,8 +77,10 @@ SAW_ID = "medicarm_bonesaw"
 GUN_ID = "medicarm_syringegun"
 ADV_GUN_ID = "medicarm_advancedsyringegun"
 POUCH_ID = "medicarm_pouch"
-TOOLS = (SAW_ID, GUN_ID, POUCH_ID)
-ADV_TOOLS = (SAW_ID, ADV_GUN_ID, POUCH_ID)
+# The package's shared flashlight, every arm's last tool (Items/armlight.xml).
+FLASHLIGHT_TOOL = "armflashlight"
+TOOLS = (SAW_ID, GUN_ID, POUCH_ID, FLASHLIGHT_TOOL)
+ADV_TOOLS = (SAW_ID, ADV_GUN_ID, POUCH_ID, FLASHLIGHT_TOOL)
 # Each arm and its tools in mode order.
 ARMS = {ARM_ID: TOOLS, ADV_ARM_ID: ADV_TOOLS}
 ALL_TOOLS = (SAW_ID, GUN_ID, ADV_GUN_ID, POUCH_ID)
@@ -178,14 +168,6 @@ HANDLE_TOLERANCE = 0.5
 # (medic_talent_items.xml:282) on the arm, drawn while it is worn.
 SCANNER = "statushud"
 POWER_ATTRIBUTES = ("powerconsumption", "minvoltage")
-# The arm light: no stronger than this share of the vanilla flashlight's
-# range (tools.xml, flashlight). A LightComponent's range defaults to 100
-# (LightComponent.cs:43).
-FLASHLIGHT_ID = "flashlight"
-LIGHT_RANGE_SHARE = 0.6
-DEFAULT_LIGHT_RANGE = "100"
-# The flashlight's beam (tools.xml, flashlight): its colour and a directional cone.
-LIGHT_COLOR = (0.5, 0.5, 0.5, 1.0)
 # What this part adds: six new items, and no <Override>.
 REQUIRED_IDS = MOD_IDS
 OVERRIDE_IDS: tuple[str, ...] = ()
@@ -220,7 +202,7 @@ def check_arm(
         # Mode N is the N-th contained tool (SwappableProsthetic.cs:32, 203-252).
         yield (
             f"{label}: spawnwithid is {','.join(ids)}, want {','.join(tools)} "
-            "(the three tools in mode order, each once)"
+            "(its tools in mode order, each once)"
         )
     capacity = attr(containers[0], "capacity")
     if capacity != str(len(ids)):
@@ -313,215 +295,6 @@ def forearm_sprites(wearable: ET.Element) -> list[ET.Element]:
         if sprite_mode(sprite) is None
         and (attr(sprite, "limb") or "").lower() == limb
     ]
-
-
-def light_ranges(item: ET.Element | None) -> list[float]:
-    """Return the range of every LightComponent anywhere in an item."""
-    if item is None:
-        return []
-    ranges = []
-    for element in item.iter():
-        if element.tag.lower() == "lightcomponent":
-            value = parse_float(attr(element, "range") or DEFAULT_LIGHT_RANGE)
-            if value is not None:
-                ranges.append(value)
-    return ranges
-
-
-def switches_off_on_the_floor(light: ET.Element) -> bool:
-    """Tell whether a light has an OnNotContained effect setting IsOn false on This.
-
-    The effect fires only while the item is in no inventory (Item.cs:2758), and This
-    reaches every component with an IsOn, both lights included (Item.cs:2450-2456).
-    """
-    for effect in children(light, "StatusEffect"):
-        if (attr(effect, "type") or "").lower() != "onnotcontained":
-            continue
-        if (attr(effect, "targettype") or "").lower() != "this":
-            continue
-        if (attr(effect, "ison") or "").strip().lower() == "false":
-            return True
-    return False
-
-
-def check_light(
-    arm: ET.Element, label: str, mod_keys: set[str], flashlight: ET.Element | None
-) -> Iterator[str]:
-    """Yield the light problems: the arm's lights and their tick box.
-
-    Args:
-        arm: One of the mod's arm items.
-        label: How to name the arm in messages.
-        mod_keys: The text keys the mod's Text files define.
-        flashlight: The installed vanilla flashlight, or None.
-    """
-    wearables = children(arm, "Wearable")
-    for position, wearable in enumerate(wearables):
-        forearms = forearm_sprites(wearable)
-        if len(forearms) != 1:
-            continue  # check_arm reports it
-        lights = children(forearms[0], "LightComponent")
-        where = f"{label}: Wearable[{position}] forearm sprite"
-        if len(lights) != 1:
-            # The Wearable moves a sprite's light with that sprite's limb, and a second
-            # light in one sprite is added twice (Wearable.cs:484-495).
-            yield f"{where} has {len(lights)} LightComponents, want 1"
-            continue
-        light = lights[0]
-        if attr(light, "powerconsumption") is not None:
-            yield (
-                f'{where}: the light has powerconsumption="'
-                f'{attr(light, "powerconsumption")}"; the arm light needs no battery'
-            )
-        if (attr(light, "inheritparentisactive") or "").strip().lower() != "false":
-            # Otherwise the Wearable's activation switches it on at every equip
-            # (ItemComponent.cs:96-112, Wearable.cs:310, LightComponent.cs:301-306).
-            yield f'{where}: the light needs InheritParentIsActive="false"'
-        if is_true(attr(light, "ison")):
-            yield f"{where}: the light is on by default; it starts off"
-        if not switches_off_on_the_floor(light):
-            yield (
-                f"{where}: the light has no OnNotContained StatusEffect setting IsOn "
-                'to "false" on This, so a dropped arm would keep shining '
-                "(LightComponent.cs:445-451)"
-            )
-        color = attr(light, "lightcolor")
-        parts = [parse_float(part.strip()) for part in (color or "").split(",")]
-        if tuple(parts) != LIGHT_COLOR:
-            want = ",".join(f"{v:g}" for v in LIGHT_COLOR)
-            yield (
-                f"{where}: the light's lightcolor is {color!r}, want the flashlight's "
-                f"{want}"
-            )
-        if not is_true(attr(light, "directional")):
-            yield (
-                f'{where}: the light needs directional="true", a cone like the '
-                "flashlight's"
-            )
-        allowed = light_ranges(flashlight)
-        mine = parse_float(attr(light, "range") or DEFAULT_LIGHT_RANGE)
-        if not allowed:
-            yield (
-                f"{label}: the installed game has no {FLASHLIGHT_ID} light to compare "
-                "with"
-            )
-        elif mine is None or mine > max(allowed) * LIGHT_RANGE_SHARE:
-            shown = attr(light, "range") or f"{DEFAULT_LIGHT_RANGE} (the default)"
-            yield (
-                f"{where}: the light's range is {shown}, more than "
-                f"{LIGHT_RANGE_SHARE:.0%} of the {FLASHLIGHT_ID}'s {max(allowed):g}"
-            )
-    total = sum(1 for e in arm.iter() if e.tag.lower() == "lightcomponent")
-    if total != len(wearables):
-        yield (
-            f"{label}: {total} LightComponents, want one per Wearable, each in its "
-            "forearm sprite (a light elsewhere has no limb to shine from while worn)"
-        )
-    interfaces = children(arm, "CustomInterface")
-    if len(interfaces) != 1:
-        yield (
-            f"{label}: want one CustomInterface (the light's tick box), found "
-            f"{len(interfaces)}"
-        )
-        return
-    interface = interfaces[0]
-    if (attr(interface, "canbeselected") or "").strip().lower() != "false":
-        # A selected item's CustomInterface can claim the fire-mode keys from the arm
-        # (client SwappableProsthetic.cs:78-86).
-        yield f'{label}: the CustomInterface needs canbeselected="false"'
-    if not is_true(attr(interface, "drawhudwhenequipped")):
-        yield f'{label}: the CustomInterface needs drawhudwhenequipped="true"'
-    for element in interface:
-        if attr(element, "keybind") is not None:
-            yield (
-                f"{label}: CustomInterface <{element.tag} "
-                f'keybind="{attr(element, "keybind")}"> would take a key'
-            )
-    ticks = children(interface, "TickBox")
-    bound = [t for t in ticks if (attr(t, "propertyname") or "").lower() == "ison"]
-    if len(ticks) != 1 or len(bound) != 1:
-        yield (
-            f"{label}: want one TickBox bound to IsOn (propertyname), found "
-            f"{len(ticks)} TickBox(es), {len(bound)} bound"
-        )
-        return
-    tick = bound[0]
-    target = attr(tick, "targetitemcomponent") or ""
-    if target.lower() != "lightcomponent":
-        yield (
-            f'{label}: the TickBox targetitemcomponent is "{target}", want '
-            "LightComponent"
-        )
-    if (attr(tick, "continuoussignal") or "").strip().lower() != "false":
-        # A continuous tick box never writes its property (CustomInterface.cs:412-421).
-        yield f'{label}: the TickBox needs ContinuousSignal="false" to set IsOn'
-    key = (attr(tick, "text") or "").lower()
-    if key not in mod_keys:
-        yield (
-            f'{label}: the TickBox label "{attr(tick, "text")}" is not in the '
-            "mod's texts"
-        )
-
-
-def light_parts(arm: ET.Element) -> list[ET.Element]:
-    """Return an arm's forearm-sprite lights, by Wearable, then its interfaces."""
-    lights = [
-        light
-        for wearable in children(arm, "Wearable")
-        for sprite in forearm_sprites(wearable)
-        for light in children(sprite, "LightComponent")
-    ]
-    return lights + children(arm, "CustomInterface")
-
-
-def check_utility_light(
-    defined: Defined,
-    index: GameIndex,
-    mod_keys: set[str],
-    flashlight: ET.Element | None,
-) -> Iterator[str]:
-    """Yield the light problems of the utility arm, which carries the medic arms' light.
-
-    The override and the DLC's worn variant merged onto it (the variant redefines
-    both Wearables, DLC Prosthetics.xml:361-406) get the light rules of
-    :func:`check_light`; the override's lights and tick box must equal the Medic
-    Arm's. Nothing when the package has no utility arm override.
-
-    Args:
-        defined: Every item the registered Item files define.
-        index: The game index.
-        mod_keys: The text keys the mod's Text files define.
-        flashlight: The installed vanilla flashlight, or None.
-    """
-    if UTILITY_ARM_ID not in defined:
-        return
-    source, utility, _ = defined[UTILITY_ARM_ID]
-    yield from check_light(utility, f"{source}: {UTILITY_ARM_ID}", mod_keys, flashlight)
-    damaged = index.items.get(UTILITY_DAMAGED_ID)
-    if damaged is not None:  # checks/utility_arm.py names a missing variant
-        label = f"{source}: {UTILITY_DAMAGED_ID} (merged)"
-        try:
-            merged = merge_variant(utility, damaged)
-        except MergeError as err:
-            yield f"{label}: cannot reproduce the merge: {err}"
-        else:
-            yield from check_light(merged, label, mod_keys, flashlight)
-    if ARM_ID not in defined:
-        return
-    mine, theirs = light_parts(utility), light_parts(defined[ARM_ID][1])
-    if [e.tag for e in mine] != [e.tag for e in theirs]:
-        yield (
-            f"{source}: {UTILITY_ARM_ID}: its lights and tick box "
-            f"{[e.tag for e in mine]} are not the {ARM_ID}'s {[e.tag for e in theirs]}"
-        )
-        return
-    for ours, medic in zip(mine, theirs):
-        difference = diff_elements(ours, medic)
-        if difference is not None:
-            yield (
-                f"{source}: {UTILITY_ARM_ID}: <{ours.tag}> differs from the "
-                f"{ARM_ID}'s: {difference}"
-            )
 
 
 def check_tool(merged: ET.Element, label: str) -> Iterator[str]:
@@ -1040,12 +813,7 @@ def check_part(
         if arm_id in defined:
             source, arm, _ = defined[arm_id]
             yield from check_arm(arm, f"{source}: {arm_id}", tools)
-            flashlight = index.items.get(FLASHLIGHT_ID)
-            yield from check_light(arm, f"{source}: {arm_id}", mod_keys, flashlight)
             yield from check_scanner(arm, f"{source}: {arm_id}", arm_id == ADV_ARM_ID)
-    yield from check_utility_light(
-        defined, index, mod_keys, index.items.get(FLASHLIGHT_ID)
-    )
 
     try:
         advanced_gun = resolve_item(ADV_PARENT, index.items)

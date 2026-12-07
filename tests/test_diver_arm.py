@@ -153,9 +153,8 @@ def arm_problems(arm: ET.Element, game: engine.GameIndex | None = None) -> list[
     label = "diverarmprosthetic"
     out: list[str] = []
     hidden = diver_arm.HIDDEN_HAND_MODES
-    out += medic_arm.check_arm(arm, label, diver_arm.TOOLS, hidden)
+    out += medic_arm.check_arm(arm, label, diver_arm.ARM_TOOLS, hidden)
     out += diver_arm.check_arm_extras(arm, label)
-    out += medic_arm.check_light(arm, label, TEXT_KEYS, game.items["flashlight"])
     out += diver_arm.check_look(arm, game.items["prostheticharpoongun"], label)
     out += diver_arm.check_recipe(arm, game, label)
     return out
@@ -187,20 +186,13 @@ class CleanTest(unittest.TestCase):
     """The real item file passes every check against the stand-ins."""
 
     def test_arm_is_clean(self) -> None:
-        """The arm passes the arm, light, look and recipe checks."""
+        """The arm passes the arm, look and recipe checks (its light: test_arm_light)."""
         assert arm_problems(item(diver_arm.ARM_ID)) == []
 
     def test_tools_are_clean(self) -> None:
         """Each tool passes the tool checks and its own."""
         for tool in diver_arm.TOOLS:
             assert tool_problems(item(tool)) == [], tool
-
-    def test_light_equals_the_medic_arms(self) -> None:
-        """The lights and tick box are the Medic Arm's, element by element."""
-        mine = medic_arm.light_parts(DIVER[diver_arm.ARM_ID])
-        theirs = medic_arm.light_parts(MEDIC[medic_arm.ARM_ID])
-        assert len(mine) == len(theirs) == 3
-        assert all(engine.diff_elements(a, b) is None for a, b in zip(mine, theirs))
 
 
 class ArmRuleTest(unittest.TestCase):
@@ -219,12 +211,12 @@ class ArmRuleTest(unittest.TestCase):
 
     def test_capacity(self) -> None:
         """The capacity equals the tool count."""
-        problems = self.broken(lambda a: a.find("ItemContainer").set("capacity", "4"))
-        assert has(problems, "capacity 4 but 3 spawnwithid ids")
+        problems = self.broken(lambda a: a.find("ItemContainer").set("capacity", "5"))
+        assert has(problems, "capacity 5 but 4 spawnwithid ids")
 
     def test_mode_order(self) -> None:
         """The tools spawn in mode order."""
-        swapped = "diverarm_knife,diverarm_harpoongun,diverarm_sonar"
+        swapped = "diverarm_knife,diverarm_harpoongun,diverarm_sonar,armflashlight"
         problems = self.broken(
             lambda a: a.find("ItemContainer").set("spawnwithid", swapped)
         )
@@ -273,19 +265,6 @@ class ArmRuleTest(unittest.TestCase):
                 lambda a, n=name: a.find("PreferredContainer").set(n, "1")
             )
             assert has(problems, f"a PreferredContainer sets ['{name}']"), name
-
-    def test_light(self) -> None:
-        """The light rules run on this arm: no battery, and a label the texts define."""
-        def powered(arm: ET.Element) -> None:
-            arm.find("Wearable/Sprite/LightComponent").set("powerconsumption", "5")
-
-        assert has(self.broken(powered), "the arm light needs no battery")
-
-        def unlabelled(arm: ET.Element) -> None:
-            arm.find("CustomInterface/TickBox").set("text", "diverarm.light")
-
-        want = 'the TickBox label "diverarm.light" is not in'
-        assert has(self.broken(unlabelled), want)
 
     def test_look(self) -> None:
         """The item sprite, icon, body and forearm sprites are the DLC arm's."""
@@ -520,17 +499,14 @@ class InstalledGameTest(unittest.TestCase):
         return list(part)
 
     def test_clean_and_the_drift_checks_bite(self) -> None:
-        """Clean; a drifted gun, look or light is named against the installed files."""
+        """Clean; a drifted gun or look is named against the installed files."""
         assert self.run_part(self.defined()) == []
         defined = self.defined()
         defined[GUN][1].find("Holdable").set("aimpos", "70,-20")
         defined[diver_arm.ARM_ID][1].find("Wearable/Sprite").set("scale", "1.0")
-        light = defined[diver_arm.ARM_ID][1].find("Wearable/Sprite/LightComponent")
-        light.set("range", "400")
         problems = self.run_part(defined)
         assert has(problems, "<Holdable> differs from prostheticharpoongun_harpoongun")
         assert has(problems, "Wearable[0] forearm sprite differs")
-        assert has(problems, "lights and tick box differ from the medicarmprosthetic's")
 
     def test_wrong_variant_base(self) -> None:
         """A tool on the wrong vanilla item is named."""
@@ -545,10 +521,13 @@ class InstalledGameTest(unittest.TestCase):
             (mod / "Items").mkdir(parents=True)
             (mod / "Texts").mkdir()
             shutil.copy(PACKAGE / "Items" / "diverarm.xml", mod / "Items")
+            # The shared flashlight, the arm's last tool, comes with it.
+            shutil.copy(PACKAGE / "Items" / "armlight.xml", mod / "Items")
             shutil.copy(PACKAGE / "Texts" / "English.xml", mod / "Texts")
             (mod / "filelist.xml").write_text(
                 '<contentpackage name="Diver Arm">'
                 '<Item file="%ModDir%/Items/diverarm.xml"/>'
+                '<Item file="%ModDir%/Items/armlight.xml"/>'
                 '<Text file="%ModDir%/Texts/English.xml"/></contentpackage>',
                 encoding="utf-8",
             )

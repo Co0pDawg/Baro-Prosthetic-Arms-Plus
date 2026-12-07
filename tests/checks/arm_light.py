@@ -1,0 +1,441 @@
+"""The arm light's checks: the shared flashlight mode and the tools' beams.
+
+The light of every arm of the package (Items/armlight.xml, Lua/armlight.lua):
+
+* no arm (the utility arm override and the DLC's damaged variant merged onto it, both
+  medic arms, the Diver's Arm) has a LightComponent or a CustomInterface of its own:
+  the old forearm light and its always-visible tick box are gone;
+* each arm's last tool is ``armflashlight``: its one ItemContainer's ``spawnwithid``
+  ends with it and holds it once, the capacity equals the id count, and each Wearable
+  has exactly one sprite for that last mode, a copy of its mode 0 hand sprite (the
+  hand shows and holds the flashlight) apart from the sprite's name and mode;
+* ``armflashlight``, merged onto the installed vanilla ``flashlight``, is a variant of
+  it, hidden in menus, with exactly one Holdable whose slots are exactly
+  ``RightHand,LeftHand`` and that keeps the flashlight's two LightComponents and its
+  OnActive battery drain unchanged, the flashlight's battery ItemContainer unchanged
+  (it takes a ``mobilebattery``), an InventoryIcon, one Body, the house Remove effect,
+  none of the parent's PreferredContainer, Deconstruct, Fabricate, Price or Upgrade,
+  and no beam;
+* each beam tool (``BEAM_TOOLS``), as the game builds it (merged onto its parents),
+  has exactly one LightComponent with ``identifier="armlightbeam"``, and no other
+  LightComponent directly in the item or in its holdable-type component (vanilla's
+  own lights, the plasma flame's and the sonar's indicator, stay in their components);
+  the beam is a direct child of the tool's one
+  holdable-type component (Holdable or MeleeWeapon), equals ``BEAM`` (the pinned
+  values: the flashlight's colour, cone texture and directional cone, off by default,
+  ``InheritParentIsActive="false"``, no power need, no offset), and its range is at
+  most 60% of the installed flashlight's;
+* the DLC's screwdriver and wrench (``NO_BEAM_TOOLS``) have no beam: they have no Body,
+  so a light on them is never lit while held; they must not be overridden;
+* the DLC welding tool's ``<Override>`` equals the installed DLC item once its one
+  intended change (the beam in its Holdable) and the DLC path spelling are undone.
+"""
+
+import copy
+import xml.etree.ElementTree as ET
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+
+from checks.engine import (
+    DLC_MOD_DIR,
+    HOLDABLE_TYPES,
+    ONE_HANDED_SLOTS,
+    OWN_MOD_DIR,
+    GameIndex,
+    MergeError,
+    attr,
+    check_paths,
+    children,
+    diff_elements,
+    has_remove_on_not_contained,
+    is_true,
+    merge_variant,
+    parse_float,
+    parse_ints,
+    resolve_item,
+    set_attr,
+    sprite_mode,
+    split_list,
+)
+FLASHLIGHT_ID = "armflashlight"
+VANILLA_FLASHLIGHT = "flashlight"
+BEAM_ID = "armlightbeam"
+BATTERY_TAG = "mobilebattery"
+# The beam every beam tool carries, as written in the item files (Items/armlight.xml).
+BEAM = ET.fromstring(
+    '<LightComponent identifier="armlightbeam" range="480" '
+    'lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" '
+    'InheritParentIsActive="false">'
+    '<LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" '
+    'size="1.0,1.0"/>'
+    "</LightComponent>"
+)
+BEAM_RANGE_SHARE = 0.6
+DEFAULT_LIGHT_RANGE = "100"  # LightComponent.cs:43
+# Every arm and the item files' arm definitions it is checked on.
+ARM_IDS = (
+    "utilityarmprosthetic",
+    "medicarmprosthetic",
+    "medicarmprosthetic_advanced",
+    "diverarmprosthetic",
+)
+UTILITY_ARM_ID = "utilityarmprosthetic"
+DAMAGED_ARM_ID = "utilityarmprosthetic_damaged"
+# The tools that carry the beam: every tool of every arm but the flashlight itself
+# and the DLC's bodiless screwdriver and wrench.
+BEAM_TOOLS = (
+    "utilityarm_weldingtool",
+    "utilityarm_plasmacutter",
+    "utilityarm_crowbar",
+    "medicarm_bonesaw",
+    "medicarm_syringegun",
+    "medicarm_advancedsyringegun",
+    "medicarm_pouch",
+    "diverarm_harpoongun",
+    "diverarm_knife",
+    "diverarm_sonar",
+)
+NO_BEAM_TOOLS = ("utilityarm_screwdriver", "utilityarm_wrench")
+# The DLC tool this mod overrides to give it the beam.
+DLC_WELDER_ID = "utilityarm_weldingtool"
+CLEARED = ("preferredcontainer", "deconstruct", "fabricate", "price", "upgrade")
+HIDE_RECT = [0, 0, 1, 1]
+# What this part adds: the flashlight, and the DLC welder as an <Override>.
+REQUIRED_IDS = (FLASHLIGHT_ID, DLC_WELDER_ID)
+OVERRIDE_IDS = (DLC_WELDER_ID,)
+
+# (mod-relative file name, element, is an <Override>) by lower-case identifier.
+Defined = Mapping[str, tuple[str, ET.Element, bool]]
+
+
+def is_beam(element: ET.Element) -> bool:
+    """Tell whether an element is an arm light beam (by its identifier)."""
+    return (
+        element.tag.lower() == "lightcomponent"
+        and (attr(element, "identifier") or "").lower() == BEAM_ID
+    )
+
+
+def strip_beams(element: ET.Element) -> ET.Element:
+    """Return a copy of ``element`` with every beam removed (for copy comparisons)."""
+    stripped = copy.deepcopy(element)
+    for parent in stripped.iter():
+        for child in [c for c in parent if is_beam(c)]:
+            parent.remove(child)
+    return stripped
+
+
+def undo_paths(element: ET.Element) -> None:
+    """Point every DLC path back to ``%ModDir%`` as the DLC file writes it."""
+    for node in element.iter():
+        for key, value in node.attrib.items():
+            if value.lower().startswith(DLC_MOD_DIR.lower()):
+                node.set(key, OWN_MOD_DIR + value[len(DLC_MOD_DIR) :])
+
+
+def light_ranges(item: ET.Element | None) -> list[float]:
+    """Return the range of every LightComponent anywhere in an item."""
+    if item is None:
+        return []
+    out = []
+    for element in item.iter():
+        if element.tag.lower() == "lightcomponent":
+            value = parse_float(attr(element, "range") or DEFAULT_LIGHT_RANGE)
+            if value is not None:
+                out.append(value)
+    return out
+
+
+def check_no_arm_light(arm: ET.Element, label: str) -> Iterator[str]:
+    """Yield a problem for a light or a CustomInterface the arm itself carries."""
+    lights = sum(1 for e in arm.iter() if e.tag.lower() == "lightcomponent")
+    if lights:
+        yield (
+            f"{label}: has {lights} LightComponent(s) of its own; the arm light is the "
+            "flashlight mode and the tools' beams"
+        )
+    interfaces = children(arm, "CustomInterface")
+    if interfaces:
+        yield (
+            f"{label}: has {len(interfaces)} CustomInterface(s); the arm shows no "
+            "always-visible panel (the tool wheel switches the light)"
+        )
+
+
+def check_last_tool(arm: ET.Element, label: str) -> Iterator[str]:
+    """Yield the problems of the arm's last tool, which must be the flashlight."""
+    containers = children(arm, "ItemContainer")
+    if len(containers) != 1:
+        yield f"{label}: expected one ItemContainer, found {len(containers)}"
+        return
+    ids = split_list(attr(containers[0], "spawnwithid"))
+    if not ids or ids[-1] != FLASHLIGHT_ID or ids.count(FLASHLIGHT_ID) != 1:
+        yield (
+            f"{label}: spawnwithid is {','.join(ids)}; the last tool must be "
+            f"{FLASHLIGHT_ID}, once"
+        )
+    capacity = attr(containers[0], "capacity")
+    if capacity != str(len(ids)):
+        yield f"{label}: capacity {capacity} but {len(ids)} spawnwithid ids"
+    last = len(ids)
+    for position, wearable in enumerate(children(arm, "Wearable")):
+        sprites = children(wearable, "Sprite")
+        found = [s for s in sprites if sprite_mode(s) == last]
+        hands = [s for s in sprites if sprite_mode(s) == 0]
+        if len(found) != 1 or len(hands) != 1:
+            yield (
+                f"{label}: Wearable[{position}] has {len(found)} sprite(s) for mode "
+                f"{last} (the flashlight) and {len(hands)} for mode 0, want 1 each"
+            )
+            continue
+        if parse_ints(attr(found[0], "sourcerect"), 4) == HIDE_RECT:
+            yield (
+                f"{label}: Wearable[{position}] mode {last} sprite hides the hand; it "
+                "shows the hand holding the flashlight"
+            )
+        want = copy.deepcopy(hands[0])
+        set_attr(want, "name", attr(found[0], "name") or "")
+        for conditional in children(want, "Conditional"):
+            set_attr(conditional, "mode", str(last))
+        difference = diff_elements(found[0], want)
+        if difference is not None:
+            yield (
+                f"{label}: Wearable[{position}] mode {last} sprite is not a copy of "
+                f"its mode 0 hand sprite: {difference}"
+            )
+
+
+def check_flashlight(
+    item: ET.Element, merged: ET.Element, vanilla: ET.Element, label: str
+) -> Iterator[str]:
+    """Yield the flashlight tool's problems (see the module docstring).
+
+    Args:
+        item: ``armflashlight`` as written.
+        merged: It merged onto the installed flashlight.
+        vanilla: The installed ``flashlight``.
+        label: How to name it in messages.
+    """
+    if (attr(item, "variantof") or "").lower() != VANILLA_FLASHLIGHT:
+        yield f"{label}: variantof is {attr(item, 'variantof')}, want {VANILLA_FLASHLIGHT}"
+    if not is_true(attr(merged, "hideinmenus")):
+        yield f'{label}: needs hideinmenus="true", like every arm tool'
+    if not has_remove_on_not_contained(merged):
+        yield f"{label}: no OnNotContained StatusEffect with <Remove/> on This"
+    holdables = [c for c in merged if c.tag.lower() in HOLDABLE_TYPES]
+    if [(c.tag.lower(), attr(c, "slots")) for c in holdables] != [
+        ("holdable", ONE_HANDED_SLOTS)
+    ]:
+        yield (
+            f"{label}: want one Holdable with slots={ONE_HANDED_SLOTS}, found "
+            f"{[(c.tag, attr(c, 'slots')) for c in holdables]}"
+        )
+    for component in merged:
+        slots = attr(component, "slots")
+        if slots is not None and slots != ONE_HANDED_SLOTS:
+            yield f'{label}: <{component.tag} slots="{slots}"> survives the merge'
+    theirs = children(vanilla, "Holdable")
+    if holdables and len(theirs) == 1:
+        # The flashlight's lights and its OnActive drain are the Holdable's children.
+        mine_kids = [copy.deepcopy(c) for c in holdables[0]]
+        their_kids = [copy.deepcopy(c) for c in theirs[0]]
+        if [e.tag.lower() for e in mine_kids] != [e.tag.lower() for e in their_kids] or any(
+            diff_elements(a, b) is not None for a, b in zip(mine_kids, their_kids)
+        ):
+            yield (
+                f"{label}: the Holdable's lights and battery drain differ from the "
+                f"{VANILLA_FLASHLIGHT}'s"
+            )
+    mine_box, their_box = children(merged, "ItemContainer"), children(vanilla, "ItemContainer")
+    if len(mine_box) != 1 or len(their_box) != 1:
+        yield f"{label}: want the {VANILLA_FLASHLIGHT}'s one battery ItemContainer"
+    else:
+        difference = diff_elements(mine_box[0], their_box[0])
+        if difference is not None:
+            yield f"{label}: the battery ItemContainer differs: {difference}"
+        takes = [
+            item_id
+            for containable in children(mine_box[0], "Containable")
+            for item_id in split_list(attr(containable, "items"))
+        ]
+        if BATTERY_TAG not in takes:
+            yield f"{label}: its ItemContainer does not take a {BATTERY_TAG}"
+    if not children(merged, "InventoryIcon"):
+        yield f"{label}: no InventoryIcon (the hand slot and the tool wheel show it)"
+    if len(children(merged, "Body")) != 1:
+        yield f"{label}: want one Body (a held item without one is not moved to the hand)"
+    for name in CLEARED:
+        for leftover in children(merged, name):
+            yield f"{label}: the parent's <{leftover.tag}> survives; list it in ClearAll"
+    if any(is_beam(e) for e in merged.iter()):
+        yield f"{label}: carries a beam; the flashlight mode has the flashlight's own lights"
+
+
+def check_beam(
+    merged: ET.Element, label: str, flashlight: ET.Element | None
+) -> Iterator[str]:
+    """Yield the beam problems of one merged beam tool (see the module docstring)."""
+    beams = [e for e in merged.iter() if is_beam(e)]
+    if len(beams) != 1:
+        yield f"{label}: has {len(beams)} beams (LightComponent identifier={BEAM_ID}), want 1"
+    holdables = [c for c in merged if c.tag.lower() in HOLDABLE_TYPES]
+    if len(holdables) != 1:
+        yield f"{label}: want one holdable-type component to carry the beam"
+    else:
+        inside = [c for c in holdables[0] if is_beam(c)]
+        if len(inside) != 1:
+            # Only a light nested here, with its own IsActive, is switched by the script
+            # alone; any light follows the item's body (client LightComponent.cs:80-92).
+            yield f"{label}: the beam is not a direct child of its <{holdables[0].tag}>"
+    # The tool's own lights stay where vanilla has them (the plasma flame's in the
+    # RepairTool, the sonar's indicator in the Sonar); the holdable-type component and
+    # the item itself hold no light but the beam.
+    others = [
+        e
+        for e in [*merged, *(c for h in holdables for c in h)]
+        if e.tag.lower() == "lightcomponent" and not is_beam(e)
+    ]
+    if others:
+        yield (
+            f"{label}: {len(others)} other LightComponent(s) beside the beam in the "
+            "item or its holdable-type component"
+        )
+    for beam in beams:
+        difference = diff_elements(beam, BEAM)
+        if difference is not None:
+            yield f"{label}: the beam is not the pinned beam: {difference}"
+        allowed = light_ranges(flashlight)
+        mine = parse_float(attr(beam, "range") or DEFAULT_LIGHT_RANGE)
+        if not allowed:
+            yield f"{label}: the installed game has no {VANILLA_FLASHLIGHT} to compare with"
+        elif mine is None or mine > max(allowed) * BEAM_RANGE_SHARE:
+            yield (
+                f"{label}: the beam's range is {attr(beam, 'range')}, more than "
+                f"{BEAM_RANGE_SHARE:.0%} of the {VANILLA_FLASHLIGHT}'s {max(allowed):g}"
+            )
+
+
+def check_welder_drift(
+    override: ET.Element, dlc_welder: ET.Element, source: str
+) -> Iterator[str]:
+    """Yield a problem unless the welder override is the DLC welder plus only the beam."""
+    holdables = children(override, "Holdable")
+    beams = [c for h in holdables for c in h if is_beam(c)]
+    if len(holdables) != 1 or len(beams) != 1:
+        yield (
+            f"{source}: {DLC_WELDER_ID}: want one Holdable holding the one beam (the "
+            "override's only change)"
+        )
+    undone = strip_beams(override)
+    undo_paths(undone)
+    difference = diff_elements(undone, dlc_welder)
+    if difference is not None:
+        yield (
+            f"{source}: {DLC_WELDER_ID} drifted from the installed DLC welder (after "
+            f"undoing the beam): {difference}"
+        )
+
+
+def merged_tool(
+    identifier: str, defined: Defined, index: GameIndex
+) -> tuple[str, ET.Element | None, str | None]:
+    """Return (label, the tool as the game builds it, a problem) for one tool."""
+    if identifier in defined:
+        source, item, _ = defined[identifier]
+        base_id = (attr(item, "variantof") or "").lower()
+        label = f"{source}: {identifier}"
+        if not base_id:
+            return label, item, None
+        try:
+            base = resolve_item(base_id, index.items)
+        except MergeError as err:
+            return label, None, f"{label}: cannot reproduce the merge: {err}"
+        if base is None:
+            return label, None, None
+        try:
+            return label, merge_variant(base, item), None
+        except MergeError as err:
+            return label, None, f"{label}: cannot reproduce the merge: {err}"
+    label = f"installed {identifier}"
+    try:
+        return label, resolve_item(identifier, index.items), None
+    except MergeError as err:
+        return label, None, f"{label}: cannot reproduce the merge: {err}"
+
+
+def check_part(
+    defined: Defined, game_dir: Path, mod_dir: Path, index: GameIndex
+) -> Iterator[str]:
+    """Yield the arm light's problems in the mod's registered item files.
+
+    Args:
+        defined: Every item the registered Item files define.
+        game_dir: The Barotrauma install folder.
+        mod_dir: The content package folder.
+        index: The game index.
+    """
+    flashlight = index.items.get(VANILLA_FLASHLIGHT)
+    for arm_id in ARM_IDS:
+        if arm_id not in defined:
+            continue
+        source, arm, _ = defined[arm_id]
+        label = f"{source}: {arm_id}"
+        yield from check_no_arm_light(arm, label)
+        yield from check_last_tool(arm, label)
+        if arm_id == UTILITY_ARM_ID and DAMAGED_ARM_ID in index.items:
+            try:
+                damaged = merge_variant(arm, index.items[DAMAGED_ARM_ID])
+            except MergeError as err:
+                yield f"{label}: cannot merge {DAMAGED_ARM_ID} onto it: {err}"
+            else:
+                yield from check_no_arm_light(damaged, f"{source}: {DAMAGED_ARM_ID} (merged)")
+
+    if FLASHLIGHT_ID in defined:
+        source, item, _ = defined[FLASHLIGHT_ID]
+        label = f"{source}: {FLASHLIGHT_ID} (merged onto {VANILLA_FLASHLIGHT})"
+        if flashlight is None:
+            yield f"{label}: the installed game has no {VANILLA_FLASHLIGHT}"
+        else:
+            try:
+                merged = merge_variant(flashlight, item)
+            except MergeError as err:
+                yield f"{label}: cannot reproduce the merge: {err}"
+            else:
+                yield from check_flashlight(item, merged, flashlight, label)
+                yield from check_paths(merged, source, game_dir, mod_dir, index)
+
+    for tool in BEAM_TOOLS:
+        if tool not in defined:
+            yield f"{tool}: not defined by the mod, so it carries no beam"
+            continue
+        label, merged, problem = merged_tool(tool, defined, index)
+        if problem is not None:
+            yield problem
+        if merged is not None:
+            yield from check_beam(merged, label, flashlight)
+    for tool in NO_BEAM_TOOLS:
+        if tool in defined:
+            yield (
+                f"{defined[tool][0]}: {tool} is defined by the mod; the DLC tool has no "
+                "Body, so it gets no beam and is not overridden"
+            )
+            continue
+        label, merged, problem = merged_tool(tool, defined, index)
+        if problem is not None:
+            yield problem
+        if merged is not None and any(is_beam(e) for e in merged.iter()):
+            yield f"{label}: carries a beam, but has no Body to shine from"
+
+    if DLC_WELDER_ID in defined and defined[DLC_WELDER_ID][2]:
+        dlc_welder = index.items.get(DLC_WELDER_ID)
+        if dlc_welder is None:
+            yield f"the installed game has no {DLC_WELDER_ID} to compare the override with"
+        else:
+            yield from check_welder_drift(
+                defined[DLC_WELDER_ID][1], dlc_welder, defined[DLC_WELDER_ID][0]
+            )
+    elif DLC_WELDER_ID in defined:
+        yield (
+            f"{defined[DLC_WELDER_ID][0]}: {DLC_WELDER_ID} must be an <Override> of the "
+            "DLC item"
+        )

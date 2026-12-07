@@ -2,13 +2,13 @@
 
 Carried over from the Utility Arm Plus checker, on the shared engine:
 
-* drift: the override equals the installed DLC arm once the four intended changes
-  are undone, the mode 4/5 sprites have their intended shape, each Wearable's forearm
-  sprite holds exactly one LightComponent and the arm exactly one CustomInterface,
-  both the intended copies of the medic arms' light and tick box (``INTENDED_LIGHT``,
-  ``INTENDED_INTERFACE``), and the plasma cutter copies the DLC welding tool's parts
-  (the light's own rules, also on the worn variant merged onto the override, run with
-  the medic arms' light rules in ``checks/medic_arm.py``);
+* drift: the override equals the installed DLC arm once the three intended changes
+  are undone (DLC path spelling; capacity 6 with the three added ids
+  ``utilityarm_plasmacutter``, ``utilityarm_crowbar`` and ``armflashlight`` at the end
+  of ``spawnwithid``; the three added mode sprites 4, 5 and 6, each the intended copy
+  of another mode's sprite), and the plasma cutter copies the DLC welding tool's parts
+  (its beam aside: the arm light's rules, ``checks/arm_light.py``, check the beams,
+  the flashlight and that the arm has no light of its own);
 * the arm's capacity equals its ``spawnwithid`` count, and each Wearable has exactly
   one sprite per mode 0..N (also for the DLC's damaged variant, which must exist as a
   variant of the arm, merged onto the override);
@@ -26,6 +26,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
+from checks.arm_light import strip_beams
 from checks.engine import (
     DLC_MOD_DIR,
     DLC_NAME,
@@ -48,55 +49,44 @@ from checks.engine import (
 
 ARM_ID = "utilityarmprosthetic"
 DAMAGED_ARM_ID = "utilityarmprosthetic_damaged"
-NEW_TOOLS = ("utilityarm_plasmacutter", "utilityarm_crowbar")
+# The tools this mod adds to the arm, in mode order (modes 4, 5 and 6); the flashlight
+# is the package's shared one (Items/armlight.xml, checks/arm_light.py).
+NEW_TOOLS = ("utilityarm_plasmacutter", "utilityarm_crowbar", "armflashlight")
+# The utility arm's own new tools, checked here.
+OWN_TOOLS = ("utilityarm_plasmacutter", "utilityarm_crowbar")
 DLC_WELDER_ID = "utilityarm_weldingtool"
 CUTTER_ID = "utilityarm_plasmacutter"
-# What this part adds: two new tools, and the arm as an <Override> of the DLC's.
-REQUIRED_IDS = NEW_TOOLS
-OVERRIDE_IDS = (ARM_ID,)
+# What this part adds: two new tools, and the arm as an <Override> of the DLC's. The DLC
+# welding tool's <Override> (only its beam: checks/arm_light.py checks it) is in the same file.
+REQUIRED_IDS = OWN_TOOLS
+OVERRIDE_IDS = (ARM_ID, DLC_WELDER_ID)
 # Doors ask for items="crowbar" type="Equipped" and accept variants, so the arm's crowbar
 # must stay a variant of crowbar; the cutter's flame comes from the vanilla plasma cutter.
 VARIANT_BASES = {"utilityarm_plasmacutter": "plasmacutter", "utilityarm_crowbar": "crowbar"}
-MODE_NAMES = {4: "Utility Arm Plasma Cutter", 5: "Utility Arm Crowbar"}
+MODE_NAMES = {
+    4: "Utility Arm Plasma Cutter",
+    5: "Utility Arm Crowbar",
+    6: "Utility Arm Flashlight",
+}
 # Each new mode's sprite copies the sprite of another mode of the same Wearable: the
-# plasma cutter shows the welding tool's arm art; the crowbar is held in the visible
-# hand.
-MODE_SOURCES = {4: 3, 5: 0}
+# plasma cutter shows the welding tool's arm art; the crowbar and the flashlight are
+# held in the visible hand.
+MODE_SOURCES = {4: 3, 5: 0, 6: 0}
 PLASMA_LIGHT = "204,178,255,100"
 PLASMA_SOUND = "PlasmaCutterLoop.ogg"
 OXYGEN_TAG = "oxygensource"
 WELDER_PARTS = ("Sprite", "Holdable", "RepairTool", "ItemContainer")
-# Intended change 4: the medic arms' light (Items/medicarm.xml), one LightComponent in
-# each Wearable's forearm sprite, and its tick box. checks/medic_arm.py also requires
-# them to equal the Medic Arm's own.
-INTENDED_LIGHT = ET.fromstring(
-    '<LightComponent range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" '
-    'IsOn="false" InheritParentIsActive="false">'
-    '<LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" '
-    'size="1.0,1.0"/>'
-    '<StatusEffect type="OnNotContained" targettype="This" IsOn="false"/>'
-    "</LightComponent>"
-)
-INTENDED_INTERFACE = ET.fromstring(
-    '<CustomInterface canbeselected="false" drawhudwhenequipped="true" '
-    'allowuioverlap="true">'
-    '<GuiFrame relativesize="0.16,0.15" anchor="CenterLeft" pivot="BottomLeft" '
-    'relativeoffset="0.006,-0.05" style="ItemUI"/>'
-    '<TickBox text="medicarm.light" targetitemcomponent="LightComponent" '
-    'propertyname="IsOn" ContinuousSignal="false" GetValueInterval="1"/>'
-    "</CustomInterface>"
-)
-
 # (mod-relative file name, element, is an <Override>) by lower-case identifier.
 Defined = Mapping[str, tuple[str, ET.Element, bool]]
 
 
 def expected_mode_sprite(mode: int, source: ET.Element) -> ET.Element:
-    """Build the sprite the mod intends for mode 4 or 5 of one Wearable.
+    """Build the sprite the mod intends for mode 4, 5 or 6 of one Wearable.
 
     Args:
         mode: 4 (plasma cutter: a copy of this Wearable's mode 3 welding tool
-            sprite) or 5 (crowbar: a copy of this Wearable's mode 0 hand sprite).
+            sprite), 5 (crowbar) or 6 (flashlight): a copy of this Wearable's mode 0
+            hand sprite.
         source: This Wearable's sprite for ``MODE_SOURCES[mode]``.
 
     Returns:
@@ -117,65 +107,6 @@ def undo_paths(element: ET.Element) -> None:
                 node.set(key, OWN_MOD_DIR + value[len(DLC_MOD_DIR) :])
 
 
-def forearm_sprites(wearable: ET.Element) -> list[ET.Element]:
-    """Return a Wearable's sprites on its own forearm limb shown in every mode."""
-    limb = (attr(wearable, "limbtype") or "").lower()
-    return [
-        sprite
-        for sprite in children(wearable, "Sprite")
-        if sprite_mode(sprite) is None
-        and (attr(sprite, "limb") or "").lower() == limb
-    ]
-
-
-def undo_light(undone: ET.Element, source: str) -> Iterator[str]:
-    """Remove intended change 4 (the light and its tick box), yielding what is off.
-
-    Each Wearable's forearm sprite must hold exactly one LightComponent and the arm
-    exactly one CustomInterface, equal to ``INTENDED_LIGHT`` and
-    ``INTENDED_INTERFACE``. A single one is removed even when it differs (the
-    difference is named here); several are left in, so the DLC comparison names
-    them too.
-
-    Args:
-        undone: The copy of the override being turned back into the DLC arm.
-        source: The mod file name, for messages.
-    """
-    for position, wearable in enumerate(children(undone, "Wearable")):
-        forearms = forearm_sprites(wearable)
-        lights = [
-            (sprite, light)
-            for sprite in forearms
-            for light in children(sprite, "LightComponent")
-        ]
-        where = f"{source}: {ARM_ID}: Wearable[{position}] forearm sprite"
-        if len(forearms) != 1 or len(lights) != 1:
-            yield (
-                f"{where} has {len(lights)} LightComponents, want 1 (the medic arms' "
-                "light)"
-            )
-            continue
-        sprite, light = lights[0]
-        difference = diff_elements(light, INTENDED_LIGHT)
-        if difference is not None:
-            yield f"{where}: the light is not the medic arms' light: {difference}"
-        sprite.remove(light)
-    interfaces = children(undone, "CustomInterface")
-    if len(interfaces) != 1:
-        yield (
-            f"{source}: {ARM_ID}: want one CustomInterface (the light's tick box), "
-            f"found {len(interfaces)}"
-        )
-        return
-    difference = diff_elements(interfaces[0], INTENDED_INTERFACE)
-    if difference is not None:
-        yield (
-            f"{source}: {ARM_ID}: the CustomInterface is not the medic arms' tick "
-            f"box: {difference}"
-        )
-    undone.remove(interfaces[0])
-
-
 def check_drift(
     override: ET.Element, dlc_arm: ET.Element, source: str
 ) -> Iterator[str]:
@@ -190,7 +121,7 @@ def check_drift(
     undo_paths(undone)
     for container in children(undone, "ItemContainer"):
         ids = split_list(attr(container, "spawnwithid"))
-        if ids[-2:] != list(NEW_TOOLS):
+        if ids[-len(NEW_TOOLS):] != list(NEW_TOOLS):
             yield f"{source}: {ARM_ID}: spawnwithid must end with {','.join(NEW_TOOLS)}"
         kept = [i for i in ids if i not in NEW_TOOLS]
         original = attr(container, "spawnwithid") or ""
@@ -211,7 +142,6 @@ def check_drift(
                     f"is not the intended copy: {difference}"
                 )
             wearable.remove(found[0])
-    yield from undo_light(undone, source)
     difference = diff_elements(undone, dlc_arm)
     if difference is not None:
         yield (
@@ -254,10 +184,14 @@ def check_modes(arm: ET.Element, label: str) -> Iterator[str]:
 def check_cutter_matches_welder(
     cutter: ET.Element, welder: ET.Element, source: str
 ) -> Iterator[str]:
-    """Yield a problem where the cutter's copied parts differ from the DLC welder's."""
-    welder = copy.deepcopy(welder)
+    """Yield a problem where the cutter's copied parts differ from the DLC welder's.
+
+    The arm light's beam in the Holdable is not part of the copy (``checks/arm_light.py``
+    checks it), so beams are left out on both sides.
+    """
+    welder = strip_beams(welder)
     undo_paths(welder)
-    mine = copy.deepcopy(cutter)
+    mine = strip_beams(cutter)
     undo_paths(mine)
     for part in WELDER_PARTS:
         ours, theirs = children(mine, part), children(welder, part)
@@ -397,7 +331,7 @@ def check_part(
         damaged = index.items.get(DAMAGED_ARM_ID)
         if damaged is None:
             yield (
-                f"the installed game has no {DAMAGED_ARM_ID}, so its six modes "
+                f"the installed game has no {DAMAGED_ARM_ID}, so its modes "
                 "cannot be checked"
             )
         elif (attr(damaged, "variantof") or "").lower() != ARM_ID:
@@ -415,7 +349,7 @@ def check_part(
     welder = index.items.get(DLC_WELDER_ID)
     if cutter is not None and welder is not None:
         yield from check_cutter_matches_welder(cutter[1], welder, cutter[0])
-    for tool in NEW_TOOLS:
+    for tool in OWN_TOOLS:
         if tool not in defined:
             continue
         source, item, _ = defined[tool]

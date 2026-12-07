@@ -9,6 +9,7 @@ the bundle checks.
 import contextlib
 import copy
 import io
+import os
 import struct
 import sys
 import tempfile
@@ -27,29 +28,10 @@ PARTS = (check_xml.UTILITY_ARM,)
 DLC = "%ModDir%/Content/p.png"
 OURS = "%ModDir:Home &amp; Harbor Expansion%/Content/p.png"
 
-# Intended change 4: the medic arms' light and tick box, as in medicarm.xml.
-LIGHT = (
-    '<LightComponent range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" '
-    'IsOn="false" InheritParentIsActive="false">'
-    '<LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" '
-    'size="1.0,1.0"/>'
-    '<StatusEffect type="OnNotContained" targettype="This" IsOn="false"/>'
-    "</LightComponent>"
-)
-INTERFACE = (
-    '<CustomInterface canbeselected="false" drawhudwhenequipped="true" '
-    'allowuioverlap="true"><GuiFrame relativesize="0.16,0.15" anchor="CenterLeft" '
-    'pivot="BottomLeft" relativeoffset="0.006,-0.05" style="ItemUI"/>'
-    '<TickBox text="medicarm.light" targetitemcomponent="LightComponent" '
-    'propertyname="IsOn" ContinuousSignal="false" GetValueInterval="1"/>'
-    "</CustomInterface>"
-)
-
-
 def wearable(side: str, tex: str, extra: str = "", light: str = "") -> str:
     """Return a fixture Wearable with mode 0-3 sprites (right mode 3 is the 1x1).
 
-    ``light`` goes inside the forearm sprite.
+    ``light`` goes inside the forearm sprite (the arm carries none; a test adds one).
     """
     hand, arm = f"{side}Hand", f"{side}Forearm"
     weld = "0,0,1,1" if side == "Right" else "4,0,4,4"
@@ -98,13 +80,13 @@ def arm(
 
 
 def mode_sprite(side: str, mode: int) -> str:
-    """Return the intended mode 4 or 5 sprite of one Wearable of the mod's arm.
+    """Return the intended mode 4, 5 or 6 sprite of one Wearable of the mod's arm.
 
-    Mode 4 copies that Wearable's mode 3 sprite, mode 5 its mode 0 hand sprite.
+    Mode 4 copies that Wearable's mode 3 sprite, modes 5 and 6 its mode 0 hand sprite.
     """
     hand, forearm = f"{side}Hand", f"{side}Forearm"
     name = utility_arm.MODE_NAMES[mode]
-    if mode == 5:
+    if mode in (5, 6):
         rect = "0,0,4,4"
     else:
         rect = "4,0,4,4" if side == "Left" else "0,0,1,1"
@@ -117,16 +99,15 @@ def mode_sprite(side: str, mode: int) -> str:
 
 ORIGINAL = "utilityarm_screwdriver,utilityarm_wrench,utilityarm_weldingtool"
 FIVE = ORIGINAL + ",utilityarm_plasmacutter,utilityarm_crowbar"
+SIX = FIVE + ",armflashlight"
 MOD_ARM = arm(
     OURS,
-    "5",
-    FIVE,
+    "6",
+    SIX,
     (
-        mode_sprite("Left", 4) + mode_sprite("Left", 5),
-        mode_sprite("Right", 4) + mode_sprite("Right", 5),
+        mode_sprite("Left", 4) + mode_sprite("Left", 5) + mode_sprite("Left", 6),
+        mode_sprite("Right", 4) + mode_sprite("Right", 5) + mode_sprite("Right", 6),
     ),
-    LIGHT,
-    INTERFACE,
 )
 
 WELDER_PARTS = (
@@ -162,6 +143,7 @@ VANILLA_ITEMS = """<Items>
     </ItemContainer></Item>
   <Item identifier="crowbar" Scale="0.5"><Sprite texture="Content/v.png" sourcerect="0,0,16,4"/>
     <Body width="120" height="20"/><MeleeWeapon slots="RightHand+LeftHand,Any"/></Item>
+  <Item identifier="flashlight"><Sprite texture="Content/v.png"/></Item>
 </Items>"""
 
 DLC_ITEMS = f"""<Items>
@@ -190,13 +172,21 @@ MOD_CROWBAR = (
     + REMOVE
     + "</Item>"
 )
-MOD_ITEMS = f"<Items><Override>{MOD_ARM}</Override>{MOD_CUTTER}{MOD_CROWBAR}</Items>"
+# The package's shared flashlight (Items/armlight.xml), the arm's mode 6; its own rules
+# are tests/test_arm_light.py's.
+MOD_FLASHLIGHT = '<Item identifier="armflashlight" variantof="flashlight"/>'
+MOD_ITEMS = (
+    f"<Items><Override>{MOD_ARM}</Override>{MOD_CUTTER}{MOD_CROWBAR}{MOD_FLASHLIGHT}"
+    "</Items>"
+)
 
 MOD_TEXT = """<infotexts language="English">
   <entityname.utilityarm_plasmacutter>C</entityname.utilityarm_plasmacutter>
   <entitydescription.utilityarm_plasmacutter>C</entitydescription.utilityarm_plasmacutter>
   <entityname.utilityarm_crowbar>B</entityname.utilityarm_crowbar>
   <entitydescription.utilityarm_crowbar>B</entitydescription.utilityarm_crowbar>
+  <entityname.armflashlight>F</entityname.armflashlight>
+  <entitydescription.armflashlight>F</entitydescription.armflashlight>
   <Override>
     <entitydescription.utilityarmprosthetic>Five</entitydescription.utilityarmprosthetic>
   </Override>
@@ -313,7 +303,7 @@ class PackageTest(unittest.TestCase):
 
     def test_unknown_ids_are_reported(self) -> None:
         """spawnwithid, variantof and recipe ids must exist."""
-        bad = MOD_ITEMS.replace('utilityarm_crowbar"', 'utilityarm_drill"', 1)
+        bad = MOD_ITEMS.replace("utilityarm_crowbar,", "utilityarm_drill,", 1)
         want = "spawnwithid utilityarm_drill does not exist"
         assert any(want in p for p in problems_for(bad))
         bad = MOD_ITEMS.replace('variantof="crowbar"', 'variantof="nosuchitem"')
@@ -461,8 +451,8 @@ class RegistrationTest(unittest.TestCase):
         end = DLC_ITEMS.index("</Item>", start) + len("</Item>")
         gone = DLC_ITEMS[:start] + DLC_ITEMS[end:]
         assert problems_for(dlc_items=gone) == [
-            "the installed game has no utilityarmprosthetic_damaged, so its six "
-            "modes cannot be checked"
+            "the installed game has no utilityarmprosthetic_damaged, so its modes "
+            "cannot be checked"
         ]
         other = DLC_ITEMS.replace(
             'variantof="utilityarmprosthetic"', 'variantof="armbladeprosthetic"'
@@ -517,6 +507,40 @@ class RegistrationTest(unittest.TestCase):
                 status = check_xml.main([str(mod), "--game-dir", str(game)] + ONLY)
         assert status == 0
         assert "Broken.xml: cannot be read or parsed, skipped" in out.getvalue()
+
+
+GAME_DIR = Path(os.environ.get("BAROTRAUMA_DIR", check_xml.DEFAULT_GAME_DIR))
+PACKAGE = Path(__file__).resolve().parent.parent / "ProstheticArmsPlus"
+
+
+@unittest.skipUnless((GAME_DIR / "Content").is_dir(), "Barotrauma is not installed")
+class OnlyUtilityArmTest(unittest.TestCase):
+    """``--only utility-arm`` on the real utility arm with its shared flashlight."""
+
+    def test_only_utility_arm(self) -> None:
+        """The arm, its welder override and the flashlight pass; arm-light is no choice."""
+        with tempfile.TemporaryDirectory() as tmp:
+            mod = Path(tmp) / "UtilityArm"
+            (mod / "Items").mkdir(parents=True)
+            (mod / "Texts").mkdir()
+            for name in ("utilityarm.xml", "armlight.xml"):
+                (mod / "Items" / name).write_bytes((PACKAGE / "Items" / name).read_bytes())
+            text = (PACKAGE / "Texts" / "English.xml").read_bytes()
+            (mod / "Texts" / "English.xml").write_bytes(text)
+            (mod / "filelist.xml").write_text(
+                '<contentpackage name="Utility Arm">'
+                '<Item file="%ModDir%/Items/utilityarm.xml"/>'
+                '<Item file="%ModDir%/Items/armlight.xml"/>'
+                '<Text file="%ModDir%/Texts/English.xml"/></contentpackage>',
+                encoding="utf-8",
+            )
+            out = io.StringIO()
+            args = [str(mod), "--game-dir", str(GAME_DIR), "--only", "utility-arm"]
+            with contextlib.redirect_stdout(out):
+                status = check_xml.main(args)
+            assert status == 0, out.getvalue()
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            check_xml.main(["--only", "arm-light"])
 
 
 class RectTest(unittest.TestCase):
@@ -601,13 +625,19 @@ class DriftTest(unittest.TestCase):
         ), problems
 
     def test_spawnwithid_must_end_with_the_new_tools(self) -> None:
-        """The new tools must be the last two spawnwithid ids, in mode order."""
-        swapped = FIVE.replace(
+        """The new tools must be the last three spawnwithid ids, in mode order."""
+        want = (
+            "spawnwithid must end with utilityarm_plasmacutter,utilityarm_crowbar,"
+            "armflashlight"
+        )
+        swapped = SIX.replace(
             "utilityarm_plasmacutter,utilityarm_crowbar",
             "utilityarm_crowbar,utilityarm_plasmacutter",
         )
-        bad = MOD_ITEMS.replace(f'spawnwithid="{FIVE}"', f'spawnwithid="{swapped}"')
-        want = "spawnwithid must end with utilityarm_plasmacutter,utilityarm_crowbar"
+        bad = MOD_ITEMS.replace(f'spawnwithid="{SIX}"', f'spawnwithid="{swapped}"')
+        assert any(want in p for p in problems_for(bad))
+        early = ORIGINAL + ",armflashlight,utilityarm_plasmacutter,utilityarm_crowbar"
+        bad = MOD_ITEMS.replace(f'spawnwithid="{SIX}"', f'spawnwithid="{early}"')
         assert any(want in p for p in problems_for(bad))
 
     def test_cutter_must_copy_the_welder(self) -> None:
@@ -619,63 +649,71 @@ class DriftTest(unittest.TestCase):
         assert any("<Body> differs" in p for p in problems_for(bad))
 
 
-class LightDriftTest(unittest.TestCase):
-    """Intended change 4: the medic arms' light and tick box on the override."""
+class IntendedChangesTest(unittest.TestCase):
+    """The drift check undoes exactly the intended changes: capacity 6, the three added
+    ids, the three added mode sprites; the arm carries no light of its own."""
 
     def drift(self, mod_arm: str, dlc_arm: str | None = None) -> list[str]:
         """Return check_drift's problems for a fixture override and DLC arm."""
         dlc = ET.fromstring(dlc_arm or arm(DLC, "3", ORIGINAL))
         return list(utility_arm.check_drift(ET.fromstring(mod_arm), dlc, "items.xml"))
 
-    def test_the_light_is_undone_as_an_intended_change(self) -> None:
-        """The intended light and tick box leave the override equal to the DLC arm."""
+    def test_the_intended_changes_are_undone(self) -> None:
+        """Capacity 6, three added ids and three mode sprites equal the DLC arm."""
         assert self.drift(MOD_ARM) == []
 
-    def test_a_missing_light_or_tick_box_fails(self) -> None:
-        """Each forearm sprite needs one light, and the arm one CustomInterface."""
-        head, tail = MOD_ARM.rsplit(LIGHT, 1)  # the right Wearable's light
-        bare = head + tail
-        assert self.drift(bare) == [
-            "items.xml: utilityarmprosthetic: Wearable[1] forearm sprite has 0 "
-            "LightComponents, want 1 (the medic arms' light)"
-        ]
-        assert self.drift(MOD_ARM.replace(INTERFACE, "")) == [
-            "items.xml: utilityarmprosthetic: want one CustomInterface (the light's "
-            "tick box), found 0"
-        ]
-        twice = MOD_ARM.replace(LIGHT, LIGHT + LIGHT)
-        problems = self.drift(twice)
-        want = "Wearable[0] forearm sprite has 2 LightComponents"
-        assert any(want in p for p in problems)
-        assert any("drifted from the installed DLC arm" in p for p in problems)
+    def test_the_mode_6_sprite_must_be_the_hand_copy(self) -> None:
+        """Mode 6 (the flashlight) copies the Wearable's mode 0 hand sprite."""
+        left = mode_sprite("Left", 6)
+        bad = MOD_ARM.replace(left, left.replace("0,0,4,4", "0,0,1,1"))
+        problems = self.drift(bad)
+        assert any(
+            "Wearable[0] mode 6 sprite is not the intended copy" in p for p in problems
+        ), problems
 
-    def test_a_changed_light_or_tick_box_fails(self) -> None:
-        """Any attribute the medic arms' light or tick box does not have is named."""
-        dim = MOD_ARM.replace('range="480"', 'range="400"', 1)
-        assert self.drift(dim) == [
-            "items.xml: utilityarmprosthetic: Wearable[0] forearm sprite: the light is "
-            "not the medic arms' light: LightComponent @range: \"400\" vs \"480\""
-        ]
-        powered = MOD_ARM.replace('range="480"', 'range="480" powerconsumption="5"')
-        assert len(self.drift(powered)) == 2
-        frame = MOD_ARM.replace('style="ItemUI"', 'style="ItemUI2"')
-        assert self.drift(frame) == [
-            "items.xml: utilityarmprosthetic: the CustomInterface is not the medic "
-            "arms' tick box: CustomInterface/GuiFrame[0] @style: \"ItemUI2\" vs "
-            '"ItemUI"'
-        ]
+    def test_a_missing_mode_6_sprite_is_caught_by_the_mode_check(self) -> None:
+        """Without its mode 6 sprite the drift check has nothing to undo; the mode
+        check names the missing sprite."""
+        assert self.drift(MOD_ARM.replace(mode_sprite("Right", 6), "")) == []
+        problems = list(
+            utility_arm.check_modes(
+                ET.fromstring(MOD_ARM.replace(mode_sprite("Right", 6), "")), "arm"
+            )
+        )
+        assert problems == ["arm: Wearable[1] has 0 sprites for mode 6, want 1"]
+
+    def test_an_arm_light_is_drift(self) -> None:
+        """The old forearm light or tick box is no intended change any more."""
+        light = (
+            '<LightComponent range="480" lightcolor="0.5,0.5,0.5,1.0" '
+            'directional="true" IsOn="false" InheritParentIsActive="false"/>'
+        )
+        lit = arm(
+            OURS,
+            "6",
+            SIX,
+            (
+                mode_sprite("Left", 4) + mode_sprite("Left", 5) + mode_sprite("Left", 6),
+                mode_sprite("Right", 4) + mode_sprite("Right", 5) + mode_sprite("Right", 6),
+            ),
+            light,
+        )
+        problems = self.drift(lit)
+        assert len(problems) == 1 and "drifted" in problems[0], problems
+        ticked = MOD_ARM.replace(
+            "<SwappableProsthetic>", '<CustomInterface canbeselected="false"/><SwappableProsthetic>'
+        )
+        problems = self.drift(ticked)
+        assert len(problems) == 1 and "drifted" in problems[0], problems
 
     def test_a_second_unintended_change_still_fails(self) -> None:
-        """With the light in place, any other difference from the DLC arm is drift."""
+        """Any other difference from the DLC arm is drift."""
         rect = 'sourcerect="0,0,16,16"'
         changed = MOD_ARM.replace(rect, 'sourcerect="0,0,16,15"', 1)
         problems = self.drift(changed)
         assert len(problems) == 1, problems
         assert "drifted from the installed DLC arm" in problems[0]
         assert "Item/Sprite[0] @sourcerect" in problems[0]
-        lit_dlc = arm(DLC, "3", ORIGINAL, light=LIGHT)
-        problems = self.drift(MOD_ARM, lit_dlc)
-        assert len(problems) == 1 and "drifted" in problems[0], problems
 
 
 class ModesTest(unittest.TestCase):
@@ -685,27 +723,23 @@ class ModesTest(unittest.TestCase):
         """Capacity follows spawnwithid; each mode 0..N has one sprite per Wearable."""
         item = ET.fromstring(MOD_ARM)
         assert list(utility_arm.check_modes(item, "arm")) == []
-        bad = ET.fromstring(MOD_ARM.replace('capacity="5"', 'capacity="4"'))
+        bad = ET.fromstring(MOD_ARM.replace('capacity="6"', 'capacity="5"'))
         problems = list(utility_arm.check_modes(bad, "arm"))
-        assert "arm: capacity 4 but 5 spawnwithid ids" in problems
+        assert "arm: capacity 5 but 6 spawnwithid ids" in problems
         missing = ET.fromstring(MOD_ARM.replace(mode_sprite("Right", 5), ""))
         assert list(utility_arm.check_modes(missing, "arm")) == [
             "arm: Wearable[1] has 0 sprites for mode 5, want 1"
         ]
 
-    def test_damaged_variant_keeps_six_modes(self) -> None:
-        """The damaged variant merged onto the override still has modes 0..5."""
+    def test_damaged_variant_keeps_seven_modes(self) -> None:
+        """The damaged variant merged onto the override still has modes 0..6."""
         damaged = (
             '<Item identifier="d" variantof="utilityarmprosthetic">'
             '<Wearable><StatusEffect type="OnWearing"/></Wearable><Wearable/></Item>'
         )
         result = merged(MOD_ARM, damaged)
         assert list(utility_arm.check_modes(result, "d")) == []
-        for worn in check_xml.children(result, "Wearable"):
-            forearms = utility_arm.forearm_sprites(worn)
-            lights = [check_xml.children(f, "LightComponent") for f in forearms]
-            assert [len(found) for found in lights] == [1]
-        assert len(check_xml.children(result, "CustomInterface")) == 1
+        assert not [e for e in result.iter() if e.tag == "LightComponent"]
 
 
 class ToolTest(unittest.TestCase):

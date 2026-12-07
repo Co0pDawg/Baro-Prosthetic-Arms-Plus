@@ -35,14 +35,17 @@ UAP.AutoHand = AH
 -- not by the game's marks, which say that some prosthetic's tool is held but not whose:
 -- Item.ProstheticSwappableIndex is set on every tool an arm links and never cleared
 -- (SwappableProsthetic.cs:248-253, Item.cs:358), and IsStuckInHandSlot is any held item that cannot
--- be unheld (Item.cs:1312), an arm blade's blade too. The medic arm's light and the advanced arm's
--- scanner are components of the arm, never in a hand, so they are no tools here.
+-- be unheld (Item.cs:1312), an arm blade's blade too. The advanced arm's scanner is a component of
+-- the arm, never in a hand, so it is no tool here. Every arm ends with the shared armflashlight
+-- (Items/armlight.xml), so that identifier is a tool of each of them.
 AH.ARM_TOOLS = {
     utilityarmprosthetic = UAP.ALL_TOOLS,
     utilityarmprosthetic_damaged = UAP.ALL_TOOLS,
-    medicarmprosthetic = { "medicarm_bonesaw", "medicarm_syringegun", "medicarm_pouch" },
-    medicarmprosthetic_advanced = { "medicarm_bonesaw", "medicarm_advancedsyringegun", "medicarm_pouch" },
-    diverarmprosthetic = { "diverarm_harpoongun", "diverarm_knife", "diverarm_sonar" },
+    medicarmprosthetic = { "medicarm_bonesaw", "medicarm_syringegun", "medicarm_pouch", "armflashlight" },
+    medicarmprosthetic_advanced = {
+        "medicarm_bonesaw", "medicarm_advancedsyringegun", "medicarm_pouch", "armflashlight",
+    },
+    diverarmprosthetic = { "diverarm_harpoongun", "diverarm_knife", "diverarm_sonar", "armflashlight" },
 }
 AH.CHECK_INTERVAL = 0.25 -- seconds between switch-back checks
 AH.PUT_TRIES = 3 -- failed attempts to put a tool back before the switch-back is given up
@@ -172,9 +175,9 @@ end
 
 -- True when the item can go into the tool itself (an oxygen tank into the cutter, a fuel tank into the
 -- welder, syringes into either medic arm's gun, medicine into the pouch, spears into the Diver's
--- Arm's harpoon gun, a battery into its sonar). Dropped on the tool's hand slot, vanilla then puts
--- it into the tool still in that hand (Inventory.cs:633-643 -> Item.Combine
--- -> ItemContainer.Combine, ItemContainer.cs:857-876) or swaps it with the one inside
+-- Arm's harpoon gun, a battery into its sonar or into any arm's flashlight). Dropped on the tool's
+-- hand slot, vanilla then puts it into the tool still in that hand (Inventory.cs:633-643 ->
+-- Item.Combine -> ItemContainer.Combine, ItemContainer.cs:857-876) or swaps it with the one inside
 -- (Inventory.cs:650-658), so that tool must stay in the hand. CanBeContained(Item) asks whether any
 -- slot's Containable takes the item, excluded tags first (ItemContainer.cs:568-572,
 -- RelatedItem.cs:172-194), not whether a slot is free: so the pouch (chem,medical minus tool,weapon)

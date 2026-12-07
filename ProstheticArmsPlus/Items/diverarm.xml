@@ -8,13 +8,15 @@
     tests/check_xml.py pins those parts against the installed DLC arm.
     The DLC arm is locked in gun mode with no hand (<SwappableProsthetic ForceMode="1"/>, DLC :635); this arm has a
     plain SwappableProsthetic, so mode 0 is a bare hand. Modes: 0 bare hand, then one per spawnwithid id in order:
-    1 harpoon gun, 2 diving knife, 3 handheld sonar.
-    Hand sprites: the DLC harpoon arm has none (its hand is the 1x1 sprite). Modes 0, 2 and 3 show the arm blade's
+    1 harpoon gun, 2 diving knife, 3 handheld sonar, 4 flashlight.
+    Hand sprites: the DLC harpoon arm has none (its hand is the 1x1 sprite). Modes 0, 2, 3 and 4 show the arm blade's
     bare hand ("Armblade Hand Extended", DLC :257), the one the medic arms use: the harpoon forearm is dark grey
     metal, and of the DLC's two hand sprites this grey one matches it (the other, 124,147, belongs to the rusty
     crude forearm). The hand is drawn on the hand limb, so it sits where the medic arms' hand sits (TESTING.md).
     Mode 1 hides the hand as the DLC harpoon arm does (the 1x1 sprite); the gun is mounted the DLC arm's way.
-    Arm light and tick box: identical to the medic arms' (see medicarm.xml for how they work).
+    Mode 4 is the arm flashlight (armflashlight, Items/armlight.xml), the package's shared last tool, which holds
+    the battery; the arm has no light of its own, and its other tools carry the arm light's beam fed by that
+    battery (Lua/armlight.lua). Unreleased, so no saved arm lacks the flashlight and no upgrade step adds it.
     No PreferredContainer has a spawnprobability or an amount, so the arm never spawns as loot.
     Price: base price 1000 (the DLC arm's 900 + the diving knife's 29 + the handheld sonar's 150, rounded down),
     sold="false" and no store entry, so no store sells it (PriceInfo.cs:140, 174).
@@ -39,13 +41,8 @@
       <Item identifier="prostheticharpoongun" />
     </Deconstruct>
     <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
-      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,73" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.4">
-        <LightComponent range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
-          <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
-          <StatusEffect type="OnNotContained" targettype="This" IsOn="false"/>
-        </LightComponent>
-      </Sprite>
-      <!-- the arm blade's bare hand, shown in modes 0, 2 and 3 -->
+      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,73" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.4"/>
+      <!-- the arm blade's bare hand, shown in modes 0, 2, 3 and 4 -->
       <Sprite name="Diver's Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
         <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
       </Sprite>
@@ -59,15 +56,13 @@
       <Sprite name="Diver's Arm Sonar" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
         <Conditional mode="3" targetitemcomponent="SwappableProsthetic"/>
       </Sprite>
+      <Sprite name="Diver's Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+        <Conditional mode="4" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
       <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
     </Wearable>
     <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
-      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,73" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.4">
-        <LightComponent range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
-          <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
-          <StatusEffect type="OnNotContained" targettype="This" IsOn="false"/>
-        </LightComponent>
-      </Sprite>
+      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,73" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.4"/>
       <Sprite name="Diver's Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
         <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
       </Sprite>
@@ -80,14 +75,13 @@
       <Sprite name="Diver's Arm Sonar" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
         <Conditional mode="3" targetitemcomponent="SwappableProsthetic"/>
       </Sprite>
+      <Sprite name="Diver's Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+        <Conditional mode="4" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
       <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
     </Wearable>
     <!-- The only ItemContainer: the arm treats every contained item as a switchable tool. -->
-    <ItemContainer capacity="3" maxstacksize="1" locked="true" drawinventory="false" showcontainedstateindicator="false" removecontaineditemsondeconstruct="true" SpawnWithIdOnce="true" spawnwithid="diverarm_harpoongun,diverarm_knife,diverarm_sonar" allowdraganddrop="false" allowswappingcontaineditems="false"/>
-    <CustomInterface canbeselected="false" drawhudwhenequipped="true" allowuioverlap="true">
-      <GuiFrame relativesize="0.16,0.15" anchor="CenterLeft" pivot="BottomLeft" relativeoffset="0.006,-0.05" style="ItemUI"/>
-      <TickBox text="medicarm.light" targetitemcomponent="LightComponent" propertyname="IsOn" ContinuousSignal="false" GetValueInterval="1"/>
-    </CustomInterface>
+    <ItemContainer capacity="4" maxstacksize="1" locked="true" drawinventory="false" showcontainedstateindicator="false" removecontaineditemsondeconstruct="true" SpawnWithIdOnce="true" spawnwithid="diverarm_harpoongun,diverarm_knife,diverarm_sonar,armflashlight" allowdraganddrop="false" allowswappingcontaineditems="false"/>
     <SwappableProsthetic>
       <SwapSound file="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/OTHER_prostheticToolSwitch.ogg" range="500"/>
     </SwappableProsthetic>
@@ -101,7 +95,8 @@
     flashlight SubContainer's itempos). tests/check_xml.py pins these parts against the installed DLC gun.
     It keeps the harpoon gun's spear container (6 spears, harpoonammo) and RequiredItems, so it loads and fires as
     the DLC arm's gun does. Differences from the DLC gun: no nameidentifier (it has its own name), and the house
-    Remove effect (delay="1", as every tool of this mod). The harpoon gun's Body has no radius to zero.
+    Remove effect (delay="1", as every tool of this mod), and the arm light's beam in the Holdable. The harpoon
+    gun's Body has no radius to zero.
   -->
   <Item identifier="diverarm_harpoongun" variantof="harpoongun" hideinmenus="true">
     <ClearAll>
@@ -118,7 +113,12 @@
     <RangedWeapon AIHoldAimTimer="5" CombatPriority="45">
       <RequiredSkill />
     </RangedWeapon>
-    <Holdable slots="RightHand,LeftHand" handle1="-45,0" handle2="-45,0" holdpos="80,-55" aimpos="80,-20" />
+    <Holdable slots="RightHand,LeftHand" handle1="-45,0" handle2="-45,0" holdpos="80,-55" aimpos="80,-20">
+      <!-- the arm light's beam (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+        <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+      </LightComponent>
+    </Holdable>
     <ItemContainer HideItems="true">
       <SubContainer>
         <Containable itempos="18,0" />
@@ -149,7 +149,12 @@
       <Quality/>
       <Upgrade/>
     </ClearAll>
-    <MeleeWeapon slots="RightHand,LeftHand"/>
+    <MeleeWeapon slots="RightHand,LeftHand">
+      <!-- the arm light's beam (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+        <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+      </LightComponent>
+    </MeleeWeapon>
     <ItemComponent>
       <StatusEffect type="OnNotContained" targettype="This" delay="1">
         <Remove />
@@ -180,7 +185,12 @@
       <Price/>
       <Upgrade/>
     </ClearAll>
-    <Holdable slots="RightHand,LeftHand" handle1="-24,0"/>
+    <Holdable slots="RightHand,LeftHand" handle1="-24,0">
+      <!-- the arm light's beam (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+        <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+      </LightComponent>
+    </Holdable>
     <ItemComponent>
       <StatusEffect type="OnNotContained" targettype="This" delay="1">
         <Remove />
