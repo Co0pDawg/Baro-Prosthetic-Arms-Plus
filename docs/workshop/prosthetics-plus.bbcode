@@ -1,11 +1,11 @@
 [h1]Prosthetics Plus[/h1]
-[b]This mod was "Utility Arm Plus" and "Medic Arm" before.[/b] It is both of them in one mod: don't enable an old copy of either next to it.
+[b]This mod was "Utility Arm Plus" and "Medic Arm" before.[/b] It is both in one mod: don't enable an old copy of either next to it.
 
 More and better prosthetics for the [b]Home & Harbor[/b] DLC: the Utility Arm gets a [b]plasma cutter[/b] and a [b]crowbar[/b], a new [b]Medic Arm[/b] carries a [b]bone saw[/b], a [b]syringe gun[/b] and a [b]medicine pouch[/b], a new [b]Diver's Arm[/b] gives the harpoon arm a hand, a [b]diving knife[/b] and a [b]handheld sonar[/b], every arm gets a [b]flashlight[/b], new [b]eyes[/b] and a [b]scooter leg[/b] join them, and a [b]tool wheel[/b] picks any arm's mode directly.
 
 [h2]The arms[/h2]
 [list]
-[*][b]Utility Arm[/b] (the DLC's arm, changed): bare hand, screwdriver, wrench, welding tool, [b]plasma cutter[/b], [b]crowbar[/b], [b]flashlight[/b]. The plasma cutter (the welding tool's look, the plasma cutter's purple flame) takes an oxygen tank (a welding fuel tank explodes, as in a normal plasma cutter). The crowbar opens unpowered doors. The Worn Utility Arm gets the new modes too.
+[*][b]Utility Arm[/b] (the DLC's arm, changed): bare hand, screwdriver, wrench, welding tool, [b]plasma cutter[/b], [b]crowbar[/b], [b]flashlight[/b]. The plasma cutter (the welding tool's look, a plasma cutter's purple flame) takes an oxygen tank (a welding fuel tank explodes, as in vanilla). The crowbar opens unpowered doors. The Worn Utility Arm gets the new modes too.
 [*][b]Medic Arm[/b] (new): bare hand, [b]bone saw[/b], [b]syringe gun[/b] (one-handed, mounted on the forearm), [b]medicine pouch[/b] (one stack of medicine), [b]flashlight[/b]. It looks like the DLC's arm blade, tinted pale green. Sold by the Descendants' medical merchant (700, 20 reputation) and made at a Descendant fabricator from 3 titanium-aluminium alloy, 2 plastic and 2 rubber, no research.
 [*][b]Advanced Medic Arm[/b] (new): the Medic Arm with the [b]advanced syringe gun[/b] (two syringe slots) and a [b]health scanner always on[/b] while worn, in every mode, no battery. Tinted pale blue. Made at a medical fabricator from one Medic Arm and one Advanced Syringe Gun.
 [*][b]Diver's Arm[/b] (new): bare hand, [b]harpoon gun[/b] (the DLC harpoon arm's own gun), [b]diving knife[/b], [b]handheld sonar[/b] (needs a battery cell), [b]flashlight[/b]. It looks like the DLC's Harpoon Gun Arm, tinted pale teal. Made at a regular fabricator from one Harpoon Gun Arm, one diving knife and one handheld sonar, no research. With Mining Sonar Plus on, its sonar is that mod's.
@@ -24,7 +24,7 @@ More and better prosthetics for the [b]Home & Harbor[/b] DLC: the Utility Arm ge
 [h2]With Lua For Barotrauma (optional)[/h2]
 [list]
 [*][b]Old utility arms upgraded[/b]: arms in your save get their new tools (the flashlight too) seconds after loading, even with a tool out.
-[*][b]Arm light[/b]: the tool wheel's light slice makes the tool in the arm's hand shine a beam where it points, like a gun-mounted flashlight (60% of its range), powered by the arm flashlight's battery. No beam in the bare hand or on the screwdriver and wrench.
+[*][b]Arm light[/b]: the wheel's light slice lights the tool in the arm's hand, on its flashlight's battery. Aimed tools shine a beam where they point (60% of a flashlight's range); the crowbar, saw, pouch, knife and sonar glow softly, as a beam on a tool that swings or hangs points anywhere. No light in the bare hand, screwdriver or wrench.
 [*][b]Automatic hand[/b] (every arm of the mod): picking up something that needs the arm's hand (a crate, a diving suit carried in both hands) stows the tool, and it comes back when that hand is free. Medicine, syringes, spears and batteries dragged onto the held pouch, syringe gun, harpoon gun or sonar still go into it.
 [*][b]Surgery with the medic arm's saw[/b]: with the health window open, double-click the saw in the arm's hand slot to apply it like a vanilla bone saw.
 [*][b]Tool wheel[/b]: tap an arm's mode key to cycle (on release), hold it to open a compact wheel around the cursor and pick any mode. Drawn in the game's style from your install: the sonar ring, each tool's icon, the highlighted tool's name in the middle. Works for every multi-mode arm, the DLC's arm blade and other mods' included.
@@ -53,7 +53,7 @@ No special order. If another mod also changes the Utility Arm, see Compatibility
 [*]The server and every player need the mod; the game offers it when you join.
 [*]Old utility arms are upgraded by the server, and automatic hand pickups from the floor run there: that needs Lua For Barotrauma on the server. Dragging an item onto the hand slot stows the tool in single player only.
 [*]Saw surgery and the tool wheel run on each player's own game; the server needs no Lua for them.
-[*]The arm light's beams need Lua For Barotrauma on the server and on the switching player's game (the wheel sends the switch). Not tried in multiplayer yet.
+[*]The arm light needs Lua For Barotrauma on the server and on the switching player's game (the wheel sends the switch). Not tried in multiplayer yet.
 [/list]
 
 [h2]Removing the mod[/h2]
@@ -61,7 +61,7 @@ Empty the plasma cutter's tank and the flashlights' batteries first, or they are
 
 [h2]Known issues[/h2]
 [list]
-[*]The Utility Arm part was played through in single player on 1.15.34.1. The Medic Arm was run in game once (the saw's placement has been fixed since); the Advanced Medic Arm, its always-on scanner, the forearm-mounted syringe guns, automatic hand on the medic arms, the whole Diver's Arm, the eyes and the leg have not been run in game yet. Of the arm light only the wheel's light slice has been used in game; the flashlight mode and the beams are untested. The first tool wheel worked once in single player; this redrawn version has not been run yet. After updating the mod, restart the game, or the wheel shows the tools' long names. Multiplayer has not been played yet.
+[*]The Utility Arm part was played through in single player on 1.15.34.1. The Medic Arm was run in game once (the saw's placement is now fixed); the Advanced Medic Arm, its always-on scanner, the forearm-mounted syringe guns, automatic hand on the medic arms, most of the Diver's Arm, the eyes and the leg are untested. Of the arm light, the switch and beams were used once in single player; the flashlight mode and glow are untested. The first tool wheel worked once in single player; this redrawn one is untested. After updating the mod, restart the game, or the wheel shows the tools' long names. Multiplayer has not been played yet.
 [*]Save while carrying something that made an arm stow its tool, and the tool stays stowed after loading: pick its mode again.
 [*]With two of the mod's arms holding tools, dragging a one-handed item can stow both; the unneeded one comes back a moment later.
 [/list]

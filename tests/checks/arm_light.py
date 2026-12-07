@@ -1,4 +1,4 @@
-"""The arm light's checks: the shared flashlight mode and the tools' beams.
+"""The arm light's checks: the shared flashlight mode and the tools' beams and glows.
 
 The light of every arm of the package (Items/armlight.xml, Lua/armlight.lua):
 
@@ -16,24 +16,29 @@ The light of every arm of the package (Items/armlight.xml, Lua/armlight.lua):
   (it takes a ``mobilebattery``), an InventoryIcon, one Body, the house Remove effect,
   none of the parent's PreferredContainer, Deconstruct, Fabricate, Price or Upgrade,
   and no beam;
-* each beam tool (``BEAM_TOOLS``), as the game builds it (merged onto its parents),
-  has exactly one LightComponent with ``identifier="armlightbeam"``, and no other
-  LightComponent directly in the item or in its holdable-type component (vanilla's
-  own lights, the plasma flame's and the sonar's indicator, stay in their components);
-  the beam is a direct child of the tool's one
-  holdable-type component (Holdable or MeleeWeapon), equals ``BEAM`` (the pinned
-  values: the flashlight's colour, cone texture and directional cone, off by default,
-  ``InheritParentIsActive="false"``, no power need, no offset), and its range is at
-  most 60% of the installed flashlight's;
-* the DLC's screwdriver and wrench (``NO_BEAM_TOOLS``) have no beam: they have no Body,
-  so a light on them is never lit while held; they must not be overridden;
+* each tool with a light, as the game builds it (merged onto its parents), has exactly
+  one LightComponent with ``identifier="armlightbeam"``, and no other LightComponent
+  directly in the item or in its holdable-type component (vanilla's own lights, the
+  plasma flame's and the sonar's indicator, stay in their components); that light is a
+  direct child of the tool's one holdable-type component (Holdable or MeleeWeapon), its
+  range is at most 60% of the installed flashlight's, and it equals its group's pinned
+  light: ``BEAM`` on the aimed tools (``BEAM_TOOLS``: the flashlight's colour, cone
+  texture and directional cone), ``GLOW`` on the tools that swing or hang
+  (``GLOW_TOOLS``: the same colour, no texture, so the round point light, not
+  directional, range 200), both off by default, ``InheritParentIsActive="false"``, no
+  power need and no offset;
+* the DLC's screwdriver and wrench (``NO_BEAM_TOOLS``, the no-light list) have no
+  light: they have no Body, so a light on them is never lit while held; they must not
+  be overridden;
+* every tool of every arm but the flashlight is in exactly one of ``BEAM_TOOLS``,
+  ``GLOW_TOOLS`` and ``NO_BEAM_TOOLS``, and every tool of those lists is an arm's tool;
 * the DLC welding tool's ``<Override>`` equals the installed DLC item once its one
   intended change (the beam in its Holdable) and the DLC path spelling are undone.
 """
 
 import copy
 import xml.etree.ElementTree as ET
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 
 from checks.engine import (
@@ -70,6 +75,14 @@ BEAM = ET.fromstring(
     'size="1.0,1.0"/>'
     "</LightComponent>"
 )
+# The glow every glow tool carries instead: a round light centred on the tool (no
+# LightTexture, so the game's point-light texture, client LightSource.cs:368-377).
+GLOW = ET.fromstring(
+    '<LightComponent identifier="armlightbeam" range="200" '
+    'lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" '
+    'InheritParentIsActive="false"/>'
+)
+PINNED_LIGHTS = {"beam": BEAM, "glow": GLOW}
 BEAM_RANGE_SHARE = 0.6
 DEFAULT_LIGHT_RANGE = "100"  # LightComponent.cs:43
 # Every arm and the item files' arm definitions it is checked on.
@@ -81,21 +94,28 @@ ARM_IDS = (
 )
 UTILITY_ARM_ID = "utilityarmprosthetic"
 DAMAGED_ARM_ID = "utilityarmprosthetic_damaged"
-# The tools that carry the beam: every tool of every arm but the flashlight itself
-# and the DLC's bodiless screwdriver and wrench.
+# The tools that carry the beam: the aimed tools, whose aim the beam follows.
 BEAM_TOOLS = (
     "utilityarm_weldingtool",
     "utilityarm_plasmacutter",
-    "utilityarm_crowbar",
-    "medicarm_bonesaw",
     "medicarm_syringegun",
     "medicarm_advancedsyringegun",
-    "medicarm_pouch",
     "diverarm_harpoongun",
+)
+# The tools that carry the glow: they swing or hang, so a beam on them points wherever
+# the tool does (run in game: it flailed with each swing and pointed down while the
+# tool hung).
+GLOW_TOOLS = (
+    "utilityarm_crowbar",
+    "medicarm_bonesaw",
+    "medicarm_pouch",
     "diverarm_knife",
     "diverarm_sonar",
 )
+# The no-light list: the DLC's bodiless screwdriver and wrench.
 NO_BEAM_TOOLS = ("utilityarm_screwdriver", "utilityarm_wrench")
+# Each tool group and the light its tools carry ("" for none).
+TOOL_GROUPS = (("beam", BEAM_TOOLS), ("glow", GLOW_TOOLS), ("", NO_BEAM_TOOLS))
 # The DLC tool this mod overrides to give it the beam.
 DLC_WELDER_ID = "utilityarm_weldingtool"
 CLEARED = ("preferredcontainer", "deconstruct", "fabricate", "price", "upgrade")
@@ -271,10 +291,44 @@ def check_flashlight(
         yield f"{label}: carries a beam; the flashlight mode has the flashlight's own lights"
 
 
-def check_beam(
-    merged: ET.Element, label: str, flashlight: ET.Element | None
+def check_tool_groups(
+    arm_tools: Iterable[str],
+    groups: Sequence[tuple[str, Sequence[str]]] = TOOL_GROUPS,
 ) -> Iterator[str]:
-    """Yield the beam problems of one merged beam tool (see the module docstring)."""
+    """Yield a problem unless each arm tool is in one light group, each group tool an arm's.
+
+    Args:
+        arm_tools: Every tool of every arm (their ``spawnwithid``), the flashlight
+            included.
+        groups: (light, tools) pairs: ``TOOL_GROUPS``.
+    """
+    tools = {tool.lower() for tool in arm_tools} - {FLASHLIGHT_ID}
+    named = [tool for _, members in groups for tool in members]
+    for tool in sorted(set(named)):
+        lights = [light or "no light" for light, members in groups if tool in members]
+        if len(lights) != 1:
+            yield (
+                f"{tool}: in {len(lights)} light groups ({', '.join(lights)}), "
+                "want one"
+            )
+    for tool in sorted(tools - set(named)):
+        yield f"{tool}: an arm's tool in no light group (beam, glow or no light)"
+    for tool in sorted(set(named) - tools):
+        yield f"{tool}: in a light group but no arm's tool"
+
+
+def check_beam(
+    merged: ET.Element, label: str, flashlight: ET.Element | None, light: str = "beam"
+) -> Iterator[str]:
+    """Yield the light problems of one merged beam or glow tool (see the module doc).
+
+    Args:
+        merged: The tool as the game builds it.
+        label: How to name it in messages.
+        flashlight: The installed vanilla flashlight, whose range bounds the light's.
+        light: ``"beam"`` or ``"glow"``, its pinned light's key in ``PINNED_LIGHTS``.
+    """
+    pinned = PINNED_LIGHTS[light]
     beams = [e for e in merged.iter() if is_beam(e)]
     if len(beams) != 1:
         yield f"{label}: has {len(beams)} beams (LightComponent identifier={BEAM_ID}), want 1"
@@ -301,9 +355,9 @@ def check_beam(
             "item or its holdable-type component"
         )
     for beam in beams:
-        difference = diff_elements(beam, BEAM)
+        difference = diff_elements(beam, pinned)
         if difference is not None:
-            yield f"{label}: the beam is not the pinned beam: {difference}"
+            yield f"{label}: the light is not the pinned {light}: {difference}"
         allowed = light_ranges(flashlight)
         mine = parse_float(attr(beam, "range") or DEFAULT_LIGHT_RANGE)
         if not allowed:
@@ -404,15 +458,23 @@ def check_part(
                 yield from check_flashlight(item, merged, flashlight, label)
                 yield from check_paths(merged, source, game_dir, mod_dir, index)
 
-    for tool in BEAM_TOOLS:
-        if tool not in defined:
-            yield f"{tool}: not defined by the mod, so it carries no beam"
-            continue
-        label, merged, problem = merged_tool(tool, defined, index)
-        if problem is not None:
-            yield problem
-        if merged is not None:
-            yield from check_beam(merged, label, flashlight)
+    yield from check_tool_groups(
+        tool
+        for arm_id in ARM_IDS
+        if arm_id in defined
+        for container in children(defined[arm_id][1], "ItemContainer")
+        for tool in split_list(attr(container, "spawnwithid"))
+    )
+    for light, tools in TOOL_GROUPS[:2]:
+        for tool in tools:
+            if tool not in defined:
+                yield f"{tool}: not defined by the mod, so it carries no {light}"
+                continue
+            label, merged, problem = merged_tool(tool, defined, index)
+            if problem is not None:
+                yield problem
+            if merged is not None:
+                yield from check_beam(merged, label, flashlight, light)
     for tool in NO_BEAM_TOOLS:
         if tool in defined:
             yield (

@@ -13,7 +13,8 @@
     DLC technology, which could replace the DLC's own unlocks and cannot be checked offline. Anyone can make it: RequiredSkill only sets the speed (20 s at medical 50, slower below).
     Mode 4 is the arm flashlight (armflashlight, Items/armlight.xml), shared by every arm of the package and
     always the last tool: it holds the battery. The arm carries no light of its own; each other tool carries the
-    arm light's beam, fed by that flashlight's battery and switched from the tool wheel (Lua/armlight.lua).
+    arm light (a beam on the syringe guns, a glow on the saw and the pouch), fed by that flashlight's battery and
+    switched from the tool wheel (Lua/armlight.lua).
     The medic arms were never released, so no upgrade step adds the flashlight: a Medic Arm from a test save made
     before the flashlight (three tools) gets no flashlight and no upgrade, and a new arm is needed.
   -->
@@ -213,10 +214,8 @@
     <Sprite texture="Content/Items/Tools/tools.png" sourcerect="288,257,112,32" depth="0.55" origin="0.5,0.44"/>
     <Body width="112" height="26" radius="0"/>
     <MeleeWeapon slots="RightHand,LeftHand" controlpose="false" aimpos="40,20" handle1="-6.88,-0.83" handle2="-6.88,-0.83" holdangle="0" aimangle="20" EquipRotationDegrees="-90" EquipRotationDuration="0.05">
-      <!-- the arm light's beam (Items/armlight.xml) -->
-      <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
-        <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
-      </LightComponent>
+      <!-- the arm light's glow (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
     </MeleeWeapon>
     <ItemComponent>
       <StatusEffect type="OnNotContained" targettype="This" delay="1">
@@ -318,10 +317,8 @@
     <Sprite texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" depth="0.55"/>
     <Body width="1" height="1"/>
     <Holdable slots="RightHand,LeftHand" handle1="0,0" handle2="0,0">
-      <!-- the arm light's beam (Items/armlight.xml) -->
-      <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
-        <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
-      </LightComponent>
+      <!-- the arm light's glow (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
     </Holdable>
     <ItemContainer capacity="1" hideitems="true" drawinventory="true" allowdraganddrop="true">
       <Containable items="chem,medical" excludeditems="tool,weapon"/>

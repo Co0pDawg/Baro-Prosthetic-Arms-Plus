@@ -18,19 +18,30 @@
     leaves every inventory. The flashlight's own Body (48x15), sprite and inventory icon are kept: the arm's
     hand stays visible in this mode and holds it, and the tool wheel shows its icon.
 
-    The beam: every other tool of every arm, except the DLC's screwdriver and wrench, carries one LightComponent
-    with identifier="armlightbeam" nested in its holdable-type component (Holdable, or MeleeWeapon for the bone
-    saw and the diving knife):
+    The tool light: every other tool of every arm, except the DLC's screwdriver and wrench, carries one
+    LightComponent with identifier="armlightbeam" nested in its holdable-type component (Holdable, or MeleeWeapon
+    for the bone saw and the diving knife). It is a beam on the aimed tools (welding tool, plasma cutter, both
+    syringe guns, harpoon gun):
       <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true"
                       IsOn="false" InheritParentIsActive="false">
         <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
       </LightComponent>
-    The flashlight's main beam (same colour, cone texture and directional cone) at 480 of its 800 range (60%):
-    the flashlight mode stays the full-strength light. How it works (Barotrauma 1.15.34.1 source):
-      * It shines where the tool points: a light whose ParentBody is not set follows the item's own body
-        (client LightComponent.cs:80-92: position, and rotation from body.DrawRotation), and a held tool's body
-        is posed and aimed by its Holdable (Holdable.cs:1717-1740). The component it is nested in decides only
-        whether it inherits that component's IsActive.
+    the flashlight's main beam (same colour, cone texture and directional cone) at 480 of its 800 range (60%),
+    so the flashlight mode stays the full-strength light. It is a glow on the tools that swing or hang (crowbar,
+    bone saw, medicine pouch, diving knife, handheld sonar), because a beam points wherever the tool does: run in
+    game once, the beam on those flailed around with the tool and pointed at the floor while the tool hung:
+      <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false"
+                      IsOn="false" InheritParentIsActive="false"/>
+    a round light centred on the tool, as the vanilla flare's (Content/Items/Tools/tools.xml, flare): with no
+    LightTexture the game draws the round point-light texture (client LightSource.cs:368-377,
+    Content/Lights/pointlight_bright.png) centred on the light, so the tool's rotation does not show;
+    directional="false" lets it cast shadows all round (LightSource.cs:62-64). Range 200, the diving suit
+    helmet light's. The identifier stays armlightbeam, so Lua/armlight.lua switches and drains both alike.
+    How the tool light works (Barotrauma 1.15.34.1 source; "beam" below means either):
+      * It moves with the tool, and a beam shines where the tool points: a light whose ParentBody is not set
+        follows the item's own body (client LightComponent.cs:80-92: position, and rotation from
+        body.DrawRotation), and a held tool's body is posed and aimed by its Holdable (Holdable.cs:1717-1740).
+        The component it is nested in decides only whether it inherits that component's IsActive.
       * InheritParentIsActive="false": otherwise the holdable's activation at every equip would switch it on
         (ItemComponent.cs:96-112, 462-471; LightComponent.cs:301-306). So it is lit only when Lua/armlight.lua
         sets IsOn (single player and server; the server sends the state to every client, LightComponent server
@@ -44,7 +55,7 @@
         Item.RotationRad, LightComponent client :138-144; LightManager.cs:277 adds it unrotated).
       * Dark while the tool is stowed in the arm: its body is disabled there (LightComponent.cs:445-451).
     The DLC screwdriver and wrench have no Body (the DLC's ClearAll removes it), so a light on them would never
-    be lit while held and has no aim to follow; they carry no beam (see the welder override in utilityarm.xml).
+    be lit while held and has no aim to follow; they carry no light (see the welder override in utilityarm.xml).
   -->
   <Item identifier="armflashlight" variantof="flashlight" hideinmenus="true">
     <ClearAll>

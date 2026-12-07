@@ -8,7 +8,8 @@ The tool lists live in three Lua tables and in the item XML:
 
 * ``AH.ARM_TOOLS`` (Lua/autohand.lua): each arm's tools, in mode order;
 * ``UAP.ALL_TOOLS`` (Lua/core.lua): the utility arm's six tools, in mode order;
-* ``AL.BEAM_TOOLS`` (Lua/armlight.lua): the tools that carry a beam;
+* ``AL.BEAM_TOOLS`` (Lua/armlight.lua): the tools that carry an arm light, a beam or
+  a glow (both an ``armlightbeam`` LightComponent);
 * each arm's ItemContainer ``spawnwithid`` (Items/*.xml), and the tools that carry a
   ``LightComponent`` with ``identifier="armlightbeam"``.
 

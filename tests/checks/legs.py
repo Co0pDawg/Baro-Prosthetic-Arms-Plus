@@ -17,6 +17,9 @@ it came from, so a DLC update that changes one fails the check:
   each limb), on the scooter strip's texture and the Wearable's own leg limb, with the
   leg sprite's scale attributes (so the two share one scale and the origin places it),
   and ``canbehiddenbyotherwearables="false"`` (the leg sprite hides other wearables);
+* its root attributes (``ROOT_ATTRIBUTES`` of ``checks/eyes.py``: tags, scale,
+  category, cargo container, impact sound) and its Deconstruct time equal the merged
+  Descendant leg's;
 * it is made at ``FABRICATOR`` (``LEG_RECIPE``, as the package's Medic Arm) from one
   Descendant leg and one scooter leg, deconstructs into the Descendant leg's outputs,
   costs the two base prices summed, and shares the eye items' loot, store and tint
@@ -42,9 +45,11 @@ from checks.eyes import (
     Defined,
     Recipe,
     check_deconstruct,
+    check_deconstruct_time,
     check_new_item,
     check_price,
     check_recipe,
+    check_root,
     comparable,
 )
 from checks.medic_arm import base_price, recipe_entries
@@ -241,6 +246,8 @@ def check_leg(leg: ET.Element, index: GameIndex, label: str) -> Iterator[str]:
     if descendant is None or scooter is None:
         yield f"{label}: the installed game lacks {DESCENDANT_LEG} or {SCOOTER_LEG}"
         return
+    yield from check_root(leg, descendant, DESCENDANT_LEG, label)
+    yield from check_deconstruct_time(leg, descendant, DESCENDANT_LEG, label)
     yield from check_parts(leg, descendant, scooter, label)
     yield from check_wearables(leg, descendant, scooter, label)
     prices = [base_price(descendant), base_price(scooter)]

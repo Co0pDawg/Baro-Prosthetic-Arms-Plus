@@ -5,8 +5,9 @@
 --
 -- The light of every arm of the package (Items/armlight.xml): its last tool is the arm flashlight,
 -- which holds the battery and is a vanilla flashlight while it is in the hand; every other tool but the
--- DLC's screwdriver and wrench carries a beam, a LightComponent (identifier "armlightbeam") that shines
--- along the tool's aim and is lit only when this script sets its IsOn.
+-- DLC's screwdriver and wrench carries a light, a LightComponent (identifier "armlightbeam") that is
+-- lit only when this script sets its IsOn: a beam along the aim on the aimed tools, a round glow on the
+-- tools that swing or hang. "Beam" below means either.
 --
 -- "Light wanted": per worn arm, on or off, switched from the tool wheel's light slice (Lua/armwheel.lua
 -- light provider). Off by default and kept only in this script's memory, by arm, for the round: it is
@@ -57,7 +58,7 @@ AL.NET_STATE = "ProstheticsPlus.armLight.state"
 AL.PROVIDER = "ProstheticsPlus"
 AL.NO_BATTERY_KEY = "prostheticsplus.light.nobattery"
 AL.NO_BATTERY = "no battery"
--- The tools that carry a beam (Items/*.xml; tests/checks/arm_light.py BEAM_TOOLS; tests/test_tool_lists.py
+-- The tools that carry a beam or a glow (Items/*.xml; tests/checks/arm_light.py BEAM_TOOLS and GLOW_TOOLS; tests/test_tool_lists.py
 -- pins both against the item XML). The round scans do not depend on it: AL.all_off looks for a beam on
 -- every tool of the package's arms (AL.PACKAGE_TOOLS).
 AL.BEAM_TOOLS = {

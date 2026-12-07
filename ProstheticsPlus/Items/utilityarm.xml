@@ -10,7 +10,8 @@
          sprites (copies of its mode 0 hand sprite: the crowbar and the flashlight are held in the arm's hand,
          which stays visible).
     The arm carries no light of its own: the flashlight mode is the arm's light, and every other tool but the
-    screwdriver and the wrench carries a beam fed by that flashlight's battery (Items/armlight.xml, Lua/armlight.lua).
+    screwdriver and the wrench carries a beam (the crowbar a glow) fed by that flashlight's battery (Items/armlight.xml,
+    Lua/armlight.lua).
     Arms saved by the version that had a forearm light and a "Light" tick box load as before: a saved item's
     components are matched by name (Item.cs:4600-4632), so the saved Wearables, ItemContainer (the tools) and
     SwappableProsthetic (the mode) still find their own data and the saved light and tick box are ignored.
@@ -191,7 +192,7 @@
     scale 0.35 makes the 130 px sprite about 45 px long. Holdable handle1/handle2 (unscaled sprite pixels) put
     the fist on the shaft near its straight end, so it looks held in the hand. The tuning values all sit on the
     item line and the Holdable line below; check them in game (TESTING.md row U5). The Holdable holds the arm
-    light's beam (Items/armlight.xml).
+    light's glow (Items/armlight.xml).
   -->
   <Item identifier="utilityarm_crowbar" variantof="crowbar" hideinmenus="true" scale="0.35">
     <ClearAll>
@@ -205,10 +206,8 @@
     </ClearAll>
     <Body width="1" height="1"/>
     <Holdable slots="RightHand,LeftHand" controlpose="true" aimpos="45,10" holdangle="60" handle1="-45,0" handle2="-45,0">
-      <!-- the arm light's beam (Items/armlight.xml) -->
-      <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
-        <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
-      </LightComponent>
+      <!-- the arm light's glow (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
     </Holdable>
     <ItemComponent>
       <StatusEffect type="OnNotContained" targettype="This" delay="1">

@@ -34,7 +34,7 @@ LIGHT, MEDIC = eyes.THERMAL_LIGHT_ID, eyes.MEDIC_ID
 
 # The DLC eyes (DLC Prosthetics.xml:155-231, loot entries and comments left out) and the
 # vanilla health scanner (medic_gear.xml:3-31): the parts the checks read.
-FLASHLIGHTEYES = f"""<Item name="" identifier="flashlighteyes" category="Equipment" Tags="smallitem,tool,provocative,prosthetic" Scale="0.5">
+FLASHLIGHTEYES = f"""<Item name="" identifier="flashlighteyes" category="Equipment" Tags="smallitem,tool,provocative,prosthetic" cargocontaineridentifier="metalcrate" Scale="0.5" impactsoundtag="impact_soft">
   <Price baseprice="250" minavailable="0" maxavailable="2" requiredfaction="descendants">
     <Price storeidentifier="merchantmedicaldescendants"/>
   </Price>
@@ -70,7 +70,7 @@ FLASHLIGHTEYES = f"""<Item name="" identifier="flashlighteyes" category="Equipme
   </Holdable>
   <AiTarget sightrange="3000" />
 </Item>"""
-THERMALEYES = f"""<Item name="" identifier="thermaleyes" category="Equipment" Tags="smallitem,tool,provocative,prosthetic" Scale="0.5">
+THERMALEYES = f"""<Item name="" identifier="thermaleyes" category="Equipment" Tags="smallitem,tool,provocative,prosthetic" cargocontaineridentifier="metalcrate" Scale="0.5" impactsoundtag="impact_soft">
   <Price baseprice="800" requiredfaction="descendants">
     <Price storeidentifier="merchantarmorydescendants" minavailable="2"/>
   </Price>
@@ -318,6 +318,38 @@ class ThermalLightTest(unittest.TestCase):
         assert has(problems, "deconstructing gives 2264 worth, more than the 1050 put in")
         assert has(problems, "more than 90% of its price 1050")
 
+    def test_root_attributes(self) -> None:
+        """Tags, scale, category, crate and impact sound are the flashlight eyes'."""
+        for name, value, want in (
+            ("Tags", "smallitem,tool,provocative", "tags is 'smallitem,tool,provocative'"),
+            ("Scale", "3", "scale is '3', want '0.5' (flashlighteyes)"),
+            ("category", "Medical", "category is 'Medical', want 'Equipment'"),
+            ("cargocontaineridentifier", "crate", "cargocontaineridentifier is 'crate'"),
+            ("impactsoundtag", "impact_metal_light", "impactsoundtag is 'impact_metal"),
+        ):
+            with self.subTest(name=name):
+                problems = problems_of(LIGHT, lambda e, n=name, v=value: e.set(n, v))
+                assert has(problems, want), problems
+        problems = problems_of(LIGHT, lambda e: e.attrib.pop("Tags"))
+        assert has(problems, "tags is None, want 'smallitem,tool,provocative,prosthetic'")
+        assert problems_of(LIGHT, lambda e: e.set("Scale", "0.50")) == []
+
+        def bigger(items: dict[str, ET.Element]) -> None:
+            items["flashlighteyes"].set("Scale", "0.6")
+
+        assert has(problems_of(LIGHT, game=bigger), "want '0.6' (flashlighteyes)")
+
+    def test_deconstruct_time(self) -> None:
+        """The thermal eyes' deconstruct time, 20 s."""
+        problems = problems_of(LIGHT, lambda e: e.find("Deconstruct").set("time", "1"))
+        assert has(problems, "Deconstruct time is [1.0], want thermaleyes's [20.0]")
+
+        def slower(items: dict[str, ET.Element]) -> None:
+            items["thermaleyes"].find("Deconstruct").set("time", "25")
+
+        problems = problems_of(LIGHT, game=slower)
+        assert has(problems, "Deconstruct time is [20.0], want thermaleyes's [25.0]")
+
     def test_loot_tint_and_variant(self) -> None:
         """Not loot, tinted its own colour, a full item."""
         for name in eyes.LOOT_ATTRIBUTES:
@@ -407,6 +439,39 @@ class MedicTest(unittest.TestCase):
             MEDIC, lambda e: e.find("Fabricate").set("requiredtime", "10")
         )
         assert has(problems, "requiredtime is 10.0, want 20.0")
+
+    def test_root_attributes(self) -> None:
+        """The thermal eyes' scale, crate and sound; pinned tags and category."""
+        assert eyes.MEDIC_ROOT["tags"] == "smallitem,tool,prosthetic"
+        for name, value, want in (
+            ("Tags", "smallitem,tool,provocative,prosthetic", "want 'smallitem,tool,prost"),
+            ("Tags", "smallitem,tool", "tags is 'smallitem,tool', want"),
+            ("Scale", "3", "scale is '3', want '0.5' (thermaleyes)"),
+            ("category", "Equipment", "category is 'Equipment', want 'Equipment,Medical'"),
+            ("cargocontaineridentifier", "crate", "cargocontaineridentifier is 'crate'"),
+            ("impactsoundtag", "impact_metal_light", "impactsoundtag is 'impact_metal"),
+        ):
+            with self.subTest(name=name, value=value):
+                problems = problems_of(MEDIC, lambda e, n=name, v=value: e.set(n, v))
+                assert has(problems, want), problems
+
+        def no_crate(items: dict[str, ET.Element]) -> None:
+            del items["thermaleyes"].attrib["cargocontaineridentifier"]
+
+        problems = problems_of(MEDIC, game=no_crate)
+        assert has(problems, "cargocontaineridentifier is 'metalcrate', want None"), problems
+
+    def test_deconstruct_time(self) -> None:
+        """The thermal eyes' deconstruct time, 20 s."""
+        problems = problems_of(MEDIC, lambda e: e.find("Deconstruct").set("time", "1"))
+        assert has(problems, "Deconstruct time is [1.0], want thermaleyes's [20.0]")
+
+        def gone(items: dict[str, ET.Element]) -> None:
+            del items["thermaleyes"]
+
+        problems = problems_of(MEDIC, game=gone)
+        assert has(problems, "no thermaleyes to compare the root with"), problems
+        assert has(problems, "no thermaleyes to compare the time with"), problems
 
     def test_deconstruct(self) -> None:
         """One FPGA circuit and one plastic."""

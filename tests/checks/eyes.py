@@ -15,6 +15,13 @@ DLC update that changes one fails the check:
   Wearable, and the vanilla ``healthscanner``'s StatusHUD (no thermal view); it is made
   at the medical fabricator (``MEDIC_RECIPE``), deconstructs into ``MEDIC_DECONSTRUCT``
   and costs the health scanner's base price plus ``MEDIC_PRICE_EXTRA``;
+* each item's root ``ROOT_ATTRIBUTES`` (tags, scale, category, cargo container, impact
+  sound) and its Deconstruct time equal those of the item it was copied from
+  (``thermallighteyes``: ``flashlighteyes``' attributes and ``thermaleyes``' time;
+  ``medicscannereyes``: ``thermaleyes``' scale, cargo container, impact sound and time),
+  except where they differ on purpose and are pinned here (``MEDIC_ROOT``: its tags
+  without ``provocative``, since it has no AiTarget to provoke with, and its medical
+  category); the leg (``checks/legs.py``) uses the same rule;
 * each is worn in the eye slot only (``Any,HealthInterface``), is tinted (both colours
   set and equal, not white, and no other item of the package's tint), is not loot, no
   store sells it (one Price, ``sold="false"``), every fabricator and ingredient is an
@@ -78,6 +85,21 @@ MEDIC_SKILLS = [("medical", 40.0)]
 MEDIC_INGREDIENTS = [(HEALTH_SCANNER, 1), ("fpgacircuit", 1), ("plastic", 2)]
 MEDIC_DECONSTRUCT = [("fpgacircuit", 1), ("plastic", 1)]
 MEDIC_PRICE_EXTRA = 100
+# The root attributes every new item keeps from the item it was copied from, unless
+# pinned (names case-insensitive; tags and category compared as lists, scale as a
+# number).
+ROOT_ATTRIBUTES = (
+    "tags", "scale", "category", "cargocontaineridentifier", "impactsoundtag"
+)
+LIST_ATTRIBUTES = ("tags", "category")
+NUMBER_ATTRIBUTES = ("scale",)
+# What each eye copies its root attributes and Deconstruct time from.
+THERMAL_LIGHT_ROOT = FLASHLIGHT_EYES
+THERMAL_LIGHT_DECONSTRUCT_TIME = THERMAL_EYES
+MEDIC_ROOT_SOURCE = THERMAL_EYES
+MEDIC_DECONSTRUCT_TIME = THERMAL_EYES
+# The medic eyes' root attributes that differ from the thermal eyes' on purpose.
+MEDIC_ROOT = {"tags": "smallitem,tool,prosthetic", "category": "Equipment,Medical"}
 # Playbook section 4: what deconstructing gives back is worth at most this share of the
 # item's own price.
 DECONSTRUCT_SHARE = 0.9
@@ -151,6 +173,64 @@ def check_copied_parts(
         difference = diff_elements(ours[0], theirs[0])
         if difference is not None:
             yield f"{label}: <{part}> differs from {source}'s: {difference}"
+
+
+def root_value(name: str, value: str | None) -> object:
+    """Return a root attribute's value in the form it is compared in."""
+    if name in LIST_ATTRIBUTES:
+        return split_list(value)
+    if name in NUMBER_ATTRIBUTES:
+        return parse_float(value)
+    return value
+
+
+def check_root(
+    item: ET.Element,
+    source: ET.Element | None,
+    source_id: str,
+    label: str,
+    pinned: Mapping[str, str] | None = None,
+) -> Iterator[str]:
+    """Yield a problem for each root attribute that is not its source's or its pin.
+
+    Args:
+        item: The mod's item.
+        source: The installed item it was copied from (merged onto its base), or None.
+        source_id: The source's identifier, for messages.
+        label: How to name the item in messages.
+        pinned: The attributes that differ from the source's on purpose, by lower-case
+            name.
+    """
+    pins = pinned or {}
+    if source is None and set(ROOT_ATTRIBUTES) - set(pins):
+        yield f"{label}: the installed game has no {source_id} to compare the root with"
+        return
+    for name in ROOT_ATTRIBUTES:
+        mine = attr(item, name)
+        if name in pins:
+            want, whose = pins[name], "pinned"
+        else:
+            want = attr(source, name) if source is not None else None
+            whose = source_id
+        if root_value(name, mine) != root_value(name, want):
+            yield f"{label}: {name} is {mine!r}, want {want!r} ({whose})"
+
+
+def deconstruct_times(item: ET.Element) -> list[float | None]:
+    """Return the ``time`` of each Deconstruct of an item."""
+    return [parse_float(attr(d, "time")) for d in children(item, "Deconstruct")]
+
+
+def check_deconstruct_time(
+    item: ET.Element, source: ET.Element | None, source_id: str, label: str
+) -> Iterator[str]:
+    """Yield a problem unless the item's Deconstruct times equal the source item's."""
+    if source is None:
+        yield f"{label}: the installed game has no {source_id} to compare the time with"
+        return
+    mine, want = deconstruct_times(item), deconstruct_times(source)
+    if mine != want:
+        yield f"{label}: Deconstruct time is {mine}, want {source_id}'s {want}"
 
 
 def check_slots(item: ET.Element, label: str) -> Iterator[str]:
@@ -305,6 +385,15 @@ def check_thermal_light(
     if flashlight is None or thermal is None:
         yield f"{label}: the installed game lacks {FLASHLIGHT_EYES} or {THERMAL_EYES}"
         return
+    yield from check_root(
+        item, index.items.get(THERMAL_LIGHT_ROOT), THERMAL_LIGHT_ROOT, label
+    )
+    yield from check_deconstruct_time(
+        item,
+        index.items.get(THERMAL_LIGHT_DECONSTRUCT_TIME),
+        THERMAL_LIGHT_DECONSTRUCT_TIME,
+        label,
+    )
     prices = [base_price(flashlight), base_price(thermal)]
     total = None if None in prices else sum(p for p in prices if p is not None)
     yield from check_price(item, total, label)
@@ -350,6 +439,12 @@ def check_medic(item: ET.Element, index: GameIndex, label: str) -> Iterator[str]
     for hud in children(item, "StatusHUD"):
         if is_true(attr(hud, "thermalgoggles")):
             yield f"{label}: its StatusHUD has thermalgoggles; it shows health only"
+    yield from check_root(
+        item, index.items.get(MEDIC_ROOT_SOURCE), MEDIC_ROOT_SOURCE, label, MEDIC_ROOT
+    )
+    yield from check_deconstruct_time(
+        item, index.items.get(MEDIC_DECONSTRUCT_TIME), MEDIC_DECONSTRUCT_TIME, label
+    )
     scanner = index.items.get(HEALTH_SCANNER)
     price = base_price(scanner)
     yield from check_price(

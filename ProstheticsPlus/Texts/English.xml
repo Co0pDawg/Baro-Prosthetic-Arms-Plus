@@ -49,7 +49,7 @@
   <armwheel.medicarmprosthetic_advanced.mode4>Flashlight</armwheel.medicarmprosthetic_advanced.mode4>
   <armwheel.diverarmprosthetic.mode4>Flashlight</armwheel.diverarmprosthetic.mode4>
   <entityname.armflashlight>Arm Flashlight</entityname.armflashlight>
-  <entitydescription.armflashlight>The built-in flashlight of a prosthetic arm. Holds a battery cell, which also powers the arm's tool beams.</entitydescription.armflashlight>
+  <entitydescription.armflashlight>The built-in flashlight of a prosthetic arm. Holds a battery cell, which also powers the lights on the arm's other tools.</entitydescription.armflashlight>
   <prostheticsplus.light.nobattery>no battery</prostheticsplus.light.nobattery>
   <entityname.thermallighteyes>Ocular Thermal Illuminators</entityname.thermallighteyes>
   <entitydescription.thermallighteyes>Eye prosthetics with thermal vision and a built in flashlight: hold the aim key to light the beam. Made from flashlight eyes and thermal eyes.</entitydescription.thermallighteyes>

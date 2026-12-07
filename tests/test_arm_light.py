@@ -76,9 +76,34 @@ def flashlight_problems(item: ET.Element, vanilla: str = FLASHLIGHT) -> list[str
     return list(arm_light.check_flashlight(item, merged, base, "f"))
 
 
-def beam_problems(item: ET.Element, vanilla: str = FLASHLIGHT) -> list[str]:
-    """Run the beam rules on ``item`` as written (its own holdable component)."""
-    return list(arm_light.check_beam(item, "t", ET.fromstring(vanilla)))
+def beam_problems(
+    item: ET.Element, vanilla: str = FLASHLIGHT, light: str = "beam"
+) -> list[str]:
+    """Run the beam (or glow) rules on ``item`` as written (its own holdable part)."""
+    return list(arm_light.check_beam(item, "t", ET.fromstring(vanilla), light))
+
+
+def glow_problems(item: ET.Element, vanilla: str = FLASHLIGHT) -> list[str]:
+    """Run the glow rules on ``item`` as written (its own holdable component)."""
+    return beam_problems(item, vanilla, "glow")
+
+
+def tool_light(item: ET.Element) -> ET.Element:
+    """Return the one arm light (identifier armlightbeam) of a tool as written."""
+    found = [e for e in item.iter() if arm_light.is_beam(e)]
+    assert len(found) == 1, found
+    return found[0]
+
+
+def arm_tools() -> list[str]:
+    """Return every tool of every real arm, from its ``spawnwithid``."""
+    items = package_items()
+    return [
+        tool
+        for arm_id in arm_light.ARM_IDS
+        for container in items[arm_id][1].findall("ItemContainer")
+        for tool in engine.split_list(container.get("spawnwithid"))
+    ]
 
 
 class ArmTest(unittest.TestCase):
@@ -216,6 +241,36 @@ class BeamTest(unittest.TestCase):
         for tool in arm_light.BEAM_TOOLS:
             assert beam_problems(items[tool][1]) == [], tool
 
+    def test_the_beam_tools_are_the_aimed_tools(self) -> None:
+        """The two groups, pinned: the aimed tools beam, the swinging or hanging glow."""
+        assert arm_light.BEAM_TOOLS == (
+            "utilityarm_weldingtool",
+            "utilityarm_plasmacutter",
+            "medicarm_syringegun",
+            "medicarm_advancedsyringegun",
+            "diverarm_harpoongun",
+        )
+        assert arm_light.GLOW_TOOLS == (
+            "utilityarm_crowbar",
+            "medicarm_bonesaw",
+            "medicarm_pouch",
+            "diverarm_knife",
+            "diverarm_sonar",
+        )
+
+    def test_a_beam_tool_given_the_glow_fails(self) -> None:
+        """A beam tool carrying the glow instead is named."""
+        for tool in arm_light.BEAM_TOOLS:
+            with self.subTest(tool=tool):
+                item = element(tool)
+                light = tool_light(item)
+                for child in list(light):
+                    light.remove(child)
+                light.attrib.clear()
+                light.attrib.update(arm_light.GLOW.attrib)
+                problems = beam_problems(item)
+                assert has(problems, "the light is not the pinned beam"), problems
+
     def test_a_missing_or_second_beam(self) -> None:
         """No beam, or two, is named."""
         item = element("medicarm_pouch")
@@ -245,9 +300,10 @@ class BeamTest(unittest.TestCase):
             ("powerconsumption", "10", '@powerconsumption: "10" vs "None"'),
             ("LightOffset", "20,0", '@LightOffset: "20,0" vs "None"'),
             ("lightcolor", "1,1,1,1", '@lightcolor: "1,1,1,1"'),
+            ("directional", "false", '@directional: "false" vs "true"'),
         ):
             with self.subTest(name=name):
-                item = element("utilityarm_crowbar")
+                item = element("utilityarm_plasmacutter")
                 item.find("Holdable/LightComponent").set(name, value)
                 problems = beam_problems(item)
                 assert has(problems, want), problems
@@ -255,10 +311,12 @@ class BeamTest(unittest.TestCase):
     def test_range_against_the_installed_flashlight(self) -> None:
         """At most 60% of the flashlight's range; no flashlight to compare is named."""
         weak = FLASHLIGHT.replace('range="800"', 'range="700"')
-        problems = beam_problems(element("medicarm_bonesaw"), weak)
+        problems = beam_problems(element("medicarm_syringegun"), weak)
         assert has(problems, "more than 60% of the flashlight's 700"), problems
         none = FLASHLIGHT.replace("<LightComponent", "<Light")
-        problems = beam_problems(element("medicarm_bonesaw"), none)
+        problems = beam_problems(element("medicarm_syringegun"), none)
+        assert has(problems, "no flashlight to compare with"), problems
+        problems = glow_problems(element("diverarm_sonar"), none)
         assert has(problems, "no flashlight to compare with"), problems
 
     def test_no_other_light_in_the_holdable(self) -> None:
@@ -278,6 +336,102 @@ class BeamTest(unittest.TestCase):
         assert not [e for e in stripped.iter() if arm_light.is_beam(e)]
         assert stripped.find("Holdable") is not None
         assert [e for e in item.iter() if arm_light.is_beam(e)]
+
+
+class GlowTest(unittest.TestCase):
+    """The glow on each tool that swings or hangs."""
+
+    def test_every_written_glow_is_the_pinned_glow(self) -> None:
+        """Each of the mod's glow tools as written carries the one pinned glow."""
+        items = package_items()
+        for tool in arm_light.GLOW_TOOLS:
+            assert glow_problems(items[tool][1]) == [], tool
+
+    def test_the_glow_is_a_round_light(self) -> None:
+        """Not directional, no light texture (the round point light), range 200."""
+        assert arm_light.GLOW.get("directional") == "false"
+        assert len(arm_light.GLOW) == 0
+        assert arm_light.GLOW.get("range") == "200"
+        assert arm_light.GLOW.get("IsOn") == "false"
+        assert arm_light.GLOW.get("InheritParentIsActive") == "false"
+        assert arm_light.GLOW.get("lightcolor") == arm_light.BEAM.get("lightcolor")
+
+    def test_pinned_values(self) -> None:
+        """Each glow value is checked: direction, range, on, inheritance, colour."""
+        for tool in arm_light.GLOW_TOOLS:
+            for name, value, want in (
+                ("directional", "true", '@directional: "true" vs "false"'),
+                ("range", "480", '@range: "480" vs "200"'),
+                ("IsOn", "true", '@IsOn: "true" vs "false"'),
+                ("InheritParentIsActive", "true", '@InheritParentIsActive: "true"'),
+                ("lightcolor", "1,1,1,1", '@lightcolor: "1,1,1,1"'),
+                ("powerconsumption", "10", '@powerconsumption: "10" vs "None"'),
+                ("LightOffset", "20,0", '@LightOffset: "20,0" vs "None"'),
+            ):
+                with self.subTest(tool=tool, name=name):
+                    item = element(tool)
+                    tool_light(item).set(name, value)
+                    problems = glow_problems(item)
+                    assert has(problems, "the light is not the pinned glow: "), problems
+                    assert has(problems, want), problems
+
+    def test_a_glow_tool_given_the_beam_or_a_cone_fails(self) -> None:
+        """The beam, or the glow with the cone texture, on a glow tool is named."""
+        item = element("utilityarm_crowbar")
+        holdable = item.find("Holdable")
+        holdable.remove(tool_light(item))
+        holdable.append(copy.deepcopy(arm_light.BEAM))
+        problems = glow_problems(item)
+        want = "the light is not the pinned glow: LightComponent @directional"
+        assert has(problems, want), problems
+        item = element("medicarm_bonesaw")
+        tool_light(item).append(copy.deepcopy(arm_light.BEAM[0]))
+        problems = glow_problems(item)
+        assert has(problems, "LightComponent: 1 child elements vs 0"), problems
+
+    def test_the_glow_must_be_in_the_holdable(self) -> None:
+        """A glow on the item itself, or a second one, is named."""
+        item = element("medicarm_bonesaw")
+        weapon = item.find("MeleeWeapon")
+        glow = tool_light(item)
+        weapon.remove(glow)
+        item.append(glow)
+        problems = glow_problems(item)
+        assert has(problems, "the beam is not a direct child of its <MeleeWeapon>"), problems
+        item = element("diverarm_sonar")
+        item.find("Holdable").append(copy.deepcopy(arm_light.GLOW))
+        assert has(glow_problems(item), "has 2 beams")
+
+
+class ToolGroupTest(unittest.TestCase):
+    """Every arm tool is in exactly one light group: beam, glow or no light."""
+
+    def test_the_real_arms_are_covered(self) -> None:
+        """The real arms' tools fill the three groups exactly."""
+        assert list(arm_light.check_tool_groups(arm_tools())) == []
+
+    def test_a_tool_in_no_group(self) -> None:
+        """An arm tool in no group is named."""
+        problems = list(arm_light.check_tool_groups([*arm_tools(), "diverarm_flare"]))
+        assert problems == [
+            "diverarm_flare: an arm's tool in no light group (beam, glow or no light)"
+        ], problems
+
+    def test_a_tool_in_two_groups(self) -> None:
+        """A tool in two groups is named, with both groups."""
+        groups = (
+            ("beam", (*arm_light.BEAM_TOOLS, "diverarm_knife")),
+            ("glow", arm_light.GLOW_TOOLS),
+            ("", arm_light.NO_BEAM_TOOLS),
+        )
+        problems = list(arm_light.check_tool_groups(arm_tools(), groups))
+        assert problems == ["diverarm_knife: in 2 light groups (beam, glow), want one"]
+
+    def test_a_group_tool_no_arm_has(self) -> None:
+        """A group tool that no arm carries is named."""
+        tools = [t for t in arm_tools() if t != "medicarm_pouch"]
+        problems = list(arm_light.check_tool_groups(tools))
+        assert problems == ["medicarm_pouch: in a light group but no arm's tool"]
 
 
 class WelderOverrideTest(unittest.TestCase):
@@ -356,14 +510,35 @@ class InstalledGameTest(unittest.TestCase):
             assert merged is not None and not engine.children(merged, "Body"), tool
 
     def test_a_beam_tool_missing_or_a_no_beam_tool_defined(self) -> None:
-        """A beam tool the mod does not define, or a screwdriver it does, is named."""
+        """A beam or glow tool the mod does not define, or a wrench it does, is named."""
         defined = package_items()
         del defined["medicarm_pouch"]
-        assert has(self.run_part(defined), "medicarm_pouch: not defined by the mod")
+        problems = self.run_part(defined)
+        assert has(problems, "medicarm_pouch: not defined by the mod, so it carries no glow")
+        defined = package_items()
+        del defined["diverarm_harpoongun"]
+        problems = self.run_part(defined)
+        want = "diverarm_harpoongun: not defined by the mod, so it carries no beam"
+        assert has(problems, want), problems
         defined = package_items()
         defined["utilityarm_wrench"] = ("Items/utilityarm.xml", ET.Element("Item"), True)
         problems = self.run_part(defined)
         assert has(problems, "utilityarm_wrench is defined by the mod"), problems
+
+    def test_a_glow_tool_made_directional_fails_the_part(self) -> None:
+        """The whole part names a glow tool whose glow is directional."""
+        defined = package_items()
+        tool_light(defined["diverarm_knife"][1]).set("directional", "true")
+        problems = self.run_part(defined)
+        assert has(problems, "diverarm_knife: the light is not the pinned glow"), problems
+
+    def test_an_arm_tool_in_no_group_fails_the_part(self) -> None:
+        """The whole part names an arm tool that is in no light group."""
+        defined = package_items()
+        container = defined["diverarmprosthetic"][1].find("ItemContainer")
+        container.set("spawnwithid", "diverarm_flare," + container.get("spawnwithid"))
+        problems = self.run_part(defined)
+        assert has(problems, "diverarm_flare: an arm's tool in no light group"), problems
 
     def test_the_welder_must_be_an_override(self) -> None:
         """A plain welder definition is named."""

@@ -68,12 +68,14 @@
     (Content/Items/Jobgear/Medic/medic_gear.xml:30): <StatusHUD drawhudwhenequipped="true"/>, the health texts over
     characters while it is worn, in the eye slot, so the head slot stays free. No thermal view.
     Tinted pale green 175,230,190,255 so it tells apart from the DLC eyes and the other items of this package.
+    Root attributes as the thermal eyes', except category Equipment,Medical and no provocative tag: it has no
+    AiTarget, so the tag would do nothing, and the vanilla health scanner does not have it.
     Fabricate: at the medical fabricator, 20 s, medical 40, from one health scanner, one FPGA circuit and two
     plastic (the health scanner at full condition, ItemPrefab.cs:322-323), no requiresrecipe.
-    Deconstruct: one FPGA circuit and one plastic. Price: the health scanner's base price plus 100, sold="false"
-    and no store entry; no PreferredContainer spawns it.
+    Deconstruct: one FPGA circuit and one plastic, 20 s as the thermal eyes. Price: the health scanner's base
+    price plus 100, sold="false" and no store entry; no PreferredContainer spawns it.
   -->
-  <Item identifier="medicscannereyes" category="Equipment,Medical" Tags="smallitem,tool,provocative,prosthetic" cargocontaineridentifier="metalcrate" Scale="0.5" impactsoundtag="impact_soft" InventoryIconColor="175,230,190,255" SpriteColor="175,230,190,255">
+  <Item identifier="medicscannereyes" category="Equipment,Medical" Tags="smallitem,tool,prosthetic" cargocontaineridentifier="metalcrate" Scale="0.5" impactsoundtag="impact_soft" InventoryIconColor="175,230,190,255" SpriteColor="175,230,190,255">
     <PreferredContainer primary="medcab" secondary="medcontainer,engcab,outpostcrewcabinet" />
     <Price baseprice="250" sold="false"/>
     <Fabricate suitablefabricators="medicalfabricator" requiredtime="20">

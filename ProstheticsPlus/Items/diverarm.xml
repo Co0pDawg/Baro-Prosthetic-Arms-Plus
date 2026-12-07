@@ -21,8 +21,8 @@
     crude forearm). The hand is drawn on the hand limb, so it sits where the medic arms' hand sits (TESTING.md).
     Mode 1 hides the hand as the DLC harpoon arm does (the 1x1 sprite); the gun is mounted the DLC arm's way.
     Mode 4 is the arm flashlight (armflashlight, Items/armlight.xml), the package's shared last tool, which holds
-    the battery; the arm has no light of its own, and its other tools carry the arm light's beam fed by that
-    battery (Lua/armlight.lua). Unreleased, so no saved arm lacks the flashlight and no upgrade step adds it.
+    the battery; the arm has no light of its own, and its other tools carry the arm light (a beam on the harpoon
+    gun, a glow on the knife and the sonar) fed by that battery (Lua/armlight.lua). Unreleased, so no saved arm lacks the flashlight and no upgrade step adds it.
     No PreferredContainer has a spawnprobability or an amount, so the arm never spawns as loot.
     Price: base price 1000 (the DLC arm's 900 + the diving knife's 29 + the handheld sonar's 150, rounded down),
     sold="false" and no store entry, so no store sells it (PriceInfo.cs:140, 174).
@@ -156,10 +156,8 @@
       <Upgrade/>
     </ClearAll>
     <MeleeWeapon slots="RightHand,LeftHand">
-      <!-- the arm light's beam (Items/armlight.xml) -->
-      <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
-        <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
-      </LightComponent>
+      <!-- the arm light's glow (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
     </MeleeWeapon>
     <ItemComponent>
       <StatusEffect type="OnNotContained" targettype="This" delay="1">
@@ -192,10 +190,8 @@
       <Upgrade/>
     </ClearAll>
     <Holdable slots="RightHand,LeftHand" handle1="-24,0">
-      <!-- the arm light's beam (Items/armlight.xml) -->
-      <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
-        <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
-      </LightComponent>
+      <!-- the arm light's glow (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
     </Holdable>
     <ItemComponent>
       <StatusEffect type="OnNotContained" targettype="This" delay="1">

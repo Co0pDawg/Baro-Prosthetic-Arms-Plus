@@ -35,7 +35,7 @@ INSTALL = '<Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" rang
 
 # The vanilla basic leg (Content/Items/Jobgear/prosthetics.xml:55-75, loot entries left
 # out), the DLC Descendant leg (DLC Prosthetics.xml:75-112) and scooter leg (:3-74).
-BASICLEG = f"""<Item name="" identifier="prostheticbasicleg" scale="0.55" category="Equipment" tags="smallitem,prosthetic">
+BASICLEG = f"""<Item name="" identifier="prostheticbasicleg" scale="0.55" category="Equipment" tags="smallitem,prosthetic" description="" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light">
   <PreferredContainer primary="medcab" />
   <Price baseprice="1000"><Price storeidentifier="merchantmedical" minavailable="2" /></Price>
   <InventoryIcon texture="Content/Items/InventoryIconAtlas2.png" sheetelementsize="64,64" sheetindex="9,3" />
@@ -105,7 +105,7 @@ def scooter_wearable(side: str) -> str:
   </Wearable>"""
 
 
-SCOOTER = f"""<Item name="" identifier="underwaterscooterlegs" scale="0.55" category="Equipment" tags="smallitem,prosthetic">
+SCOOTER = f"""<Item name="" identifier="underwaterscooterlegs" scale="0.55" category="Equipment" tags="smallitem,prosthetic" description="" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light">
   <Price baseprice="400"><Price storeidentifier="merchantoutpost" minavailable="2" /></Price>
   <Deconstruct time="20"><Item identifier="copper" /></Deconstruct>
   <Sprite name="UnderwaterScooter Prosthetic Leg" texture="{DLC}/Items/Prosthetics/Prosthetics.png" depth="0.6" sourcerect="10,238,26,120" origin="0.5,0.5" />
@@ -366,6 +366,36 @@ class RecipeTest(unittest.TestCase):
 
         problems = problems_of(game=precious)
         assert has(problems, "deconstructing gives 1580 worth, more than the 1200 put in")
+
+    def test_root_attributes(self) -> None:
+        """Tags, scale, category, crate and impact sound are the Descendant leg's."""
+        for name, value, want in (
+            ("tags", "smallitem", "tags is 'smallitem', want 'smallitem,prosthetic'"),
+            ("scale", "3", "scale is '3', want '0.55' (prostheticbasicleg_descendant)"),
+            ("category", "Medical", "category is 'Medical', want 'Equipment'"),
+            ("cargocontaineridentifier", "crate", "cargocontaineridentifier is 'crate'"),
+            ("impactsoundtag", "impact_soft", "impactsoundtag is 'impact_soft'"),
+        ):
+            with self.subTest(name=name):
+                problems = problems_of(lambda e, n=name, v=value: e.set(n, v))
+                assert has(problems, want), problems
+
+        def base_scale(items: dict[str, ET.Element]) -> None:
+            items["prostheticbasicleg"].set("scale", "0.6")
+
+        problems = problems_of(game=base_scale)
+        assert has(problems, "want '0.6' (prostheticbasicleg_descendant)"), problems
+
+    def test_deconstruct_time(self) -> None:
+        """The Descendant leg's deconstruct time, 15 s."""
+        problems = problems_of(lambda e: e.find("Deconstruct").set("time", "1"))
+        want = "Deconstruct time is [1.0], want prostheticbasicleg_descendant's [15.0]"
+        assert has(problems, want), problems
+
+        def slower(items: dict[str, ET.Element]) -> None:
+            items["prostheticbasicleg_descendant"].find("Deconstruct").set("time", "30")
+
+        assert has(problems_of(game=slower), "want prostheticbasicleg_descendant's [30.0]")
 
     def test_loot_and_tint(self) -> None:
         """Not loot, tinted its own colour."""
