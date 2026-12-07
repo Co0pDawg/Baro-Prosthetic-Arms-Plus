@@ -17,7 +17,7 @@
 -- script never moves it, never changes CanBeUnheld and never touches the arm's mode.
 --
 -- Every engine call and registration is wrapped: a failure logs "arm saw surgery off: <error>" once
--- and turns the feature off for the session. The rest of the mod is XML and does not depend on it.
+-- and turns the feature off for the session. The other features do not depend on it.
 
 local MA = ProstheticArmsPlus
 local Saw = MA.Saw or {}

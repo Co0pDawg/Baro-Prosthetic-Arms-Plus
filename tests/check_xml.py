@@ -153,7 +153,7 @@ def check_package(
         game_dir: The Barotrauma install folder.
         mod_dir: The content package folder (holds filelist.xml).
         index: The game index from :func:`build_game_index`.
-        parts: The arms whose rules run (default: all three).
+        parts: The parts whose rules run (default: all four).
         bundle: Whether to run the bundle checks (check 7).
 
     Returns:

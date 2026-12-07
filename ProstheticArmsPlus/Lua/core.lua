@@ -7,7 +7,8 @@
 --
 -- Why Lua is needed: a saved arm has SpawnWithIdOnce satisfied, so the game never spawns the new
 -- tools into it. A new arm gets all six from the XML and is left alone. The medic arms and the
--- Diver's Arm are not released yet, so no saved one lacks a tool and they have no upgrade step.
+-- Diver's Arm were never released, so they have no upgrade step: a Medic Arm from a test save made
+-- before the flashlight (three tools) gets no flashlight and no upgrade, and a new arm is needed.
 --
 -- An arm's tools are the ones inside it plus the one its wearer holds in the arm's own hand: the
 -- game keeps a tool in the hand across save and load (SwappableProsthetic.cs:205-219, the saved
@@ -178,10 +179,22 @@ function UAP.read_slots(item)
     return inventory, capacity, slots, items
 end
 
+-- True when `arm` holds a tool with `item`'s identifier inside its own container.
+local function holds_inside(arm, item)
+    local identifier = UAP.identifier_of(item)
+    local _, _, slots = UAP.read_slots(arm)
+    for _, tool in ipairs(slots or {}) do
+        if tool == identifier then return true end
+    end
+    return false
+end
+
 -- Who wears an arm and which of its tools the wearer holds: { inventory, character, side, tool,
--- other } (tool: the arm's tool in the arm's own hand; other: a utility-arm tool in the opposite
--- hand when no utility arm is worn on that side and the arm worn there, if any, does not own it, so
--- it can only be this arm's), or nil when nobody
+-- other, astray } (tool: the arm's tool in the arm's own hand; other: a utility-arm tool in the
+-- opposite hand when no utility arm is worn on that side and the arm worn there, if any, does not own
+-- it, so it can only be this arm's; astray: a utility-arm tool in the opposite hand that the package
+-- arm worn there owns by identifier but already holds inside, so it is not that arm's and may be this
+-- arm's: it is not counted, and the arm waits, see UAP.process), or nil when nobody
 -- wears the arm. With two utility arms worn each one counts only the tool in its own hand. A new tool
 -- in the opposite hand happens when a bot equips it there: after the refresh the new tools' hands
 -- are not restricted until the arm's slot changes (SwappableProsthetic.cs:64-80, 279-309), and on
@@ -194,13 +207,15 @@ function UAP.read_hand(item)
         if worn == true then
             local held = try(function() return inventory.GetItemInLimbSlot(InvSlotType[side.hand]) end)
             if not UAP.is_tool(held) then held = nil end
-            local other = nil
+            local other, astray = nil, nil
             for _, other_side in ipairs(UAP.SIDES) do
                 if other_side ~= side then
                     local other_arm = try(function() return inventory.GetItemInLimbSlot(InvSlotType[other_side.prosthetic]) end)
                     local in_hand = try(function() return inventory.GetItemInLimbSlot(InvSlotType[other_side.hand]) end)
                     if not UAP.is_arm(other_arm) and UAP.is_tool(in_hand) and not owned_by(other_arm, in_hand) then
                         other = in_hand
+                    elseif UAP.is_tool(in_hand) and owned_by(other_arm, in_hand) and holds_inside(other_arm, in_hand) then
+                        astray = in_hand
                     end
                 end
             end
@@ -210,6 +225,7 @@ function UAP.read_hand(item)
                 side = side,
                 tool = held,
                 other = other,
+                astray = astray,
             }
         end
     end
@@ -224,10 +240,13 @@ end
 --   "out"          a DLC tool is neither in the arm nor in its hand;
 --   "held"         nothing is missing and a tool is in a hand (an upgraded arm in use);
 --   "full"         all six tools inside, in mode order;
---   "unordered"    all six tools inside, out of mode order;
---   "held_missing" a new tool is missing and a tool is in the hand (the second value lists what to add);
---   "missing"      a new tool is missing and the others are all inside (the second value lists what
---                  to add, in mode order: plasma cutter, crowbar, flashlight).
+--   "unordered"    the three new tools inside and no tool in a hand, but not all six in mode order
+--                  (also when a DLC tool is lost);
+--   "held_missing" a new tool is missing and a tool is in the arm's own hand (the second value lists
+--                  what to add);
+--   "missing"      a new tool is missing, none is in the arm's own hand and the DLC tools are all
+--                  accounted for (inside, or one in the opposite hand); the second value lists what to
+--                  add, in mode order: plasma cutter, crowbar, flashlight.
 function UAP.plan(slots, held, other)
     local have, any = {}, false
     for i = 1, UAP.SLOT_COUNT do
@@ -366,11 +385,15 @@ end
 -- tool in a hand that belongs to another prosthetic: new tools' hand slots are restricted only when
 -- the arm's slot type changes, SwappableProsthetic.cs:64-80). A tool that left every inventory removes
 -- itself (its OnNotContained Remove), and its removed entry does not count, so a lost tool is given
--- back (except from a full list of SLOT_COUNT, which always blocks). A list shorter than what is seen (an old list before the refresh) never blocks. Holds for
--- any list size: a five-tool arm (list 5, five seen) gets the flashlight, a three-tool arm (list 3,
--- three seen) its three tools, and a four- or five-tool arm whose tool a bot holds out of sight gets
--- nothing. Not covered: a list rebuilt without the unseen tool (after a load it holds only what the
--- arm and its own hand had, SwappableProsthetic.cs:209-214), which looks like a missing tool.
+-- back (except from a full list of SLOT_COUNT, which always blocks). A list shorter than what is seen
+-- (an old list before the refresh) never blocks. Holds for any list size: a five-tool arm (list 5,
+-- five seen) gets the flashlight, a three-tool arm (list 3, three seen) its three tools, and a four- or
+-- five-tool arm whose tool a bot holds out of sight gets nothing. A list rebuilt without the unseen
+-- tool (after a load it holds only what the arm and its own hand had, SwappableProsthetic.cs:209-214)
+-- looks like a missing tool; when that tool is in the opposite hand under a package arm that already
+-- holds its own copy inside (read_hand's `astray`), UAP.process waits as it does for this test. Not
+-- covered: a rebuilt list whose unseen tool is in that hand under a package arm whose own copy is out
+-- or lost (it then counts as that arm's), or anywhere else this script does not look.
 function UAP.may_own_unseen(item, slots, held, other)
     local list = try(function()
         local linked = UAP.swappable_of(item).linkedItems
@@ -539,7 +562,7 @@ local function finish_added(rec, inventory, slots, items, held)
         end
         rec.pending_since = nil
     end
-    if held ~= nil then return end -- refresh only while all its tools are inside the arm
+    if held ~= nil then return end -- refresh only once the arm's own hand is bare (not the other hand)
     UAP.put_in_order(inventory, items)
     finish(rec)
 end
@@ -580,7 +603,8 @@ function UAP.process(rec)
     local plan, detail = UAP.plan(slots, held, other)
     if plan == "full" or plan == "unordered" then
         -- All six tools and no record of adding them: after a Lua reload between the tools landing
-        -- and the next pass, the arm's cached tool list can still hold the old three. Refresh quietly.
+        -- and the next pass, the arm's cached tool list can still hold the old three or five. Refresh
+        -- quietly.
         local moved = plan == "unordered" and UAP.put_in_order(inventory, items)
         local count = UAP.linked_count(rec.item)
         if moved or (count ~= nil and count < UAP.SLOT_COUNT) then UAP.refresh(rec.item) end
@@ -607,7 +631,9 @@ function UAP.process(rec)
         local seen = signature(slots, held, other)
         if rec.signature == seen and state.clock - rec.seen_at >= UAP.STABLE_TIME - UAP.EPSILON then
             rec.signature = nil
-            if UAP.may_own_unseen(rec.item, slots, held, other) then
+            -- A tool of this arm may be out of sight: queue nothing and wait for the next round, which
+            -- never makes a duplicate and never refreshes a mode away (read_hand's `astray`).
+            if (worn ~= nil and worn.astray ~= nil) or UAP.may_own_unseen(rec.item, slots, held, other) then
                 UAP.drop(rec)
                 return
             end

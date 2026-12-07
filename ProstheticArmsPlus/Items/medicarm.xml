@@ -14,7 +14,8 @@
     Mode 4 is the arm flashlight (armflashlight, Items/armlight.xml), shared by every arm of the package and
     always the last tool: it holds the battery. The arm carries no light of its own; each other tool carries the
     arm light's beam, fed by that flashlight's battery and switched from the tool wheel (Lua/armlight.lua).
-    The medic arms are not released yet, so no saved arm lacks the flashlight and no upgrade step adds it.
+    The medic arms were never released, so no upgrade step adds the flashlight: a Medic Arm from a test save made
+    before the flashlight (three tools) gets no flashlight and no upgrade, and a new arm is needed.
   -->
   <Item identifier="medicarmprosthetic" category="Equipment,Medical" tags="smallitem,prosthetic,multimodeprosthetic" scale="0.55" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light" InventoryIconColor="185,225,195,255" SpriteColor="185,225,195,255">
     <PreferredContainer primary="medcab" secondary="medcontainer,engcab,outpostcrewcabinet" />
@@ -200,7 +201,7 @@
     Tune in game (TESTING.md); tests/check_xml.py pins these against the installed arm blade.
     Both arms carry this same saw.
     The arm's saw is stuck in the hand, so the health interface ignores it; with LuaCs, Lua/saw.lua lets a
-    double-click on it apply it as a vanilla double-click would (README.md, "Surgery with the arm's saw").
+    double-click on it apply it as a vanilla double-click would (README.md, "Surgery with the medic arm's saw").
   -->
   <Item identifier="medicarm_bonesaw" variantof="bonesaw" hideinmenus="true" scale="0.43">
     <ClearAll>

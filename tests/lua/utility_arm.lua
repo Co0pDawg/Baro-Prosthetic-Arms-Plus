@@ -628,10 +628,10 @@ scenario("the damaged arm is upgraded the same way", function()
     local arm
     load_mod({ setup = function() arm = new_arm("utilityarmprosthetic_damaged", ORIGINALS) end })
     tick(1.1)
-    eq("queued both", call_ids(), NEW3)
+    eq("queued all three", call_ids(), NEW3)
     flush()
     tick(1.0)
-    eq("five tools", slot_ids(arm), SIX_IN_ORDER)
+    eq("six tools", slot_ids(arm), SIX_IN_ORDER)
     check("upgrade line names the damaged arm", printed("utilityarmprosthetic_damaged #"))
 end)
 
@@ -837,11 +837,11 @@ scenario("a throwing refresh still finishes the arm and logs the failure once", 
     check("failure line has the prefix", printed("[ProstheticArmsPlus] could not refresh an arm's tool list ("))
     check("failure line has the error", printed("type not found: Barotrauma.SwappableProsthetic"))
     eq("two upgrade lines", count_printed(": added plasma cutter, crowbar and flashlight; the new modes appear after the next save and reload."), 2)
-    eq("four spawns", #world.calls, 6)
+    eq("six spawns", #world.calls, 6)
     tick(10)
     eq("no retry", #world.calls, 6)
-    eq("arm 1 kept its five tools", slot_ids(a1), SIX_IN_ORDER)
-    eq("arm 2 kept its five tools", slot_ids(a2), SIX_IN_ORDER)
+    eq("arm 1 kept its six tools", slot_ids(a1), SIX_IN_ORDER)
+    eq("arm 2 kept its six tools", slot_ids(a2), SIX_IN_ORDER)
 end)
 
 scenario("a throwing AddItemToSpawnQueue logs once, drops the arm and never retries", function()
@@ -960,7 +960,7 @@ scenario("repeated hooks and scans give one candidate and one set of tools", fun
     fire("item.created", arm)
     tick(5)
     eq("full arm found again: nothing queued", #world.calls, 3)
-    eq("still five tools", slot_ids(arm), SIX_IN_ORDER)
+    eq("still six tools", slot_ids(arm), SIX_IN_ORDER)
 end)
 
 scenario("a Lua reload after the tools landed refreshes the arm quietly", function()
@@ -978,10 +978,10 @@ scenario("a Lua reload after the tools landed refreshes the arm quietly", functi
     eq("dropped", candidates(), 0)
     tick(5)
     eq("no new spawns after reload", #world.calls, 3)
-    eq("five tools", slot_ids(arm), SIX_IN_ORDER)
+    eq("six tools", slot_ids(arm), SIX_IN_ORDER)
 end)
 
-scenario("a Lua reload while the spawn is still queued gives five tools in order, once", function()
+scenario("a Lua reload while the spawn is still queued gives six tools in order, once", function()
     local arm
     load_mod({ setup = function() arm = new_arm("utilityarmprosthetic", ORIGINALS) end })
     tick(1.1)
@@ -991,7 +991,7 @@ scenario("a Lua reload while the spawn is still queued gives five tools in order
     flush() -- the next frame, inside the new script's stable second
     tick(2)
     eq("no extra spawn calls", #world.calls, 3)
-    eq("five tools in order", slot_ids(arm), SIX_IN_ORDER)
+    eq("six tools in order", slot_ids(arm), SIX_IN_ORDER)
     eq("refreshed", arm.swappable.linkedItems, nil)
     eq("dropped", candidates(), 0)
 end)
@@ -1586,7 +1586,7 @@ scenario("two worn arms each count only the tool in their own hand", function()
         hold(wearer, left, 4, "Left") -- the left arm's cutter is in the left hand
     end })
     tick(1.1)
-    eq("the right arm gets both tools (the left hand's cutter is not its own)", call_ids(), NEW3)
+    eq("the right arm gets all three (the left hand's cutter is not its own)", call_ids(), NEW3)
     check("into the right arm", world.calls[1].inventory == right.OwnInventory)
     flush()
     tick(1.0)
@@ -2593,6 +2593,100 @@ scenario("auto hand serves exactly the package's five arms, each with the flashl
     eq("the utility arm's tools", table.concat(ProstheticArmsPlus.AutoHand.ARM_TOOLS.utilityarmprosthetic, ","), SIX_IN_ORDER)
     eq("the advanced arm's tools", table.concat(ProstheticArmsPlus.AutoHand.ARM_TOOLS.medicarmprosthetic_advanced, ","),
         medic_slots("medicarmprosthetic_advanced"))
+end)
+
+-- A tool in the opposite hand under a package arm that already holds its own copy ---------------------
+-- After a load an arm's list holds only its container and its own hand (SwappableProsthetic.cs:203-214),
+-- so a tool of this arm held in the other hand is out of sight. When the arm worn on that side owns that
+-- identifier but already holds one inside, the one in its hand may be this arm's: the arm waits (nothing
+-- queued, dropped for the round) instead of risking a duplicate or refreshing that tool out of its modes.
+
+-- The other side's arm for these scenarios, by kind.
+local OTHER_ARMS = {
+    { name = "a medic arm", make = function() return new_medic_arm("medicarmprosthetic") end, flash = MEDIC_FLASH },
+    { name = "a Diver's Arm", make = new_diver_arm, flash = DIVER_FLASH },
+}
+
+scenario("two utility arms, a five-tool arm's cutter in the other arm's hand, list rebuilt to four: nothing queued", function()
+    local left, right, cutter
+    load_mod({ setup = function()
+        local bot = new_character({ bot = true, player = false })
+        left = new_arm("utilityarmprosthetic", ALL_FIVE)
+        right = new_arm("utilityarmprosthetic", ALL_FIVE, { linked = linked(5) })
+        wear(bot, left, "Left")
+        wear(bot, right, "Right")
+        cutter = take_out(left, 4)
+        bot.Inventory.limbs.RightHand = cutter -- the right arm's own cutter is inside it
+        cutter.ParentInventory = bot.Inventory
+        left.swappable.linkedItems = linked_tools(left) -- rebuilt after a load: the four tools inside
+    end })
+    tick(5)
+    eq("nothing queued for the left arm", calls_into(left.OwnInventory), "")
+    eq("no second cutter", count_printed("added plasma cutter"), 0)
+    eq("the left arm dropped for the round", ProstheticArmsPlus.state.arms[left.ID], nil)
+    eq("the left arm untouched", slot_ids(left), table.concat({ ORIGINALS[1], ORIGINALS[2], ORIGINALS[3], "-", CROWBAR, "-" }, ","))
+    tick(5)
+    eq("never queued later", calls_into(left.OwnInventory), "")
+end)
+
+for _, kind in ipairs(OTHER_ARMS) do
+    scenario("a utility arm's flashlight in " .. kind.name .. "'s hand, its own inside, list rebuilt to five: nothing queued", function()
+        local utility
+        load_mod({ setup = function()
+            local wearer = new_character()
+            utility = new_arm("utilityarmprosthetic", ALL_FIVE)
+            utility.swappable.linkedItems = linked_tools(utility) -- rebuilt after a load: five, no flashlight
+            local other = kind.make()
+            wear(wearer, utility, "Left")
+            wear(wearer, other, "Right")
+            local flashlight = new_item(FLASH) -- the utility arm's flashlight, held on the other side
+            wearer.Inventory.limbs.RightHand = flashlight
+            flashlight.ParentInventory = wearer.Inventory
+        end })
+        tick(5)
+        eq("nothing queued", call_ids(), "")
+        eq("no second flashlight", count_printed("added flashlight"), 0)
+        eq("the utility arm dropped for the round", ProstheticArmsPlus.state.arms[utility.ID], nil)
+    end)
+
+    scenario(kind.name .. "'s own flashlight in its own hand: the five-tool utility arm still gets its flashlight", function()
+        local utility, wearer
+        load_mod({ setup = function()
+            wearer = new_character()
+            utility = new_arm("utilityarmprosthetic", ALL_FIVE)
+            local other = kind.make()
+            wear(wearer, utility, "Left")
+            wear(wearer, other, "Right")
+            hold(wearer, other, kind.flash, "Right") -- its container now has no flashlight
+        end })
+        tick(1.1)
+        eq("the flashlight, once", calls_into(utility.OwnInventory), FLASH)
+        flush()
+        tick(1.0)
+        eq("six tools", slot_ids(utility), SIX_IN_ORDER)
+        eq("the other arm keeps its flashlight in hand", in_hand(wearer, "Right"), FLASH)
+    end)
+end
+
+scenario("two worn five-tool utility arms each holding its own tool each get one flashlight", function()
+    local left, right, wearer
+    load_mod({ setup = function()
+        wearer = new_character()
+        left = new_arm("utilityarmprosthetic", ALL_FIVE, { linked = linked(5) })
+        right = new_arm("utilityarmprosthetic", ALL_FIVE, { linked = linked(5) })
+        wear(wearer, left, "Left")
+        wear(wearer, right, "Right")
+        hold(wearer, left, 4, "Left")
+        hold(wearer, right, 5, "Right")
+    end })
+    tick(1.1)
+    eq("the left arm: one flashlight", calls_into(left.OwnInventory), FLASH)
+    eq("the right arm: one flashlight", calls_into(right.OwnInventory), FLASH)
+    flush()
+    tick(2)
+    eq("the cutter back in the left hand", in_hand(wearer, "Left"), CUTTER)
+    eq("the crowbar back in the right hand", in_hand(wearer, "Right"), CROWBAR)
+    eq("two spawns in all", #world.calls, 2)
 end)
 
 -- Runner ------------------------------------------------------------------------------------------

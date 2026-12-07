@@ -190,7 +190,7 @@
     ClearAll, because a cleared element is removed even when the variant redefines it.
     scale 0.35 makes the 130 px sprite about 45 px long. Holdable handle1/handle2 (unscaled sprite pixels) put
     the fist on the shaft near its straight end, so it looks held in the hand. The tuning values all sit on the
-    item line and the Holdable line below; check them in game (TESTING.md check 5). The Holdable holds the arm
+    item line and the Holdable line below; check them in game (TESTING.md row U5). The Holdable holds the arm
     light's beam (Items/armlight.xml).
   -->
   <Item identifier="utilityarm_crowbar" variantof="crowbar" hideinmenus="true" scale="0.35">

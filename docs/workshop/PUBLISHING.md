@@ -82,7 +82,7 @@ Add the Workshop link to `README.md` in the same change.
 On the item's Steam page, use "Add/Remove Required Items" *(Steam)* to add
 [Lua For Barotrauma](https://steamcommunity.com/sharedfiles/filedetails/?id=2559634234) only if you want
 Steam to prompt subscribers for it. It is optional for this mod (new arms work without it), so leaving
-it off is also right; the description already explains it (everything but the four Lua features works
+it off is also right; the description already explains it (everything but the five Lua features works
 without it). The DLC cannot be listed there; the
 description says it is required.
 
@@ -93,10 +93,10 @@ description says it is required.
    so it should already be listed. Subscribe on Steam only if it is missing (the owner can see Hidden
    items). Enable the Workshop copy.
 3. Start a round and check the console shows `[ProstheticArmsPlus] auto hand on`,
-   `[ProstheticArmsPlus] arm saw surgery on (v1.0.0): ...`, `[ArmWheel] tool wheel on (v1): ...` and
-   `[ProstheticArmsPlus] loaded (v1.0.0)`, that a Utility Arm cycles through six modes and its description
-   lists five tools, and that a Medic Arm cycles through four. The mod list shows one entry, **Prosthetic
-   Arms Plus**.
+   `[ProstheticArmsPlus] arm saw surgery on (v1.0.0): ...`, `[ArmWheel] tool wheel on (v3): ...` and
+   `[ProstheticArmsPlus] loaded (v1.0.0)`, with no `arm light off` line; that a Utility Arm cycles through
+   seven modes and its description lists six tools, and that a Medic Arm and a Diver's Arm each cycle
+   through five. The mod list shows one entry, **Prosthetic Arms Plus**.
 4. Disable the Workshop copy and enable the LocalMods copy again for development.
 
 ## 6. Switch to Public

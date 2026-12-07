@@ -26,12 +26,12 @@
 --   arm light: wheel slice           yes (direct)   yes (message)  no                game (client)
 --
 -- Order: the four scripts only define functions while they load (core, auto hand, saw, arm light;
--- nothing calls the game). Then the features register: auto hand before the upgrade step, as before,
--- then saw surgery, the tool wheel and the arm light (after the wheel, whose light provider it
--- registers), whose installs are wrapped and never raise, and only then the multiplayer-client return
--- and the upgrade step's own hooks. Those Hook.Add calls are not wrapped,
--- so a failure there can no longer keep the client-side features from loading, which it could not
--- when they were separate mods; and a joined client must reach the saw and the wheel before the return.
+-- nothing calls the game). Then the features register: auto hand, saw surgery, the tool wheel and the
+-- arm light (after the wheel, whose light provider it registers), whose installs are wrapped and never
+-- raise; then the multiplayer-client return; then the upgrade step's own hooks. Those Hook.Add calls
+-- are not wrapped, so they come last: a failure there cannot keep the client-side features from
+-- loading, and a joined client reaches the saw, the wheel and the arm light's slice before the return
+-- (tests/lua/bundle.lua checks both).
 
 ProstheticArmsPlus = {}
 ProstheticArmsPlus.Path = ...

@@ -8,10 +8,11 @@ rectangles, layout numbers and colours, read from the player's own Barotrauma in
 display's background, overlay and line sprite, the GUI's soft circular glow and hand slot icons, the
 tools' real inventory icons (resolved through their item XML, variants included), the GUI style's
 colours (Content/UI/style.xml) and its fonts (Exo2-Bold for SubHeadingFont and Exo2-SemiBold for
-SmallFont, at their 1920x1080 sizes). It writes six PNGs: a 4-mode Medic Arm (hand, bone saw,
-syringe gun, medicine pouch) and an 8-mode arm (hand and seven vanilla tools, plus the light
-slice), each with a slice highlighted and idle (the cursor in the hub); the 4-mode wheel with the
-pouch highlighted; and the Advanced Medic Arm with its long "Advanced Syringe Gun" highlighted.
+SmallFont, at their 1920x1080 sizes). It writes six PNGs: a 5-mode Medic Arm (hand, bone saw,
+syringe gun, medicine pouch, flashlight, plus the light slice) and an 8-mode arm (hand and seven
+vanilla tools, plus the light slice), each with a slice highlighted and idle (the cursor in the hub);
+the 5-mode wheel with the pouch highlighted; and the Advanced Medic Arm (its five modes and the light
+slice) with its long "Advanced Syringe Gun" highlighted.
 Slices show icons only; the hub's text is fitted inside the hub by the same rule as the Lua's
 AW.hub_text, measured with the same fonts. A development tool: it is
 not part of the mod package, and no image it writes is committed.
@@ -410,12 +411,16 @@ $medic = @(
     @{ label = 'Bone Saw'; icon = Get-WheelIcon -Index $index -Identifier 'medicarm_bonesaw' }
     @{ label = 'Syringe Gun'; icon = Get-WheelIcon -Index $index -Identifier 'medicarm_syringegun' }
     @{ label = 'Medicine Pouch'; icon = Get-WheelIcon -Index $index -Identifier 'medicarm_pouch' }
+    @{ label = 'Flashlight'; icon = Get-WheelIcon -Index $index -Identifier 'armflashlight' }
+    @{ label = 'Light: off'; icon = @{ file = $Art.light.file; rect = $Art.light.rect }; light = $true; on = $false }
 )
 $advanced = @(
     @{ label = 'Hand'; icon = $hand }
     @{ label = 'Bone Saw'; icon = Get-WheelIcon -Index $index -Identifier 'medicarm_bonesaw' }
     @{ label = 'Advanced Syringe Gun'; icon = Get-WheelIcon -Index $index -Identifier 'medicarm_advancedsyringegun' }
     @{ label = 'Medicine Pouch'; icon = Get-WheelIcon -Index $index -Identifier 'medicarm_pouch' }
+    @{ label = 'Flashlight'; icon = Get-WheelIcon -Index $index -Identifier 'armflashlight' }
+    @{ label = 'Light: off'; icon = @{ file = $Art.light.file; rect = $Art.light.rect }; light = $true; on = $false }
 )
 $big = @(@{ label = 'Hand'; icon = $hand })
 foreach ($tool in @(
@@ -429,12 +434,12 @@ $big += @{ label = 'Light: off'; icon = @{ file = $Art.light.file; rect = $Art.l
 $out = [System.IO.Path]::GetFullPath($OutDir)
 [void][System.IO.Directory]::CreateDirectory($out)
 $jobs = @(
-    @{ name = 'wheel-4-highlighted.png'; entries = $medic; current = 1; highlighted = 2 }
-    @{ name = 'wheel-4-idle.png'; entries = $medic; current = 1; highlighted = $null }
+    @{ name = 'wheel-5-highlighted.png'; entries = $medic; current = 1; highlighted = 2 }
+    @{ name = 'wheel-5-idle.png'; entries = $medic; current = 1; highlighted = $null }
     @{ name = 'wheel-8-highlighted.png'; entries = $big; current = 4; highlighted = 6 }
     @{ name = 'wheel-8-idle.png'; entries = $big; current = 4; highlighted = $null }
-    @{ name = 'wheel-4-pouch.png'; entries = $medic; current = 1; highlighted = 4 }
-    @{ name = 'wheel-4-long-name.png'; entries = $advanced; current = 1; highlighted = 3 }
+    @{ name = 'wheel-5-pouch.png'; entries = $medic; current = 1; highlighted = 4 }
+    @{ name = 'wheel-5-long-name.png'; entries = $advanced; current = 1; highlighted = 3 }
 )
 try {
     foreach ($job in $jobs) {

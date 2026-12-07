@@ -1,7 +1,7 @@
 -- Prosthetic Arms Plus arm light: the switch and the battery for the beams on the arms' tools.
 -- Loaded by Lua/Autorun/init.lua after Lua/core.lua and Lua/autohand.lua (it uses UAP.SIDES,
--- UAP.to_array, UAP.identifier_of and AutoHand.is_own_tool / tools_of); its state is
--- ProstheticArmsPlus.ArmLight.
+-- UAP.to_array, UAP.identifier_of, AutoHand.is_own_tool / tools_of, and AutoHand.ARM_TOOLS while it
+-- loads); its state is ProstheticArmsPlus.ArmLight.
 --
 -- The light of every arm of the package (Items/armlight.xml): its last tool is the arm flashlight,
 -- which holds the battery and is a vanilla flashlight while it is in the hand; every other tool but the
@@ -33,8 +33,10 @@
 -- the message (Networking.Receive hands the callback the sending Client, LuaCs NetworkingService.cs
 -- shared :119-123, server :38-57), looks for that ID only among the arms the sender's own character
 -- wears, so a client can switch no other character's arm (a bot's or another player's), and answers
--- with "ProstheticArmsPlus.armLight.state" (the ID, the state now). The client keeps that answer to
--- show the slice as on or off, and forgets it by the server's rule (arm off, wearer dead, removed).
+-- every request that reads as an ID and a state with "ProstheticArmsPlus.armLight.state" (the ID, the
+-- state the server holds now: off for a refused request and while the server's light is off). The
+-- client shows its own guess at once and keeps the answer, which corrects it, to show the slice as on
+-- or off, and forgets it by the server's rule (arm off, wearer dead, removed).
 -- Single player: the slice calls this script directly.
 --
 -- Every engine call is wrapped: a failure logs "[ProstheticArmsPlus] arm light off: <error>" once,
@@ -55,12 +57,19 @@ AL.NET_STATE = "ProstheticArmsPlus.armLight.state"
 AL.PROVIDER = "ProstheticArmsPlus"
 AL.NO_BATTERY_KEY = "prostheticarmsplus.light.nobattery"
 AL.NO_BATTERY = "no battery"
--- The tools that carry a beam (Items/*.xml; tests/checks/arm_light.py BEAM_TOOLS), for the round scans.
+-- The tools that carry a beam (Items/*.xml; tests/checks/arm_light.py BEAM_TOOLS; tests/test_tool_lists.py
+-- pins both against the item XML). The round scans do not depend on it: AL.all_off looks for a beam on
+-- every tool of the package's arms (AL.PACKAGE_TOOLS).
 AL.BEAM_TOOLS = {
     utilityarm_weldingtool = true, utilityarm_plasmacutter = true, utilityarm_crowbar = true,
     medicarm_bonesaw = true, medicarm_syringegun = true, medicarm_advancedsyringegun = true,
     medicarm_pouch = true, diverarm_harpoongun = true, diverarm_knife = true, diverarm_sonar = true,
 }
+-- Every tool identifier of every arm auto hand serves (AutoHand.ARM_TOOLS), built once at load.
+AL.PACKAGE_TOOLS = {}
+for _, tools in pairs(UAP.AutoHand.ARM_TOOLS) do
+    for _, tool in ipairs(tools) do AL.PACKAGE_TOOLS[tool] = true end
+end
 
 function AL.reset()
     AL.wanted = {} -- authoritative: arm ID -> { arm, id, character_id, lit_battery }
@@ -70,15 +79,19 @@ function AL.reset()
 end
 
 -- Turns the arm light off for the session, logging the reason once.
--- Every beam it may have lit is put out first, best effort: the wanted arms' tools one call at a
--- time, then the whole-world scan (AL.all_off, each item on its own), so the same engine error cannot
--- leave a beam lit, undrained and saved lit.
+-- Where the game is authoritative, every beam it may have lit is put out first, best effort: the
+-- wanted arms' tools one call at a time, then the whole-world scan (AL.all_off, each item on its own),
+-- so the same engine error cannot leave a beam lit, undrained and saved lit. A multiplayer client lit
+-- no beam (the server's beams reach it from the server), so it only forgets its answers and its slice
+-- goes.
 function AL.fail(err)
     if AL.enabled == false then return end
     AL.enabled = false
     UAP.Log("arm light off: " .. tostring(err))
-    for _, rec in pairs(AL.wanted or {}) do AL.put_out(rec.arm) end
-    AL.all_off()
+    if not AL.mp_client then
+        for _, rec in pairs(AL.wanted or {}) do AL.put_out(rec.arm) end
+        AL.all_off()
+    end
     AL.wanted = {}
     AL.mirror = {}
 end
@@ -105,12 +118,16 @@ function AL.is_arm(item)
     return item ~= nil and UAP.AutoHand.tools_of(item) ~= nil
 end
 
--- Who wears `arm` in a hand-prosthetic slot: { character, inventory, side }, or nil.
+-- Who wears `arm` in a hand-prosthetic slot: { character, inventory, side }, or nil. IsInLimbSlot exists
+-- only on a character's inventory (CharacterInventory.cs:277): an arm in a crate, a backpack or a
+-- cabinet raises on the read, and is worn by nobody.
 function AL.worn(arm)
     local inventory = arm.ParentInventory
     if inventory == nil then return nil end
     for _, side in ipairs(UAP.SIDES) do
-        if inventory.IsInLimbSlot(arm, InvSlotType[side.prosthetic]) == true then
+        local read, worn = pcall(function() return inventory.IsInLimbSlot(arm, InvSlotType[side.prosthetic]) end)
+        if not read then return nil end
+        if worn == true then
             local character = inventory.Owner
             if character == nil then return nil end
             return { character = character, inventory = inventory, side = side }
@@ -171,7 +188,17 @@ function AL.arm_off(arm)
     if worn ~= nil then set_beam(held_tool(arm, worn), false) end
 end
 
--- Sets "light wanted" for an arm `character` wears. Returns the state now.
+-- Charges the battery that fed a lit beam for `elapsed` seconds, once: the record forgets it.
+local function drain(rec, elapsed)
+    local battery = rec.lit_battery
+    rec.lit_battery = nil
+    if battery == nil or elapsed <= 0 or battery.Removed == true then return end
+    battery.Condition = math.max(0, (tonumber(battery.Condition) or 0) - AL.DRAIN_PER_SECOND * elapsed)
+end
+
+-- Sets "light wanted" for an arm `character` wears. Returns the state now. Switched off, the arm's
+-- battery is charged for the time lit since the last pass (AL.elapsed, which the next pass charges
+-- the other arms for) before the record goes.
 function AL.set_wanted(arm, character, on)
     local id = arm.ID
     if on then
@@ -181,6 +208,7 @@ function AL.set_wanted(arm, character, on)
         AL.timer = 0 -- applied on the next think
         return true
     end
+    if AL.wanted[id] ~= nil then drain(AL.wanted[id], AL.elapsed) end
     AL.wanted[id] = nil
     AL.arm_off(arm)
     return false
@@ -188,6 +216,8 @@ end
 
 -- One look at one arm whose light is wanted; `elapsed` is the game time since the last look.
 function AL.apply(rec, elapsed)
+    -- Drain for the time the beam was lit, from the battery that fed it, also when the arm is dropped.
+    drain(rec, elapsed)
     local arm = rec.arm
     local worn = (arm.Removed ~= true) and AL.worn(arm) or nil
     local character = worn and worn.character
@@ -196,14 +226,6 @@ function AL.apply(rec, elapsed)
         if arm.Removed ~= true then AL.arm_off(arm) end
         return
     end
-    -- Drain for the time the beam was lit, from the battery that fed it.
-    if rec.lit_battery ~= nil and elapsed > 0 then
-        local battery = rec.lit_battery
-        if battery.Removed ~= true then
-            battery.Condition = math.max(0, (tonumber(battery.Condition) or 0) - AL.DRAIN_PER_SECOND * elapsed)
-        end
-    end
-    rec.lit_battery = nil
     local held = held_tool(arm, worn)
     if held ~= nil and AL.is_flashlight(held) then held = nil end -- flashlight mode: vanilla lights it
     local battery = AL.stowed_battery(arm)
@@ -243,15 +265,16 @@ function AL.update(delta)
 end
 
 -- Every beam in the world off (round start and end, a script load mid-round, and when the feature
--- turns itself off): a beam's IsOn is saved, and "light wanted" is not. Each item is handled on its
--- own, so one that raises does not keep the others lit. Returns the first error, or nil.
+-- turns itself off): a beam's IsOn is saved, and "light wanted" is not. Only the package's tools are
+-- looked at (AL.PACKAGE_TOOLS), and any of them that has a beam is put out. Each item is handled on
+-- its own, so one that raises does not keep the others lit. Returns the first error, or nil.
 function AL.all_off()
     local listed, items = pcall(function() return UAP.to_array(Item.ItemList) end)
     if not listed then return items end
     local first = nil
     for _, item in ipairs(items) do
         local ok, err = pcall(function()
-            if AL.BEAM_TOOLS[UAP.identifier_of(item) or ""] then
+            if AL.PACKAGE_TOOLS[UAP.identifier_of(item) or ""] then
                 local beam = AL.beam_of(item)
                 if beam ~= nil and beam.IsOn == true then beam.IsOn = false end
             end
@@ -299,19 +322,30 @@ function AL.request(client, arm_id, on)
     return nil
 end
 
+-- Server: tells the client the state this process holds for the arm ID.
+local function answer(client, arm_id, on)
+    local reply = Networking.Start(AL.NET_STATE)
+    reply.WriteUInt16(arm_id)
+    reply.WriteBoolean(on)
+    Networking.Send(reply, client.Connection, DeliveryMethod.Reliable)
+end
+
+-- Every request that reads as an ID and a state is answered with the state the server holds for that
+-- ID, so the client's own guess (AL.toggle) is corrected: false for a refused request (not an arm the
+-- sender wears, no character) and false while the light is off on the server (best effort: a failure
+-- to answer then is ignored).
 function AL.on_set_message(message, client)
-    if AL.enabled ~= true then return end
-    -- A message that does not read as an ID and a state is dropped: what a client sends never turns
-    -- the feature off.
+    -- A message that does not read as an ID and a state is dropped unanswered: what a client sends
+    -- never turns the feature off.
     local read, arm_id, on = pcall(function() return message.ReadUInt16(), message.ReadBoolean() end)
     if not read then return end
+    if AL.enabled ~= true then
+        pcall(answer, client, arm_id, false)
+        return
+    end
     local ok, err = pcall(function()
         local arm, state = AL.request(client, arm_id, on)
-        if arm == nil then return end
-        local reply = Networking.Start(AL.NET_STATE)
-        reply.WriteUInt16(arm_id)
-        reply.WriteBoolean(state)
-        Networking.Send(reply, client.Connection, DeliveryMethod.Reliable)
+        answer(client, arm_id, arm ~= nil and state == true)
     end)
     if not ok then AL.fail(err) end
 end

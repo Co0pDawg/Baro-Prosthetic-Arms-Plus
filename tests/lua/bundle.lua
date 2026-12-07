@@ -3,8 +3,8 @@
 -- feature register, and checks which hooks and patches each mode gets (the matrix in init.lua's
 -- header). A hosted game is two of these: its own game is a multiplayer client, its server process a
 -- dedicated server. The stubs only record:
---   * Hook.Add(event, name, fn) keeps one function per name and event, as LuaCs does; Hook.Patch
---     records the identifier.
+--   * Hook.Add(event, name, fn) keeps one function per name and event, as LuaCs does (world.add_fails
+--     names one hook whose Add raises); Hook.Patch records the identifier.
 --   * LuaUserData has the members the installs call (RegisterType, MakeFieldAccessible,
 --     MakeMethodAccessible, CreateEnumTable, CreateStatic); nothing is checked about them here.
 --   * Game.RoundStarted is false, so the upgrade step's load-time scan does not run.
@@ -42,6 +42,7 @@ local function reset_world(mode)
     Hook = {
         HookMethodType = { Before = "Before", After = "After" },
         Add = function(event, name, fn)
+            if world.add_fails == name then error("hook " .. name .. " refused") end
             world.hooks[event] = world.hooks[event] or {}
             world.hooks[event][name] = fn
         end,
@@ -148,6 +149,21 @@ for _, mode in ipairs(MODES) do
             and "[ProstheticArmsPlus] loaded (v1.0.0, multiplayer client)" or "[ProstheticArmsPlus] loaded (v1.0.0)"))
     end)
 end
+
+test("the upgrade step's think failing to register leaves the saw, the wheel and the arm light installed", function()
+    reset_world(MODES[1])
+    world.add_fails = "ProstheticArmsPlus.think"
+    local ok, err = pcall(load_mod)
+    check("the unwrapped Hook.Add raised", not ok and tostring(err):find("ProstheticArmsPlus.think refused", 1, true) ~= nil,
+        tostring(err))
+    local think = world.hooks.think or {}
+    check("saw surgery installed", think["ProstheticArmsPlus.sawThink"] ~= nil)
+    check("saw line", logged("[ProstheticArmsPlus] arm saw surgery on (v1.0.0)"))
+    check("the wheel installed", think["ArmWheel.think"] ~= nil and ArmWheel ~= nil and ArmWheel.active == true)
+    check("the arm light installed", think["ProstheticArmsPlus.armLightThink"] ~= nil
+        and ProstheticArmsPlus.ArmLight.enabled == true and ArmWheel.light_providers.ProstheticArmsPlus ~= nil)
+    check("no arm light off line", not logged("arm light off"))
+end)
 
 test("a Lua reload registers nothing twice", function()
     reset_world(MODES[1])

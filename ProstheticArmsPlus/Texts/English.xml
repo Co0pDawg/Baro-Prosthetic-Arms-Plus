@@ -4,6 +4,18 @@
   <entitydescription.utilityarm_plasmacutter>The built-in plasma cutter of a utility arm prosthetic.</entitydescription.utilityarm_plasmacutter>
   <entityname.utilityarm_crowbar>Utility Arm (Crowbar)</entityname.utilityarm_crowbar>
   <entitydescription.utilityarm_crowbar>The built-in crowbar of a utility arm prosthetic.</entitydescription.utilityarm_crowbar>
+  <armwheel.utilityarmprosthetic.mode1>Screwdriver</armwheel.utilityarmprosthetic.mode1>
+  <armwheel.utilityarmprosthetic.mode2>Wrench</armwheel.utilityarmprosthetic.mode2>
+  <armwheel.utilityarmprosthetic.mode3>Welding Tool</armwheel.utilityarmprosthetic.mode3>
+  <armwheel.utilityarmprosthetic.mode4>Plasma Cutter</armwheel.utilityarmprosthetic.mode4>
+  <armwheel.utilityarmprosthetic.mode5>Crowbar</armwheel.utilityarmprosthetic.mode5>
+  <armwheel.utilityarmprosthetic.mode6>Flashlight</armwheel.utilityarmprosthetic.mode6>
+  <armwheel.utilityarmprosthetic_damaged.mode1>Screwdriver</armwheel.utilityarmprosthetic_damaged.mode1>
+  <armwheel.utilityarmprosthetic_damaged.mode2>Wrench</armwheel.utilityarmprosthetic_damaged.mode2>
+  <armwheel.utilityarmprosthetic_damaged.mode3>Welding Tool</armwheel.utilityarmprosthetic_damaged.mode3>
+  <armwheel.utilityarmprosthetic_damaged.mode4>Plasma Cutter</armwheel.utilityarmprosthetic_damaged.mode4>
+  <armwheel.utilityarmprosthetic_damaged.mode5>Crowbar</armwheel.utilityarmprosthetic_damaged.mode5>
+  <armwheel.utilityarmprosthetic_damaged.mode6>Flashlight</armwheel.utilityarmprosthetic_damaged.mode6>
   <entityname.medicarmprosthetic>Medic Arm Prosthetic</entityname.medicarmprosthetic>
   <entitydescription.medicarmprosthetic>An arm prosthetic with a built in bone saw, syringe gun, medicine pouch and flashlight.</entitydescription.medicarmprosthetic>
   <entityname.medicarmprosthetic_advanced>Advanced Medic Arm Prosthetic</entityname.medicarmprosthetic_advanced>

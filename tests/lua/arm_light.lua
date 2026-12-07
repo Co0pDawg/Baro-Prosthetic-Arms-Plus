@@ -10,13 +10,16 @@
 --     flashlight's (its one battery slot).
 --   * A character has ID, IsDead, Removed and an Inventory (Owner = the character) with
 --     IsInLimbSlot(item, slot) and GetItemInLimbSlot(slot) by InvSlotType number (CharacterInventory.cs:13-17);
---     an arm worn in a prosthetic slot has ParentInventory = that inventory.
+--     an arm worn in a prosthetic slot has ParentInventory = that inventory. An item container's
+--     inventory (a crate's, a backpack's) has no IsInLimbSlot: reading a member it lacks raises, as
+--     MoonSharp does on userdata.
 --   * Networking is a two-process stand-in: Receive(name, fn) registers for the process being
 --     installed (world.side); Start(name) builds a message whose Write calls are recorded and whose
 --     Read calls replay them; Send(message, delivery) from a client delivers it to the server's
 --     handler with the sending Client ({ Character, Connection }), and Send(message, connection,
---     delivery) from the server delivers it to that client's handler. The server and the client are
---     two loads of the scripts into separate ProstheticArmsPlus tables over the shared stub globals.
+--     delivery) from the server delivers it to that client's handler (world.server_send_throws makes
+--     that Send raise). The server and the client are two loads of the scripts into separate
+--     ProstheticArmsPlus tables over the shared stub globals.
 --   * Hook.Add keeps one function per name and event per process.
 --   * Character.Controlled is the client's controlled character; inside the server process (a server
 --     think, a server hook, the server's message handler, in a multiplayer world) it is nil, as on a
@@ -92,6 +95,24 @@ local function new_inventory(capacity, owner)
         return slots[index + 1]
     end
     return inventory
+end
+
+-- An item container's inventory (a crate's): a member it lacks, such as IsInLimbSlot, raises when read.
+local function new_container_inventory(capacity, owner)
+    return setmetatable(new_inventory(capacity, owner), { __index = function(_, key)
+        error("cannot access field " .. tostring(key) .. " of userdata<Barotrauma.ItemInventory>")
+    end })
+end
+
+-- Puts `item` in the first free slot of an item container's inventory.
+local function put_in(container, item)
+    for i = 1, container.Capacity do
+        if rawget(container.slots, i) == nil then
+            container.slots[i] = item
+            item.ParentInventory = container
+            return
+        end
+    end
 end
 
 -- A tool with a beam (or, with no_beam, without one, like the DLC screwdriver).
@@ -270,6 +291,7 @@ local function install_networking()
             else -- the server to one client
                 check("server Send gets message, connection and delivery", n == 3, "got " .. n)
                 local message, connection, delivery = ...
+                if world.server_send_throws then error("send failed") end
                 eq("server send is reliable", delivery, DeliveryMethod.Reliable)
                 world.sent[#world.sent + 1] = { from = "server", message = message, to = connection }
                 local handler = (world.receivers.client or {})[message.name]
@@ -576,6 +598,71 @@ test("an arm worn by someone else since the switch is put out and forgotten", fu
     eq("forgotten", AL.wanted[arm.ID], nil)
 end)
 
+test("an arm put in a crate while its light is wanted: out and forgotten, the light stays on for others", function()
+    local AL, arm, player = sp_world(4)
+    local provider = world.providers.ProstheticArmsPlus
+    local other = new_character()
+    local second = new_arm(100)
+    wear(other, second, "Right")
+    hold(other, second, 5, "Right")
+    provider.toggle(arm)
+    world.controlled = other
+    provider.toggle(second)
+    world.controlled = player
+    think(0.3)
+    eq("both lit", lit_tools(arm) .. "|" .. lit_tools(second), "4:utilityarm_plasmacutter|5:utilityarm_crowbar")
+    take_off(player, arm, "Left")
+    local crate = new_container_inventory(8)
+    put_in(crate, arm)
+    think(0.3)
+    eq("the light stays on", AL.enabled, true)
+    eq("no off line", logs_matching("arm light off"), 0)
+    eq("the crated arm's beams out", lit_tools(arm), "")
+    eq("its switch forgotten", AL.wanted[arm.ID], nil)
+    eq("the other wearer's beam still lit", lit_tools(second), "5:utilityarm_crowbar")
+    check("and still wanted", AL.wanted[second.ID] ~= nil)
+    eq("no slice for the crated arm", provider.state(arm), nil)
+    eq("worn by nobody", AL.worn(arm), nil)
+end)
+
+test("switched off between passes: the battery is charged for the time lit, once", function()
+    local AL, arm = sp_world(4)
+    local provider = world.providers.ProstheticArmsPlus
+    provider.toggle(arm)
+    think(0.05) -- the first pass lights the cutter
+    eq("lit", lit_tools(arm), "4:utilityarm_plasmacutter")
+    eq("nothing charged yet", arm.flashlight.battery.Condition, 100)
+    think(0.2) -- lit, and the next pass not due yet
+    provider.toggle(arm)
+    local drained = 100 - arm.flashlight.battery.Condition
+    check("charged for the 0.2 s lit since the last pass", math.abs(drained - 0.2 * 0.2) < 1e-9, "drained " .. drained)
+    eq("forgotten", AL.wanted[arm.ID], nil)
+    local after = arm.flashlight.battery.Condition
+    think(1)
+    eq("not charged again while off", arm.flashlight.battery.Condition, after)
+    provider.toggle(arm)
+    think(0.05)
+    eq("lit again", lit_tools(arm), "4:utilityarm_plasmacutter")
+    eq("the next pass charges nothing twice", arm.flashlight.battery.Condition, after)
+end)
+
+test("an arm taken off between passes: the battery is charged for the time lit before it is forgotten", function()
+    local AL, arm, player = sp_world(4)
+    world.providers.ProstheticArmsPlus.toggle(arm)
+    think(0.05)
+    eq("lit", lit_tools(arm), "4:utilityarm_plasmacutter")
+    take_off(player, arm, "Left")
+    think(0.3) -- the next pass drops it
+    eq("forgotten", AL.wanted[arm.ID], nil)
+    eq("out", lit_tools(arm), "")
+    local drained = 100 - arm.flashlight.battery.Condition
+    check("charged for the pass it was lit", drained >= 0.2 * 0.25 - 1e-9 and drained <= 0.2 * 0.3 + 1e-9,
+        "drained " .. drained)
+    local after = arm.flashlight.battery.Condition
+    think(2)
+    eq("never charged again", arm.flashlight.battery.Condition, after)
+end)
+
 test("a paused game drains nothing and changes nothing", function()
     local _, arm = sp_world(4)
     world.providers.ProstheticArmsPlus.toggle(arm)
@@ -617,6 +704,21 @@ test("round end and round start put every beam out and forget every switch", fun
     end
     fire("roundEnd")
     for i, id in ipairs(ids) do eq("out at round end: " .. id, strays[i].beam.IsOn, false) end
+end)
+
+test("round end puts out every package tool's beam, also one missing from the beam table", function()
+    local AL = sp_world(4)
+    AL.BEAM_TOOLS.diverarm_knife = nil -- a beam tool added to the items but not to the table
+    local knife = new_tool("diverarm_knife")
+    knife.beam.IsOn = true
+    local screwdriver = new_tool("utilityarm_screwdriver") -- a package tool, listed without a beam
+    screwdriver.beam.IsOn = true
+    local foreign = new_tool("othermod_tool") -- not a tool of the package's arms: not looked at
+    foreign.beam.IsOn = true
+    fire("roundEnd")
+    eq("the knife out", knife.beam.IsOn, false)
+    eq("the screwdriver out", screwdriver.beam.IsOn, false)
+    eq("another mod's item left alone", foreign.beam.IsOn, true)
 end)
 
 test("a script load mid-round puts out a beam left lit", function()
@@ -721,7 +823,8 @@ test("multiplayer: a client cannot switch a bot's or another player's arm", func
     local sent_before = #world.sent
     forged(bot_arm, true)
     eq("the bot's arm not switched", server.wanted[bot_arm.ID], nil)
-    eq("no answer", #world.sent, sent_before + 1)
+    eq("answered", #world.sent, sent_before + 2)
+    eq("answered off", ((world.sent[sent_before + 2] or {}).message or { values = {} }).values[2][2], false)
     local other = new_character()
     local other_arm = new_arm(100)
     wear(other, other_arm, "Left")
@@ -802,7 +905,7 @@ test("multiplayer: the client forgets the state by the server's rule (arm off, w
 end)
 
 test("multiplayer: a lost answer leaves the client's own guess, and the next pick corrects it", function()
-    local server, _, arm = mp_world()
+    local server, client, arm = mp_world()
     local provider = world.providers.ProstheticArmsPlus
     world.deliver = false
     provider.toggle(arm)
@@ -813,6 +916,72 @@ test("multiplayer: a lost answer leaves the client's own guess, and the next pic
     eq("the server says off", provider.state(arm), false)
     provider.toggle(arm)
     eq("on, for real", server.wanted[arm.ID] ~= nil and provider.state(arm), true)
+    provider.toggle(arm)
+    eq("off, for real", server.wanted[arm.ID] == nil and provider.state(arm), false)
+    server.fail("test: the server's light breaks")
+    local sent_before = #world.sent
+    provider.toggle(arm) -- the client guesses on; the server's light is off and says so
+    eq("asked and answered", #world.sent, sent_before + 2)
+    eq("the server's light off: the slice reads off after the answer", provider.state(arm), false)
+    eq("the server switched nothing", next(server.wanted), nil)
+    eq("the client's light still on", client.enabled, true)
+end)
+
+test("multiplayer: a refused request is answered off, and the client's guess is corrected", function()
+    local server, client, arm, player = mp_world()
+    local provider = world.providers.ProstheticArmsPlus
+    local function last_answer()
+        local sent = world.sent[#world.sent] or {}
+        local values = (sent.message or {}).values or {}
+        return tostring(sent.from) .. ">" .. tostring(sent.to) .. ":" .. tostring((values[1] or {})[2]) .. ","
+            .. tostring((values[2] or {})[2])
+    end
+    -- The server sees another character behind this connection: the client's own arm is not the sender's.
+    world.sender = { Character = new_character(), Connection = "player-connection" }
+    provider.toggle(arm)
+    eq("refused: answered off", last_answer(), "server>player-connection:" .. arm.ID .. ",false")
+    eq("not switched", server.wanted[arm.ID], nil)
+    eq("the client's guess corrected", provider.state(arm), false)
+    -- No character behind the connection (a spectator).
+    world.sender = { Character = nil, Connection = "spectator" }
+    provider.toggle(arm)
+    eq("no character: answered off", last_answer(), "server>spectator:" .. arm.ID .. ",false")
+    eq("the slice reads off", provider.state(arm), false)
+    -- A message that does not read as an ID and a state: no answer, and the light stays on.
+    world.sender = { Character = player, Connection = "player-connection" }
+    local sent_before = #world.sent
+    Networking.Send(Networking.Start("ProstheticArmsPlus.armLight.set"), DeliveryMethod.Reliable)
+    eq("a malformed message is not answered", #world.sent, sent_before + 1)
+    eq("the light stays on", server.enabled, true)
+    eq("never an off line", logs_matching("arm light off"), 0)
+    -- The server's light off and its answer failing: nothing raises.
+    server.fail("test: off")
+    world.server_send_throws = true
+    local ok = pcall(provider.toggle, arm)
+    check("a failed answer from a server whose light is off raises nothing", ok)
+    eq("the client's light still on", client.enabled, true)
+end)
+
+test("multiplayer: a failure on the client forgets its answers and writes no beam", function()
+    local server, client, arm = mp_world()
+    local provider = world.providers.ProstheticArmsPlus
+    provider.toggle(arm)
+    think(0.3, "server")
+    eq("lit by the server", lit_tools(arm), "4:utilityarm_plasmacutter")
+    local stray = new_tool("diverarm_knife")
+    stray.beam.IsOn = true -- another player's beam, lit by the server
+    local writes = world.light_writes
+    world.limb_throws = true
+    think(0.6, "client")
+    world.limb_throws = false
+    eq("the client's light off", client.enabled, false)
+    eq("one line", logs_matching("arm light off"), 1)
+    eq("its answers forgotten", next(client.mirror), nil)
+    eq("no beam written by the client", world.light_writes, writes)
+    eq("the server's beam still lit", lit_tools(arm), "4:utilityarm_plasmacutter")
+    eq("another beam left to the server", stray.beam.IsOn, true)
+    eq("the server's light still on", server.enabled, true)
+    eq("the slice is gone", provider.state(arm), nil)
 end)
 
 -- Install ---------------------------------------------------------------------------------------------
