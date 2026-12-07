@@ -1,4 +1,4 @@
--- Unit tests for the utility arm's Lua (the upgrade step and auto hand): one suite of
+-- Unit tests for the upgrade step and auto hand (utility and medic arms): one suite of
 -- tests/run_tests.lua, run on a plain Lua interpreter from the repo root:
 --   lua tests/run_tests.lua            (Lua 5.2+; written to 5.2 semantics like the mod)
 -- Loads the real Lua/Autorun/init.lua (which loads Lua/core.lua, Lua/autohand.lua and Lua/saw.lua)
@@ -204,6 +204,7 @@ end
 
 -- A utility arm whose slots hold the given tool identifiers (nil or false = empty slot). Its cached
 -- tool list (opts.linked, false for none) defaults to one entry per tool given, nil when empty.
+-- opts.components: more components, between the ItemContainer and the SwappableProsthetic.
 local function new_arm(identifier, tools, opts)
     opts = opts or {}
     local arm = new_item(identifier or "utilityarmprosthetic")
@@ -244,8 +245,9 @@ local function new_arm(identifier, tools, opts)
     if list == false then list = nil end
     local swappable, raw = new_swappable(list, arm)
     arm.swappable = raw
-    local components = { { Name = "Wearable" }, { Name = "Wearable" }, { Name = "ItemContainer" }, swappable }
-    if opts.no_swappable then components[4] = nil end
+    local components = { { Name = "Wearable" }, { Name = "Wearable" }, { Name = "ItemContainer" } }
+    for _, extra in ipairs(opts.components or {}) do components[#components + 1] = extra end
+    if not opts.no_swappable then components[#components + 1] = swappable end
     setmetatable(arm, { __index = function(_, key) if key == "Components" then return copy(components) end end })
     arm.Components = nil
     return arm
@@ -1818,6 +1820,265 @@ scenario("slot_has_hand reads numbers and flag-name text", function()
     local function named(text) return setmetatable({}, { __tostring = function() return text end }) end
     check("text RightHand, LeftHand", has(named("RightHand, LeftHand"), "LeftHand"))
     check("text LeftHandProsthetic is not LeftHand", not has(named("LeftHandProsthetic"), "LeftHand"))
+end)
+
+-- Auto hand on the medic arms -------------------------------------------------------------------------
+
+local MEDIC_TOOLS = {
+    medicarmprosthetic = { "medicarm_bonesaw", "medicarm_syringegun", "medicarm_pouch" },
+    medicarmprosthetic_advanced = { "medicarm_bonesaw", "medicarm_advancedsyringegun", "medicarm_pouch" },
+}
+local MEDIC_ARMS = { "medicarmprosthetic", "medicarmprosthetic_advanced" }
+local SAW, POUCH = 1, 3 -- the medic arms' tool slots (modes): 1 bone saw, 2 syringe gun, 3 pouch
+
+-- A medic arm (Items/medicarm.xml) holding its three tools, which it keeps in the hand (stuck, as
+-- SwappableProsthetic makes them), with its two lights, its tick box and (advanced arm) its scanner
+-- among its components.
+local function new_medic_arm(identifier)
+    local extra = { { Name = "LightComponent" }, { Name = "LightComponent" }, { Name = "CustomInterface" } }
+    if identifier == "medicarmprosthetic_advanced" then extra[#extra + 1] = { Name = "StatusHUD" } end
+    local arm = new_arm(identifier, MEDIC_TOOLS[identifier], { capacity = 3, components = extra })
+    for i = 1, 3 do arm.OwnInventory.slots[i].stuck = true end
+    return arm
+end
+
+-- A player wearing a medic arm on the left with the tool in `slot` out, in single player.
+local function setup_medic_hand(identifier, slot, opts)
+    opts = opts or {}
+    load_mod(opts)
+    local wearer = new_character({ player = opts.player, bot = opts.bot, any_full = opts.any_full })
+    local arm = new_medic_arm(identifier)
+    wear(wearer, arm, "Left")
+    if slot then hold(wearer, arm, slot, "Left") end
+    world.controlled = wearer
+    return wearer, arm
+end
+
+local function medic_slots(identifier) return table.concat(MEDIC_TOOLS[identifier], ",") end
+
+-- Gives a held tool its own container whose one Containable takes the listed tags or identifiers
+-- minus the excluded tags (ItemContainer.CanBeContained -> RelatedItem.MatchesItem, excluded first).
+local function give_tag_container(tool, items, excluded)
+    local function tags_of(item)
+        local set = { [item.Prefab.Identifier] = true }
+        for tag in string.gmatch(item.Tags or "", "[^,]+") do set[tag] = true end
+        return set
+    end
+    tool.OwnInventory = { Container = { CanBeContained = function(item)
+        local tags = tags_of(item)
+        for _, tag in ipairs(excluded or {}) do
+            if tags[tag] then return false end
+        end
+        for _, tag in ipairs(items) do
+            if tags[tag] then return true end
+        end
+        return false
+    end } }
+end
+
+for _, id in ipairs(MEDIC_ARMS) do
+    for slot = 1, 3 do
+        local tool = MEDIC_TOOLS[id][slot]
+        scenario(id .. ": a crate picked with the " .. tool .. " out is stowed, retried, and comes back", function()
+            local wearer, arm = setup_medic_hand(id, slot)
+            local crate, pickable = new_pickup("metalcrate", CRATE_SLOTS)
+            eq("the pickup succeeds", pick(wearer, pickable), true)
+            eq("tried twice (original and retry)", world.pick_calls, 2)
+            eq("stowed once", world.stow_calls, 1)
+            check("the crate is in both hands", wearer.Inventory.limbs.LeftHand == crate and wearer.Inventory.limbs.RightHand == crate)
+            eq("the tool is inside the arm", slot_ids(arm), medic_slots(id))
+            eq("one switch-back pending", pending_switch_backs(), 1)
+            tick(1)
+            eq("still carrying: no switch-back", in_hand(wearer, "Left"), "metalcrate")
+            put_down(crate)
+            tick(0.3)
+            eq("the tool is back in the hand", in_hand(wearer, "Left"), tool)
+            eq("nothing pending", pending_switch_backs(), 0)
+        end)
+    end
+
+    scenario(id .. ": a one-handed item with the other hand full takes the arm's hand, then the tool returns", function()
+        local wearer = setup_medic_hand(id, 2, { any_full = true })
+        wearer.Inventory.limbs.RightHand = new_item("flashlight")
+        local item, pickable = new_pickup("wrench", ONE_HANDED)
+        eq("picked", pick(wearer, pickable), true)
+        eq("one arm asked", world.stow_calls, 1)
+        check("into the arm's hand", wearer.Inventory.limbs.LeftHand == item)
+        put_down(item)
+        tick(0.3)
+        eq("the gun is back", in_hand(wearer, "Left"), MEDIC_TOOLS[id][2])
+    end)
+
+    scenario(id .. ": a retry that still fails puts the tool straight back", function()
+        local wearer = setup_medic_hand(id, SAW)
+        wearer.Inventory.limbs.RightHand = new_item("toolbox")
+        local _, pickable = new_pickup("metalcrate", CRATE_SLOTS)
+        eq("the pickup fails", pick(wearer, pickable), false)
+        eq("retried once", world.pick_calls, 2)
+        eq("the saw is back in the hand at once", in_hand(wearer, "Left"), "medicarm_bonesaw")
+        eq("nothing pending", pending_switch_backs(), 0)
+    end)
+
+    scenario(id .. ": a wearer who chose a mode meanwhile gets no switch-back", function()
+        local wearer, arm = setup_medic_hand(id, POUCH)
+        local crate, pickable = new_pickup("metalcrate", CRATE_SLOTS)
+        pick(wearer, pickable)
+        put_down(crate)
+        hold(wearer, arm, SAW, "Left")
+        tick(0.3)
+        eq("forgotten", pending_switch_backs(), 0)
+        bare_hand(wearer, arm, "Left")
+        tick(1)
+        eq("the pouch is not forced back", in_hand(wearer, "Left"), "-")
+    end)
+
+    scenario(id .. ": an arm taken off is forgotten", function()
+        local wearer, arm = setup_medic_hand(id, 2)
+        local crate, pickable = new_pickup("metalcrate", CRATE_SLOTS)
+        pick(wearer, pickable)
+        take_off(wearer, arm, "Left")
+        put_down(crate)
+        tick(0.3)
+        eq("forgotten", pending_switch_backs(), 0)
+        eq("nothing put in the hand", world.put_backs, 0)
+    end)
+
+    scenario(id .. ": a bot wearer is left alone", function()
+        local wearer = setup_medic_hand(id, SAW, { player = false, bot = true })
+        local _, pickable = new_pickup("metalcrate", CRATE_SLOTS)
+        eq("fails as in vanilla", pick(wearer, pickable), false)
+        eq("no stow", world.stow_calls, 0)
+        eq("result not replaced", world.replaced, 0)
+        eq("the saw stays in the hand", in_hand(wearer, "Left"), "medicarm_bonesaw")
+    end)
+
+    scenario(id .. ": patch B: medicine dragged onto the held pouch stays for the pouch, a saw does not", function()
+        local wearer = setup_medic_hand(id, POUCH)
+        give_tag_container(wearer.Inventory.limbs.LeftHand, { "chem", "medical" }, { "tool", "weapon" })
+        wearer.Inventory.AttemptToFreeHandsFor(new_pickup("antibleeding1", ONE_HANDED, "smallitem,medical"), false)
+        wearer.Inventory.AttemptToFreeHandsFor(new_pickup("antidama1", ONE_HANDED, "smallitem,chem,medical,syringe,opiate"), false)
+        eq("no stow for medicine", world.stow_calls, 0)
+        eq("the pouch stays in hand", in_hand(wearer, "Left"), "medicarm_pouch")
+        wearer.Inventory.AttemptToFreeHandsFor(new_pickup("bonesaw", ONE_HANDED, "smallitem,medical,tool"), false)
+        eq("a medical tool the pouch refuses stows it", world.stow_calls, 1)
+        eq("stowed", in_hand(wearer, "Left"), "-")
+    end)
+
+    scenario(id .. ": patch B: syringes dragged onto the held gun stay for the gun, other items do not", function()
+        local wearer = setup_medic_hand(id, 2)
+        give_tag_container(wearer.Inventory.limbs.LeftHand, { "syringe" })
+        wearer.Inventory.AttemptToFreeHandsFor(new_pickup("antidama1", ONE_HANDED, "smallitem,chem,medical,syringe,opiate"), false)
+        eq("no stow for a syringe", world.stow_calls, 0)
+        eq("the gun stays in hand", in_hand(wearer, "Left"), MEDIC_TOOLS[id][2])
+        wearer.Inventory.AttemptToFreeHandsFor(new_pickup("antibleeding1", ONE_HANDED, "smallitem,medical"), false)
+        eq("a bandage the gun cannot take stows it", world.stow_calls, 1)
+    end)
+
+    scenario(id .. ": patch B: the held saw itself is never stowed for (saw surgery)", function()
+        local wearer = setup_medic_hand(id, SAW)
+        local saw = wearer.Inventory.limbs.LeftHand
+        saw.Components = { { Name = "MeleeWeapon", AllowedSlots = { SLOT.RightHand, SLOT.LeftHand } } }
+        wearer.Inventory.AttemptToFreeHandsFor(saw, false)
+        eq("no stow", world.stow_calls, 0)
+        eq("the saw stays in hand", in_hand(wearer, "Left"), "medicarm_bonesaw")
+        eq("nothing pending", pending_switch_backs(), 0)
+        eq("no pickup", world.pick_calls, 0)
+    end)
+
+    scenario(id .. ": patch B on a multiplayer client does not stow", function()
+        local wearer = setup_medic_hand(id, POUCH, { client = true, multiplayer = true })
+        wearer.Inventory.AttemptToFreeHandsFor(new_pickup("wrench", ONE_HANDED), false)
+        eq("only the original ran", world.free_hands_calls, 1)
+        eq("the pouch stays in hand", in_hand(wearer, "Left"), "medicarm_pouch")
+    end)
+
+    scenario(id .. ": an item in its hand that is not its own tool is not stowed", function()
+        local wearer, arm = setup_medic_hand(id, nil)
+        local other = new_item("utilityarm_wrench") -- another arm's tool, in this arm's hand
+        other.stuck = true
+        wearer.Inventory.limbs.LeftHand = other
+        wearer.Inventory.limbs.RightHand = new_item("toolbox")
+        local _, pickable = new_pickup("metalcrate", CRATE_SLOTS)
+        eq("fails as in vanilla", pick(wearer, pickable), false)
+        eq("no stow", world.stow_calls, 0)
+        eq("the arm is untouched", slot_ids(arm), medic_slots(id))
+    end)
+end
+
+scenario("a utility arm and a medic arm: an item for one hand stows only that arm", function()
+    load_mod()
+    local wearer = new_character({ any_full = true })
+    local utility = new_arm("utilityarmprosthetic", ALL_FIVE, { linked = linked(5) })
+    local medic = new_medic_arm("medicarmprosthetic")
+    wear(wearer, utility, "Left")
+    wear(wearer, medic, "Right")
+    hold(wearer, utility, 2, "Left")
+    hold(wearer, medic, SAW, "Right")
+    world.controlled = wearer
+    local item, pickable = new_pickup("rightglove", { SLOT.RightHand })
+    eq("picked", pick(wearer, pickable), true)
+    eq("one arm asked", world.stow_calls, 1)
+    check("into the right hand", wearer.Inventory.limbs.RightHand == item)
+    eq("the utility arm's wrench never left", in_hand(wearer, "Left"), ORIGINALS[2])
+    put_down(item)
+    tick(0.3)
+    eq("the saw is back", in_hand(wearer, "Right"), "medicarm_bonesaw")
+    -- An inventory drag onto the utility arm's hand stows only the utility arm.
+    wearer.Inventory.AttemptToFreeHandsFor(new_pickup("leftglove", { SLOT.LeftHand }), false)
+    eq("the utility arm stowed", in_hand(wearer, "Left"), "-")
+    eq("the saw stays out", in_hand(wearer, "Right"), "medicarm_bonesaw")
+end)
+
+scenario("a utility arm and an advanced medic arm: a crate stows both tools and both come back", function()
+    load_mod()
+    local wearer = new_character()
+    local utility = new_arm("utilityarmprosthetic_damaged", ALL_FIVE, { linked = linked(5) })
+    local medic = new_medic_arm("medicarmprosthetic_advanced")
+    wear(wearer, utility, "Left")
+    wear(wearer, medic, "Right")
+    hold(wearer, utility, 4, "Left")
+    hold(wearer, medic, 2, "Right")
+    local crate, pickable = new_pickup("metalcrate", CRATE_SLOTS)
+    eq("picked", pick(wearer, pickable), true)
+    eq("two pending", pending_switch_backs(), 2)
+    put_down(crate)
+    tick(0.3)
+    eq("cutter back", in_hand(wearer, "Left"), CUTTER)
+    eq("advanced gun back", in_hand(wearer, "Right"), "medicarm_advancedsyringegun")
+end)
+
+scenario("the upgrade step ignores medic arms, worn or not, at load and when created", function()
+    local worn, loose, wearer
+    load_mod({ setup = function()
+        worn = new_medic_arm("medicarmprosthetic")
+        loose = new_medic_arm("medicarmprosthetic_advanced")
+        wearer = new_character()
+        wear(wearer, worn, "Left")
+        hold(wearer, worn, SAW, "Left")
+    end })
+    eq("no candidates at load", candidates(), 0)
+    fire("item.created", new_medic_arm("medicarmprosthetic"))
+    fire("roundStart")
+    eq("no candidates after round start", candidates(), 0)
+    tick(3)
+    eq("nothing queued", #world.calls, 0)
+    eq("no stow", world.stow_calls, 0)
+    eq("the saw stays out", in_hand(wearer, "Left"), "medicarm_bonesaw")
+    eq("both arms untouched", slot_ids(worn) .. "|" .. slot_ids(loose),
+        "-,medicarm_syringegun,medicarm_pouch|" .. medic_slots("medicarmprosthetic_advanced"))
+    eq("no unexpected-item line", count_printed("unexpected item"), 0)
+end)
+
+scenario("auto hand serves exactly the package's four arms", function()
+    load_mod()
+    local ids = {}
+    for id in pairs(ProstheticArmsPlus.AutoHand.ARM_TOOLS) do ids[#ids + 1] = id end
+    table.sort(ids)
+    eq("the arms", table.concat(ids, ","),
+        "medicarmprosthetic,medicarmprosthetic_advanced,utilityarmprosthetic,utilityarmprosthetic_damaged")
+    eq("the utility arm's tools", table.concat(ProstheticArmsPlus.AutoHand.ARM_TOOLS.utilityarmprosthetic, ","), FIVE_IN_ORDER)
+    eq("the advanced arm's tools", table.concat(ProstheticArmsPlus.AutoHand.ARM_TOOLS.medicarmprosthetic_advanced, ","),
+        medic_slots("medicarmprosthetic_advanced"))
 end)
 
 -- Runner ------------------------------------------------------------------------------------------

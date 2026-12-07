@@ -45,7 +45,10 @@ Carried over from the Medic Arm checker, on the shared engine:
   not selectable and drawn while the arm is worn, whose one TickBox is bound to the
   lights' ``IsOn`` (``targetitemcomponent="LightComponent"``,
   ``ContinuousSignal="false"``) with a label the mod's texts define, and no element
-  with a keybind.
+  with a keybind;
+* the utility arm carries the same light (Items/utilityarm.xml, intended change 4):
+  the override and the DLC's worn variant merged onto it pass the light rules above,
+  and the override's lights and tick box equal the Medic Arm's.
 """
 
 import copy
@@ -77,6 +80,8 @@ from checks.engine import (
     split_list,
     store_ids,
 )
+from checks.utility_arm import ARM_ID as UTILITY_ARM_ID
+from checks.utility_arm import DAMAGED_ARM_ID as UTILITY_DAMAGED_ID
 
 ARM_ID = "medicarmprosthetic"
 ADV_ARM_ID = "medicarmprosthetic_advanced"
@@ -449,6 +454,67 @@ def check_light(
             f'{label}: the TickBox label "{attr(tick, "text")}" is not in the '
             "mod's texts"
         )
+
+
+def light_parts(arm: ET.Element) -> list[ET.Element]:
+    """Return an arm's forearm-sprite lights, by Wearable, then its interfaces."""
+    lights = [
+        light
+        for wearable in children(arm, "Wearable")
+        for sprite in forearm_sprites(wearable)
+        for light in children(sprite, "LightComponent")
+    ]
+    return lights + children(arm, "CustomInterface")
+
+
+def check_utility_light(
+    defined: Defined,
+    index: GameIndex,
+    mod_keys: set[str],
+    flashlight: ET.Element | None,
+) -> Iterator[str]:
+    """Yield the light problems of the utility arm, which carries the medic arms' light.
+
+    The override and the DLC's worn variant merged onto it (the variant redefines
+    both Wearables, DLC Prosthetics.xml:361-406) get the light rules of
+    :func:`check_light`; the override's lights and tick box must equal the Medic
+    Arm's. Nothing when the package has no utility arm override.
+
+    Args:
+        defined: Every item the registered Item files define.
+        index: The game index.
+        mod_keys: The text keys the mod's Text files define.
+        flashlight: The installed vanilla flashlight, or None.
+    """
+    if UTILITY_ARM_ID not in defined:
+        return
+    source, utility, _ = defined[UTILITY_ARM_ID]
+    yield from check_light(utility, f"{source}: {UTILITY_ARM_ID}", mod_keys, flashlight)
+    damaged = index.items.get(UTILITY_DAMAGED_ID)
+    if damaged is not None:  # checks/utility_arm.py names a missing variant
+        label = f"{source}: {UTILITY_DAMAGED_ID} (merged)"
+        try:
+            merged = merge_variant(utility, damaged)
+        except MergeError as err:
+            yield f"{label}: cannot reproduce the merge: {err}"
+        else:
+            yield from check_light(merged, label, mod_keys, flashlight)
+    if ARM_ID not in defined:
+        return
+    mine, theirs = light_parts(utility), light_parts(defined[ARM_ID][1])
+    if [e.tag for e in mine] != [e.tag for e in theirs]:
+        yield (
+            f"{source}: {UTILITY_ARM_ID}: its lights and tick box "
+            f"{[e.tag for e in mine]} are not the {ARM_ID}'s {[e.tag for e in theirs]}"
+        )
+        return
+    for ours, medic in zip(mine, theirs):
+        difference = diff_elements(ours, medic)
+        if difference is not None:
+            yield (
+                f"{source}: {UTILITY_ARM_ID}: <{ours.tag}> differs from the "
+                f"{ARM_ID}'s: {difference}"
+            )
 
 
 def check_tool(merged: ET.Element, label: str) -> Iterator[str]:
@@ -970,6 +1036,9 @@ def check_part(
             flashlight = index.items.get(FLASHLIGHT_ID)
             yield from check_light(arm, f"{source}: {arm_id}", mod_keys, flashlight)
             yield from check_scanner(arm, f"{source}: {arm_id}", arm_id == ADV_ARM_ID)
+    yield from check_utility_light(
+        defined, index, mod_keys, index.items.get(FLASHLIGHT_ID)
+    )
 
     try:
         advanced_gun = resolve_item(ADV_PARENT, index.items)

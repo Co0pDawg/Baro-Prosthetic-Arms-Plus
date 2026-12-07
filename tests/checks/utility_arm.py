@@ -2,9 +2,13 @@
 
 Carried over from the Utility Arm Plus checker, on the shared engine:
 
-* drift: the override equals the installed DLC arm once the three intended changes
-  are undone, the mode 4/5 sprites have their intended shape, and the plasma cutter
-  copies the DLC welding tool's parts;
+* drift: the override equals the installed DLC arm once the four intended changes
+  are undone, the mode 4/5 sprites have their intended shape, each Wearable's forearm
+  sprite holds exactly one LightComponent and the arm exactly one CustomInterface,
+  both the intended copies of the medic arms' light and tick box (``INTENDED_LIGHT``,
+  ``INTENDED_INTERFACE``), and the plasma cutter copies the DLC welding tool's parts
+  (the light's own rules, also on the worn variant merged onto the override, run with
+  the medic arms' light rules in ``checks/medic_arm.py``);
 * the arm's capacity equals its ``spawnwithid`` count, and each Wearable has exactly
   one sprite per mode 0..N (also for the DLC's damaged variant, which must exist as a
   variant of the arm, merged onto the override);
@@ -62,6 +66,26 @@ PLASMA_LIGHT = "204,178,255,100"
 PLASMA_SOUND = "PlasmaCutterLoop.ogg"
 OXYGEN_TAG = "oxygensource"
 WELDER_PARTS = ("Sprite", "Holdable", "RepairTool", "ItemContainer")
+# Intended change 4: the medic arms' light (Items/medicarm.xml), one LightComponent in
+# each Wearable's forearm sprite, and its tick box. checks/medic_arm.py also requires
+# them to equal the Medic Arm's own.
+INTENDED_LIGHT = ET.fromstring(
+    '<LightComponent range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" '
+    'IsOn="false" InheritParentIsActive="false">'
+    '<LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" '
+    'size="1.0,1.0"/>'
+    '<StatusEffect type="OnNotContained" targettype="This" IsOn="false"/>'
+    "</LightComponent>"
+)
+INTENDED_INTERFACE = ET.fromstring(
+    '<CustomInterface canbeselected="false" drawhudwhenequipped="true" '
+    'allowuioverlap="true">'
+    '<GuiFrame relativesize="0.16,0.15" anchor="CenterLeft" pivot="BottomLeft" '
+    'relativeoffset="0.006,-0.05" style="ItemUI"/>'
+    '<TickBox text="medicarm.light" targetitemcomponent="LightComponent" '
+    'propertyname="IsOn" ContinuousSignal="false" GetValueInterval="1"/>'
+    "</CustomInterface>"
+)
 
 # (mod-relative file name, element, is an <Override>) by lower-case identifier.
 Defined = Mapping[str, tuple[str, ET.Element, bool]]
@@ -91,6 +115,65 @@ def undo_paths(element: ET.Element) -> None:
         for key, value in node.attrib.items():
             if value.lower().startswith(DLC_MOD_DIR.lower()):
                 node.set(key, OWN_MOD_DIR + value[len(DLC_MOD_DIR) :])
+
+
+def forearm_sprites(wearable: ET.Element) -> list[ET.Element]:
+    """Return a Wearable's sprites on its own forearm limb shown in every mode."""
+    limb = (attr(wearable, "limbtype") or "").lower()
+    return [
+        sprite
+        for sprite in children(wearable, "Sprite")
+        if sprite_mode(sprite) is None
+        and (attr(sprite, "limb") or "").lower() == limb
+    ]
+
+
+def undo_light(undone: ET.Element, source: str) -> Iterator[str]:
+    """Remove intended change 4 (the light and its tick box), yielding what is off.
+
+    Each Wearable's forearm sprite must hold exactly one LightComponent and the arm
+    exactly one CustomInterface, equal to ``INTENDED_LIGHT`` and
+    ``INTENDED_INTERFACE``. A single one is removed even when it differs (the
+    difference is named here); several are left in, so the DLC comparison names
+    them too.
+
+    Args:
+        undone: The copy of the override being turned back into the DLC arm.
+        source: The mod file name, for messages.
+    """
+    for position, wearable in enumerate(children(undone, "Wearable")):
+        forearms = forearm_sprites(wearable)
+        lights = [
+            (sprite, light)
+            for sprite in forearms
+            for light in children(sprite, "LightComponent")
+        ]
+        where = f"{source}: {ARM_ID}: Wearable[{position}] forearm sprite"
+        if len(forearms) != 1 or len(lights) != 1:
+            yield (
+                f"{where} has {len(lights)} LightComponents, want 1 (the medic arms' "
+                "light)"
+            )
+            continue
+        sprite, light = lights[0]
+        difference = diff_elements(light, INTENDED_LIGHT)
+        if difference is not None:
+            yield f"{where}: the light is not the medic arms' light: {difference}"
+        sprite.remove(light)
+    interfaces = children(undone, "CustomInterface")
+    if len(interfaces) != 1:
+        yield (
+            f"{source}: {ARM_ID}: want one CustomInterface (the light's tick box), "
+            f"found {len(interfaces)}"
+        )
+        return
+    difference = diff_elements(interfaces[0], INTENDED_INTERFACE)
+    if difference is not None:
+        yield (
+            f"{source}: {ARM_ID}: the CustomInterface is not the medic arms' tick "
+            f"box: {difference}"
+        )
+    undone.remove(interfaces[0])
 
 
 def check_drift(
@@ -128,6 +211,7 @@ def check_drift(
                     f"is not the intended copy: {difference}"
                 )
             wearable.remove(found[0])
+    yield from undo_light(undone, source)
     difference = diff_elements(undone, dlc_arm)
     if difference is not None:
         yield (

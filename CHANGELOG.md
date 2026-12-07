@@ -2,7 +2,7 @@
 
 ## 1.0.0 (unreleased)
 
-The first release of **Prosthetic Arms Plus**, for Barotrauma 1.15.34.1 with the Home & Harbor DLC. It is the two mods **Utility Arm Plus** (1.0.0, not released) and **Medic Arm** (0.1.0, not released) in one content package: one entry in the mod list, one Workshop item. The item ids and text keys are unchanged, and each arm does what it did, with one addition: the tool wheel now serves the utility arm too (a tap of its mode key cycles on key release; holding it opens the wheel), because the wheel works for every multi-mode arm in the package.
+The first release of **Prosthetic Arms Plus**, for Barotrauma 1.15.34.1 with the Home & Harbor DLC. It is the two mods **Utility Arm Plus** (1.0.0, not released) and **Medic Arm** (0.1.0, not released) in one content package: one entry in the mod list, one Workshop item. The item ids and text keys are unchanged, and each arm does what it did, with three additions: the tool wheel now serves the utility arm too (a tap of its mode key cycles on key release; holding it opens the wheel), because the wheel works for every multi-mode arm in the package; the utility arm has the medic arms' light; and automatic hand serves every arm in the package.
 
 ### The bundle
 
@@ -18,6 +18,7 @@ The first release of **Prosthetic Arms Plus**, for Barotrauma 1.15.34.1 with the
 - The arm's description lists all five tools.
 - With Lua For Barotrauma: Utility Arms that were already in a save get the two new tools, also when a tool is out at the time.
 - With Lua For Barotrauma: automatic hand. Picking up something that needs the arm's hand stows the tool, and the tool comes back when that hand is free.
+- **Arm light.** The Utility Arm (and the worn Utility Arm) has the medic arms' battery-free light, the same light and **Light** tick box, as the override's one change beyond the two tools. Arms from an existing save get it switched off and keep their tools and mode (a saved item's parts are matched by name, `Item.cs:4600-4632`). Not run in game yet.
 
 ### Medic Arm
 
@@ -29,6 +30,7 @@ The first release of **Prosthetic Arms Plus**, for Barotrauma 1.15.34.1 with the
 - **Pouch icon.** The medicine pouch has an inventory icon, the game's belt of pouches (the toolbelt's and medicine belt's), so the hand slot no longer looks empty in pouch mode and the wheel shows it.
 - **Arm light.** Both medic arms have a light in the forearm that needs no battery, switched with a **Light** tick box shown while the arm is worn (no Lua; in multiplayer it syncs by the game's own tick-box sync, not yet tried in game). It is the vanilla flashlight's cone at 60% of its range (480 against 800). It starts off, keeps its setting through mode switches, taking the arm off and on, and saves, and goes dark when the arm is not worn; dropping the arm switches it off.
 - **Surgery with the arm's saw** (needs Lua For Barotrauma; everything else works without it): with the health window open, double-click the saw in the arm's hand slot to apply it like a vanilla bone saw.
+- **Automatic hand** (needs Lua For Barotrauma) on both medic arms, as on the utility arm: picking up something that needs the arm's hand stows the saw, gun or pouch, and it comes back when that hand is free. Medicine dragged onto the held pouch and syringes onto a held syringe gun still go into it, and saw surgery's double-click is never taken for a pickup. With a utility arm and a medic arm worn together, only the arm in the way stows. Not run in game yet.
 - Docs: deconstructing or selling an arm destroys what its pouch and syringe gun hold (by the game's code), not leaving it on the floor.
 
 ### Tool wheel

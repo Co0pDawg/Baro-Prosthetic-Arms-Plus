@@ -2,13 +2,20 @@
 <Items>
   <!--
     Utility Arm Plus. The override is a copy of the Home & Harbor DLC's utilityarmprosthetic
-    (DLC Content/Items/Prosthetics/Prosthetics.xml, lines 311-368 in DLC 1.28.1.0) with three changes only:
+    (DLC Content/Items/Prosthetics/Prosthetics.xml, lines 311-368 in DLC 1.28.1.0) with four changes only:
       1. DLC file paths use %ModDir:Home &amp; Harbor Expansion% (inside this mod %ModDir% would mean this mod).
       2. The ItemContainer holds 5 tools; the two new ones come last, so modes 1-3 keep their order.
       3. Each Wearable has a mode 4 sprite (a copy of its mode 3 welding tool sprite) and a mode 5 sprite
          (a copy of its mode 0 hand sprite: the crowbar is held in the arm's hand, which stays visible).
+      4. The medic arms' battery-less light, copied unchanged from Items/medicarm.xml (whose header comment
+         explains it): one LightComponent in each Wearable's Forearm sprite, and the CustomInterface tick box
+         "Light" that switches them. Arms saved without it load as before: a saved item's components are
+         matched by name (Item.cs:4600-4632), so the saved Wearables, ItemContainer (the tools) and
+         SwappableProsthetic (the mode) still find their own data, and the new lights and tick box start from
+         these defaults (off). The CustomInterface sits where the medic arms have it.
     tests/check_xml.py fails when the installed DLC arm no longer matches this copy with those changes undone.
-    utilityarmprosthetic_damaged is a variant of utilityarmprosthetic, so it inherits all of this unchanged.
+    utilityarmprosthetic_damaged is a variant of utilityarmprosthetic, so it inherits all of this unchanged
+    (it redefines each Wearable with status effects and the Sound only, so the Forearm sprites keep their light).
   -->
   <Override>
     <Item identifier="utilityarmprosthetic" category="Equipment,Medical" tags="smallitem,prosthetic,multimodeprosthetic" scale="0.55" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light">
@@ -32,7 +39,12 @@
         <Item identifier="rubber" />
       </Deconstruct>
       <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
-        <Sprite name="Utility Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="144,1,19,47" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.5,0.44"/>
+        <Sprite name="Utility Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="144,1,19,47" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.5,0.44">
+          <LightComponent range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+            <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+            <StatusEffect type="OnNotContained" targettype="This" IsOn="false"/>
+          </LightComponent>
+        </Sprite>
         <Sprite name="Utility Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="146,48,19,25" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.42,0.3" depthlimb="LeftForearm">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>
@@ -56,7 +68,12 @@
         <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
       </Wearable>
       <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
-        <Sprite name="Utility Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="144,1,19,47" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.5,0.44"/>
+        <Sprite name="Utility Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="144,1,19,47" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.5,0.44">
+          <LightComponent range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+            <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+            <StatusEffect type="OnNotContained" targettype="This" IsOn="false"/>
+          </LightComponent>
+        </Sprite>
         <Sprite name="Utility Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="146,48,19,25" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.42,0.3" depthlimb="RightForearm">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>
@@ -81,6 +98,11 @@
         <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
       </Wearable>
       <ItemContainer capacity="5" maxstacksize="1" locked="true" drawinventory="false" showcontainedstateindicator="false" removecontaineditemsondeconstruct="true" SpawnWithIdOnce="true" spawnwithid="utilityarm_screwdriver,utilityarm_wrench,utilityarm_weldingtool,utilityarm_plasmacutter,utilityarm_crowbar" allowdraganddrop="false" allowswappingcontaineditems="false"/>
+      <!-- Utility Arm Plus: the arm light's tick box, a copy of the medic arms' (Items/medicarm.xml) -->
+      <CustomInterface canbeselected="false" drawhudwhenequipped="true" allowuioverlap="true">
+        <GuiFrame relativesize="0.16,0.15" anchor="CenterLeft" pivot="BottomLeft" relativeoffset="0.006,-0.05" style="ItemUI"/>
+        <TickBox text="medicarm.light" targetitemcomponent="LightComponent" propertyname="IsOn" ContinuousSignal="false" GetValueInterval="1"/>
+      </CustomInterface>
       <SwappableProsthetic>
         <SwapSound file="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/OTHER_prostheticToolSwitch.ogg" range="500"/>
       </SwappableProsthetic>

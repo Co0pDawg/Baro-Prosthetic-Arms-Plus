@@ -1,8 +1,9 @@
--- Prosthetic Arms Plus auto hand: when the wearer of a utility arm picks something up that needs the
--- arm's hand while one of the arm's tools is in it, the tool is stowed so the pickup works, and it
--- goes back to the hand once that hand is free again. Loaded by Lua/Autorun/init.lua after
--- Lua/core.lua (it uses UAP.is_arm, UAP.is_tool, UAP.to_array, UAP.swappable_of and UAP.SIDES);
--- its state is ProstheticArmsPlus.AutoHand.
+-- Prosthetic Arms Plus auto hand: when the wearer of one of the package's arms (AH.ARM_TOOLS: the
+-- utility arms and the medic arms) picks something up that needs the arm's hand while one of the
+-- arm's tools is in it, the tool is stowed so the pickup works, and it goes back to the hand once
+-- that hand is free again. Loaded by Lua/Autorun/init.lua after Lua/core.lua (it uses
+-- UAP.ALL_TOOLS, UAP.identifier_of, UAP.to_array, UAP.swappable_of and UAP.SIDES); its state is
+-- ProstheticArmsPlus.AutoHand.
 --
 -- Why it is needed: the arm makes its tool impossible to unhold (SwappableProsthetic.cs:260), so
 -- CharacterInventory.TryPutItem will not move it out of the way (CharacterInventory.cs:599-617), and
@@ -10,7 +11,7 @@
 -- Each arm whose tool blocks is asked on its own: its SwappableProsthetic.AttemptToFreeHands(item,
 -- true) stows the tool through ResetMode (SwappableProsthetic.cs:313-324, 413-443). The inventory-wide
 -- CharacterInventory.AttemptToFreeHandsFor(item, true) is not used, because it asks every worn item
--- (CharacterInventory.cs:333-343) and would also stow an arm blade or a second utility arm. A tool is
+-- (CharacterInventory.cs:333-343) and would also stow an arm blade or the other arm. A tool is
 -- never dropped or removed: it deletes itself one second after leaving every inventory.
 --
 -- Patch A (single player and server): after a failed Pickable.OnPicked by a player, stow and retry
@@ -27,10 +28,42 @@ local UAP = ProstheticArmsPlus
 local AH = UAP.AutoHand or {}
 UAP.AutoHand = AH
 
+-- The arms auto hand serves, by identifier, each with its own tools (its ItemContainer's spawnwithid in
+-- Items/*.xml). Add an arm here to give it auto hand. The upgrade step in core.lua keeps its own,
+-- utility-arm-only list (UAP.ARM_IDS). An arm's tool in its hand is recognised by its identifier,
+-- not by the game's marks, which say that some prosthetic's tool is held but not whose:
+-- Item.ProstheticSwappableIndex is set on every tool an arm links and never cleared
+-- (SwappableProsthetic.cs:248-253, Item.cs:358), and IsStuckInHandSlot is any held item that cannot
+-- be unheld (Item.cs:1312), an arm blade's blade too. The medic arm's light and the advanced arm's
+-- scanner are components of the arm, never in a hand, so they are no tools here.
+AH.ARM_TOOLS = {
+    utilityarmprosthetic = UAP.ALL_TOOLS,
+    utilityarmprosthetic_damaged = UAP.ALL_TOOLS,
+    medicarmprosthetic = { "medicarm_bonesaw", "medicarm_syringegun", "medicarm_pouch" },
+    medicarmprosthetic_advanced = { "medicarm_bonesaw", "medicarm_advancedsyringegun", "medicarm_pouch" },
+}
 AH.CHECK_INTERVAL = 0.25 -- seconds between switch-back checks
 AH.PUT_TRIES = 3 -- failed attempts to put a tool back before the switch-back is given up
 -- InvSlotType flag values (CharacterInventory.cs:13-17), for slot lists that reach Lua as numbers.
 AH.HAND_FLAGS = { RightHand = 2, LeftHand = 4 }
+
+-- The tool identifiers of an arm auto hand serves, or nil for any other item.
+function AH.tools_of(arm)
+    local identifier = UAP.identifier_of(arm)
+    if identifier == nil then return nil end
+    return AH.ARM_TOOLS[identifier]
+end
+
+-- True when `item` is one of `arm`'s own tools.
+function AH.is_own_tool(arm, item)
+    local tools = AH.tools_of(arm)
+    local identifier = UAP.identifier_of(item)
+    if tools == nil or identifier == nil then return false end
+    for _, tool in ipairs(tools) do
+        if tool == identifier then return true end
+    end
+    return false
+end
 
 function AH.reset()
     AH.pending = {} -- switch-backs by arm ID
@@ -86,16 +119,16 @@ local function item_slots(item)
     return slots
 end
 
--- The utility arms a character wears, one entry per arm: { character, character_id, arm, arm_id,
--- side, tool } where tool is the arm's tool in the arm's own hand, or nil.
+-- The arms of AH.ARM_TOOLS a character wears, one entry per arm: { character, character_id, arm,
+-- arm_id, side, tool } where tool is one of that arm's own tools in the arm's own hand, or nil.
 function AH.worn_arms(character)
     local inventory = character.Inventory
     local out = {}
     for _, side in ipairs(UAP.SIDES) do
         local arm = inventory.GetItemInLimbSlot(InvSlotType[side.prosthetic])
-        if arm ~= nil and UAP.is_arm(arm) then
+        if arm ~= nil and AH.tools_of(arm) ~= nil then
             local tool = inventory.GetItemInLimbSlot(InvSlotType[side.hand])
-            if not UAP.is_tool(tool) then tool = nil end
+            if not AH.is_own_tool(arm, tool) then tool = nil end
             out[#out + 1] = {
                 character = character,
                 character_id = character.ID,
@@ -136,16 +169,20 @@ local function hand_sets(slots)
 end
 
 -- True when the item can go into the tool itself (an oxygen tank into the cutter, a fuel tank into the
--- welder). Dropped on the tool's hand slot, vanilla then puts it into the tool still in that hand
--- (Inventory.cs:633-643 -> Item.Combine -> ItemContainer.Combine, ItemContainer.cs:857-876) or swaps
--- it with the one inside (Inventory.cs:650-658), so that tool must stay in the hand.
+-- welder, syringes into either medic arm's gun, medicine into the pouch). Dropped on the tool's hand
+-- slot, vanilla then puts it into the tool still in that hand (Inventory.cs:633-643 -> Item.Combine
+-- -> ItemContainer.Combine, ItemContainer.cs:857-876) or swaps it with the one inside
+-- (Inventory.cs:650-658), so that tool must stay in the hand. CanBeContained(Item) asks whether any
+-- slot's Containable takes the item, excluded tags first (ItemContainer.cs:568-572,
+-- RelatedItem.cs:172-194), not whether a slot is free: so the pouch (chem,medical minus tool,weapon)
+-- takes medicine but not a bone saw, and the advanced gun's two slots share one Containable.
 local function fits_in_tool(tool, item)
     local inventory = tool.OwnInventory
     if inventory == nil then return false end
     return inventory.Container.CanBeContained(item) == true
 end
 
--- Makes each of the character's worn utility arms that has its tool out and that `wants(entry)`
+-- Makes each of the character's worn arms (AH.worn_arms) that has its tool out and that `wants(entry)`
 -- picks stow it, by calling that arm's own SwappableProsthetic.AttemptToFreeHands(item, true): a
 -- public override (SwappableProsthetic.cs:313-324) that Lua can call once UAP.swappable_of has
 -- registered the internal type; forced, it runs ResetMode and never reads `item`. Other prosthetics
@@ -184,7 +221,7 @@ function AH.try_switch_back(entry)
     local arm = inventory.GetItemInLimbSlot(InvSlotType[entry.side.prosthetic])
     if arm == nil or arm.ID ~= entry.arm_id then return "forget" end
     local in_hand = inventory.GetItemInLimbSlot(InvSlotType[entry.side.hand])
-    if in_hand ~= nil and UAP.is_tool(in_hand) then return "forget" end
+    if in_hand ~= nil and AH.is_own_tool(arm, in_hand) then return "forget" end
     if not entry.arm.OwnInventory.Contains(entry.tool) then return "forget" end
     if in_hand ~= nil then return "wait" end
     local index = inventory.FindLimbSlot(InvSlotType[entry.side.hand])
@@ -302,8 +339,12 @@ function AH.force_free_hands(instance, ptable)
     local item = ptable["itemToEquip"]
     if item == nil or is_hand_locker(item) then return end
     local needs = blocks(item_slots(item))
+    -- Never for the arm's own tool itself. Vanilla does not start a drag or double-click on an item
+    -- stuck in a hand slot (client Inventory.cs:703-707), so this cannot happen today; and saw
+    -- surgery's double-click (Lua/saw.lua) calls CharacterHealth.OnItemDropped, which moves nothing
+    -- (client CharacterHealth.cs:1915-1982).
     local stowed = AH.stow(controlled, item, function(entry)
-        return needs(entry) and not fits_in_tool(entry.tool, item)
+        return needs(entry) and entry.tool.ID ~= item.ID and not fits_in_tool(entry.tool, item)
     end)
     for _, entry in ipairs(stowed or {}) do
         entry.for_player = true

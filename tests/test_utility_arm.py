@@ -27,9 +27,30 @@ PARTS = (check_xml.UTILITY_ARM,)
 DLC = "%ModDir%/Content/p.png"
 OURS = "%ModDir:Home &amp; Harbor Expansion%/Content/p.png"
 
+# Intended change 4: the medic arms' light and tick box, as in medicarm.xml.
+LIGHT = (
+    '<LightComponent range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" '
+    'IsOn="false" InheritParentIsActive="false">'
+    '<LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" '
+    'size="1.0,1.0"/>'
+    '<StatusEffect type="OnNotContained" targettype="This" IsOn="false"/>'
+    "</LightComponent>"
+)
+INTERFACE = (
+    '<CustomInterface canbeselected="false" drawhudwhenequipped="true" '
+    'allowuioverlap="true"><GuiFrame relativesize="0.16,0.15" anchor="CenterLeft" '
+    'pivot="BottomLeft" relativeoffset="0.006,-0.05" style="ItemUI"/>'
+    '<TickBox text="medicarm.light" targetitemcomponent="LightComponent" '
+    'propertyname="IsOn" ContinuousSignal="false" GetValueInterval="1"/>'
+    "</CustomInterface>"
+)
 
-def wearable(side: str, tex: str, extra: str = "") -> str:
-    """Return a fixture Wearable with mode 0-3 sprites (right mode 3 is the 1x1)."""
+
+def wearable(side: str, tex: str, extra: str = "", light: str = "") -> str:
+    """Return a fixture Wearable with mode 0-3 sprites (right mode 3 is the 1x1).
+
+    ``light`` goes inside the forearm sprite.
+    """
     hand, arm = f"{side}Hand", f"{side}Forearm"
     weld = "0,0,1,1" if side == "Right" else "4,0,4,4"
 
@@ -42,7 +63,8 @@ def wearable(side: str, tex: str, extra: str = "") -> str:
 
     return (
         f'<Wearable limbtype="{arm}" slots="Any,{side}HandProsthetic">'
-        f'<Sprite name="Forearm" texture="{tex}" sourcerect="0,0,8,8" limb="{arm}"/>'
+        f'<Sprite name="Forearm" texture="{tex}" sourcerect="0,0,8,8" limb="{arm}">'
+        f"{light}</Sprite>"
         + sprite("Hand", "0,0,4,4", 0)
         + sprite("Screwdriver", "4,0,4,4", 1)
         + sprite("Wrench", "8,0,4,4", 2)
@@ -52,17 +74,25 @@ def wearable(side: str, tex: str, extra: str = "") -> str:
     )
 
 
-def arm(tex: str, capacity: str, spawn: str, extras: tuple[str, str] = ("", "")) -> str:
-    """Return a fixture utilityarmprosthetic."""
+def arm(
+    tex: str,
+    capacity: str,
+    spawn: str,
+    extras: tuple[str, str] = ("", ""),
+    light: str = "",
+    interface: str = "",
+) -> str:
+    """Return a fixture utilityarmprosthetic (``light`` in each forearm sprite)."""
     return (
         '<Item identifier="utilityarmprosthetic" tags="prosthetic">'
         f'<Sprite texture="{tex}" sourcerect="0,0,16,16"/>'
         '<Fabricate><RequiredItem identifier="steel"/></Fabricate>'
-        + wearable("Left", tex, extras[0])
-        + wearable("Right", tex, extras[1])
+        + wearable("Left", tex, extras[0], light)
+        + wearable("Right", tex, extras[1], light)
         + f'<ItemContainer capacity="{capacity}" SpawnWithIdOnce="true" '
         f'spawnwithid="{spawn}"/>'
-        f'<SwappableProsthetic><SwapSound file="{tex.replace("p.png", "s.ogg")}"/>'
+        + interface
+        + f'<SwappableProsthetic><SwapSound file="{tex.replace("p.png", "s.ogg")}"/>'
         "</SwappableProsthetic></Item>"
     )
 
@@ -95,6 +125,8 @@ MOD_ARM = arm(
         mode_sprite("Left", 4) + mode_sprite("Left", 5),
         mode_sprite("Right", 4) + mode_sprite("Right", 5),
     ),
+    LIGHT,
+    INTERFACE,
 )
 
 WELDER_PARTS = (
@@ -210,6 +242,8 @@ def make_world(
     registered.write_text(VANILLA_FILELIST, encoding="utf-8")
     (game / "Content" / "v.png").write_bytes(png(16, 16))
     (game / "Content" / "s.ogg").write_bytes(b"ogg")
+    (game / "Content" / "Lights").mkdir()
+    (game / "Content" / "Lights" / "lightcone.png").write_bytes(png(16, 16))
     (game / "Content" / "Items" / "Tools").mkdir()
     (game / "Content" / "Items" / "Tools" / "PlasmaCutterLoop.ogg").write_bytes(b"ogg")
     dlc = game / "DLC" / "Home & Harbor"
@@ -585,6 +619,65 @@ class DriftTest(unittest.TestCase):
         assert any("<Body> differs" in p for p in problems_for(bad))
 
 
+class LightDriftTest(unittest.TestCase):
+    """Intended change 4: the medic arms' light and tick box on the override."""
+
+    def drift(self, mod_arm: str, dlc_arm: str | None = None) -> list[str]:
+        """Return check_drift's problems for a fixture override and DLC arm."""
+        dlc = ET.fromstring(dlc_arm or arm(DLC, "3", ORIGINAL))
+        return list(utility_arm.check_drift(ET.fromstring(mod_arm), dlc, "items.xml"))
+
+    def test_the_light_is_undone_as_an_intended_change(self) -> None:
+        """The intended light and tick box leave the override equal to the DLC arm."""
+        assert self.drift(MOD_ARM) == []
+
+    def test_a_missing_light_or_tick_box_fails(self) -> None:
+        """Each forearm sprite needs one light, and the arm one CustomInterface."""
+        head, tail = MOD_ARM.rsplit(LIGHT, 1)  # the right Wearable's light
+        bare = head + tail
+        assert self.drift(bare) == [
+            "items.xml: utilityarmprosthetic: Wearable[1] forearm sprite has 0 "
+            "LightComponents, want 1 (the medic arms' light)"
+        ]
+        assert self.drift(MOD_ARM.replace(INTERFACE, "")) == [
+            "items.xml: utilityarmprosthetic: want one CustomInterface (the light's "
+            "tick box), found 0"
+        ]
+        twice = MOD_ARM.replace(LIGHT, LIGHT + LIGHT)
+        problems = self.drift(twice)
+        want = "Wearable[0] forearm sprite has 2 LightComponents"
+        assert any(want in p for p in problems)
+        assert any("drifted from the installed DLC arm" in p for p in problems)
+
+    def test_a_changed_light_or_tick_box_fails(self) -> None:
+        """Any attribute the medic arms' light or tick box does not have is named."""
+        dim = MOD_ARM.replace('range="480"', 'range="400"', 1)
+        assert self.drift(dim) == [
+            "items.xml: utilityarmprosthetic: Wearable[0] forearm sprite: the light is "
+            "not the medic arms' light: LightComponent @range: \"400\" vs \"480\""
+        ]
+        powered = MOD_ARM.replace('range="480"', 'range="480" powerconsumption="5"')
+        assert len(self.drift(powered)) == 2
+        frame = MOD_ARM.replace('style="ItemUI"', 'style="ItemUI2"')
+        assert self.drift(frame) == [
+            "items.xml: utilityarmprosthetic: the CustomInterface is not the medic "
+            "arms' tick box: CustomInterface/GuiFrame[0] @style: \"ItemUI2\" vs "
+            '"ItemUI"'
+        ]
+
+    def test_a_second_unintended_change_still_fails(self) -> None:
+        """With the light in place, any other difference from the DLC arm is drift."""
+        rect = 'sourcerect="0,0,16,16"'
+        changed = MOD_ARM.replace(rect, 'sourcerect="0,0,16,15"', 1)
+        problems = self.drift(changed)
+        assert len(problems) == 1, problems
+        assert "drifted from the installed DLC arm" in problems[0]
+        assert "Item/Sprite[0] @sourcerect" in problems[0]
+        lit_dlc = arm(DLC, "3", ORIGINAL, light=LIGHT)
+        problems = self.drift(MOD_ARM, lit_dlc)
+        assert len(problems) == 1 and "drifted" in problems[0], problems
+
+
 class ModesTest(unittest.TestCase):
     """check_modes on fixture arms."""
 
@@ -606,7 +699,13 @@ class ModesTest(unittest.TestCase):
             '<Item identifier="d" variantof="utilityarmprosthetic">'
             '<Wearable><StatusEffect type="OnWearing"/></Wearable><Wearable/></Item>'
         )
-        assert list(utility_arm.check_modes(merged(MOD_ARM, damaged), "d")) == []
+        result = merged(MOD_ARM, damaged)
+        assert list(utility_arm.check_modes(result, "d")) == []
+        for worn in check_xml.children(result, "Wearable"):
+            forearms = utility_arm.forearm_sprites(worn)
+            lights = [check_xml.children(f, "LightComponent") for f in forearms]
+            assert [len(found) for found in lights] == [1]
+        assert len(check_xml.children(result, "CustomInterface")) == 1
 
 
 class ToolTest(unittest.TestCase):

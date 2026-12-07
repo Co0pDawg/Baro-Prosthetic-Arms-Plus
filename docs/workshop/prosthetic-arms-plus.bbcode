@@ -8,14 +8,14 @@ More and better arm prosthetics for the [b]Home & Harbor[/b] DLC: the Utility Ar
 [*][b]Utility Arm[/b] (the DLC's arm, changed): bare hand, screwdriver, wrench, welding tool, [b]plasma cutter[/b], [b]crowbar[/b]. The plasma cutter looks like the arm's welding tool with the plasma cutter's purple flame, and takes an oxygen tank (a welding fuel tank explodes, as in a normal plasma cutter). The crowbar opens unpowered doors. The Worn Utility Arm gets both modes too.
 [*][b]Medic Arm[/b] (new): bare hand, [b]bone saw[/b], [b]syringe gun[/b] (one-handed, mounted on the forearm), [b]medicine pouch[/b] (one stack of medicine). It looks like the DLC's arm blade, tinted pale green. Sold by the Descendants' medical merchant (700, 20 reputation) and made at a Descendant fabricator from 3 titanium-aluminium alloy, 2 plastic and 2 rubber, no research.
 [*][b]Advanced Medic Arm[/b] (new): the Medic Arm with the [b]advanced syringe gun[/b] (two syringe slots) and a [b]health scanner that is always on[/b] while you wear it, in every mode, with no battery. Tinted pale blue. Made at a medical fabricator from one Medic Arm and one Advanced Syringe Gun.
-[*][b]Arm light[/b]: both medic arms have a battery-free light in the forearm, switched with a [b]Light[/b] tick box while worn: the flashlight's cone at 60% of its range.
+[*][b]Arm light[/b]: both medic arms and the Utility Arm have a battery-free light in the forearm, switched with a [b]Light[/b] tick box while worn: the flashlight's cone at 60% of its range.
 [*]Switch modes with the arm's mode keys, as in the DLC (previous and next fire mode, one key per arm). An arm's tools are part of it: you can't drop or sell them.
 [/list]
 
 [h2]With Lua For Barotrauma (optional)[/h2]
 [list]
 [*][b]Old utility arms upgraded[/b]: arms already in your save get the two new tools within a few seconds of loading, also with a tool out.
-[*][b]Automatic hand[/b] (utility arm): picking up something that needs the arm's hand (a crate, a diving suit carried in both hands) stows the tool, and it comes back when that hand is free.
+[*][b]Automatic hand[/b] (every arm of the mod): picking up something that needs the arm's hand (a crate, a diving suit carried in both hands) stows the tool, and it comes back when that hand is free. Medicine dragged onto the held pouch and syringes onto a held syringe gun still go into it.
 [*][b]Surgery with the medic arm's saw[/b]: with the health window open, double-click the saw in the arm's hand slot to apply it like a vanilla bone saw.
 [*][b]Tool wheel[/b]: tap an arm's mode key to cycle (on release), hold it to open a compact wheel around the cursor and pick any mode. It is drawn in the game's own style from your install: the sonar display's ring, each tool's inventory icon, the highlighted tool's name in the middle. Works for every arm prosthetic with several modes, the DLC's arm blade and other mods' arms included.
 [/list]
@@ -34,7 +34,7 @@ No special order. If another mod also changes the Utility Arm, see Compatibility
 [*][b]Don't enable Utility Arm Plus or Medic Arm with this mod[/b]: it already contains both. Item ids are unchanged, so saves made with them keep their arms.
 [*]Only the Utility Arm part overrides a game item (utilityarmprosthetic and its description). Any other mod that overrides that arm conflicts with this one; the mod higher in the list wins.
 [*]The medic arms are new items and override nothing, so they work next to the arm blade and other mods.
-[*]Automatic hand only stows the Utility Arm that is in the way; an arm blade, a medic arm or a second Utility Arm keeps its tool out.
+[*]Automatic hand only stows the arm that is in the way; an arm blade, or the mod's arm on the other side when the item doesn't need that hand, keeps its tool out.
 [*]The tool wheel is a shared script: other mods can ship the same wheel, and only the newest copy runs.
 [/list]
 
@@ -50,10 +50,9 @@ Take the tank out of the utility arm's plasma cutter first, or it is lost with t
 
 [h2]Known issues[/h2]
 [list]
-[*]The Utility Arm part was played through in single player on 1.15.34.1. The Medic Arm was run in game once (the saw's placement has been fixed since); the Advanced Medic Arm, its always-on scanner, the forearm-mounted syringe guns and the arm light have not been run in game yet. The first tool wheel was opened once in single player (it worked; this version redraws it and has not been run yet). After updating the mod, restart the game, or the wheel shows the tools' long names. Multiplayer has not been played yet.
-[*]If you save while carrying something that made the utility arm stow its tool, the tool does not come back by itself after loading. Pick its mode again.
-[*]With two Utility Arms both holding tools, dragging a one-handed item in the inventory can stow both; the one that wasn't needed comes back a moment later.
-[*]The medic arms have no automatic hand yet: switch to the bare hand to pick up two-handed things.
+[*]The Utility Arm part was played through in single player on 1.15.34.1. The Medic Arm was run in game once (the saw's placement has been fixed since); the Advanced Medic Arm, its always-on scanner, the forearm-mounted syringe guns, the arm light (medic arms and Utility Arm) and automatic hand on the medic arms have not been run in game yet. The first tool wheel was opened once in single player (it worked; this version redraws it and has not been run yet). After updating the mod, restart the game, or the wheel shows the tools' long names. Multiplayer has not been played yet.
+[*]If you save while carrying something that made an arm stow its tool, the tool does not come back by itself after loading. Pick its mode again.
+[*]With two of the mod's arms both holding tools, dragging a one-handed item in the inventory can stow both; the one that wasn't needed comes back a moment later.
 [/list]
 
 [h2]Source[/h2]

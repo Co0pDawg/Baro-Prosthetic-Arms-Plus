@@ -1336,6 +1336,91 @@ class LightTest(unittest.TestCase):
         assert has(problems_for(frame), want, "CustomInterface[0]/GuiFrame[0]")
 
 
+# The utility arm override with the medic arms' light (Items/utilityarm.xml, change 4),
+# reduced to what the light rules read, and the DLC's worn variant of it, which
+# redefines both Wearables with status effects and the Sound (DLC Prosthetics.xml:361).
+UTILITY_ARM = (
+    '<Item identifier="utilityarmprosthetic">'
+    + "".join(
+        f'<Wearable limbtype="{side}Forearm"><Sprite name="Forearm" texture="{TEX}" '
+        f'limb="{side}Forearm">{LIGHT}</Sprite>{hand(side, 0)}'
+        '<Sound file="Content/s.ogg"/></Wearable>'
+        for side in ("Left", "Right")
+    )
+    + '<ItemContainer capacity="5"/>'
+    + INTERFACE
+    + "<SwappableProsthetic/></Item>"
+)
+WORN = (
+    '<Item identifier="utilityarmprosthetic_damaged" variantof="utilityarmprosthetic">'
+    '<ClearAll><PreferredContainer/><Fabricate/></ClearAll>'
+    + "".join(
+        f'<Wearable limbtype="{side}Forearm"><StatusEffect type="OnWearing"/>'
+        '<Sound file="Content/s.ogg"/></Wearable>'
+        for side in ("Left", "Right")
+    )
+    + "</Item>"
+)
+
+
+class UtilityLightTest(unittest.TestCase):
+    """The utility arm's light: the light rules, its worn variant, the Medic Arm's."""
+
+    def problems(
+        self, utility: str = UTILITY_ARM, worn: str = WORN, keys: str = "medicarm.light"
+    ) -> list[str]:
+        """Return check_utility_light's problems for fixture arms."""
+        defined = {
+            "utilityarmprosthetic": ("u.xml", ET.fromstring(utility), True),
+            "medicarmprosthetic": ("m.xml", ET.fromstring(ARM), False),
+        }
+        index = check_xml.GameIndex(
+            items={"utilityarmprosthetic_damaged": ET.fromstring(worn)}
+        )
+        items = ET.fromstring(VANILLA_ITEMS)
+        flashlight = next(i for i in items if i.get("identifier") == "flashlight")
+        return list(
+            medic_arm.check_utility_light(defined, index, {keys}, flashlight)
+        )
+
+    def test_clean(self) -> None:
+        """The override and its merged worn variant pass, with the Medic Arm's light."""
+        assert self.problems() == []
+
+    def test_no_utility_arm_is_no_problem(self) -> None:
+        """A package without the utility arm override has nothing to check."""
+        defined = {"medicarmprosthetic": ("m.xml", ET.fromstring(ARM), False)}
+        index = check_xml.GameIndex()
+        assert list(medic_arm.check_utility_light(defined, index, set(), None)) == []
+
+    def test_light_rules_run_on_the_override(self) -> None:
+        """A light the rules refuse, or a label the texts lack, is named."""
+        lit = UTILITY_ARM.replace('IsOn="false" Inherit', 'IsOn="true" Inherit', 1)
+        problems = self.problems(lit)
+        assert has(problems, "u.xml: utilityarmprosthetic: Wearable[0]", "by default")
+        assert has(problems, "utilityarmprosthetic_damaged (merged): Wearable[0]")
+        assert has(self.problems(keys="other"), 'label "medicarm.light" is not')
+        bare = UTILITY_ARM.replace(INTERFACE, "")
+        assert has(self.problems(bare), "utilityarmprosthetic: want one CustomInterf")
+
+    def test_a_worn_variant_that_loses_a_light_is_named(self) -> None:
+        """A variant that dropped a forearm sprite would lose that side's light."""
+        dropped = WORN.replace("<StatusEffect", "<Sprite/><StatusEffect", 1)
+        assert self.problems(worn=dropped) == [
+            "u.xml: utilityarmprosthetic_damaged (merged): 1 LightComponents, want "
+            "one per Wearable, each in its forearm sprite (a light elsewhere has no "
+            "limb to shine from while worn)"
+        ]
+
+    def test_the_lights_must_equal_the_medic_arms(self) -> None:
+        """A light the rules accept but the Medic Arm does not have is named."""
+        dim = UTILITY_ARM.replace('range="480"', 'range="400"', 1)
+        assert self.problems(dim) == [
+            "u.xml: utilityarmprosthetic: <LightComponent> differs from the "
+            "medicarmprosthetic's: LightComponent @range: \"400\" vs \"480\""
+        ]
+
+
 class MergeTest(unittest.TestCase):
     """merge_variant reproduces IImplementsVariants.cs ReplaceElement."""
 
