@@ -88,9 +88,12 @@ try {
 
     # The three arms, upright, with their names. Rectangles are the item sprites in the DLC atlas; the
     # tints are the arms' SpriteColor in Items/medicarm.xml and Items/diverarm.xml.
-    Add-Sprite -Atlas $armAtlas -Rect 144, 1, 21, 72 -Scale 3.5 -CenterX 96 -CenterY 312 -Angle -8
+    Add-Sprite -Atlas $armAtlas -Rect 144, 1, 21, 72 -Scale 3.5 -CenterX 96 -CenterY 312
     Add-Sprite -Atlas $armAtlas -Rect 121, 1, 22, 72 -Scale 3.5 -CenterX 256 -CenterY 312 -Tint 185, 225, 195
-    Add-Sprite -Atlas $armAtlas -Rect 321, 99, 21, 73 -Scale 3.5 -CenterX 416 -CenterY 312 -Angle 8 -Tint 165, 215, 205
+    # The Diver's Arm: the harpoon gun arm's forearm cut off at the wrist, with the hand the arm has in
+    # game (the arm blade's hand sprite) in place of its end.
+    Add-Sprite -Atlas $armAtlas -Rect 321, 99, 21, 50 -Scale 3.5 -CenterX 416 -CenterY 274 -Tint 165, 215, 205
+    Add-Sprite -Atlas $armAtlas -Rect 124, 49, 19, 24 -Scale 3.5 -CenterX 418 -CenterY 400 -Tint 165, 215, 205
     Add-Title -Text 'UTILITY' -FontSize 34 -CenterX 96 -Top 448
     Add-Title -Text 'MEDIC' -FontSize 34 -CenterX 256 -Top 448
     Add-Title -Text 'DIVER' -FontSize 34 -CenterX 416 -Top 448
