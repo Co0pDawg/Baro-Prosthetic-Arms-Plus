@@ -1,0 +1,62 @@
+[h1]Prosthetic Arms Plus[/h1]
+[b]This mod was "Utility Arm Plus" and "Medic Arm" before.[/b] It is both of them in one mod: don't enable an old copy of either next to it.
+
+More and better arm prosthetics for the [b]Home & Harbor[/b] DLC: the Utility Arm gets a [b]plasma cutter[/b] and a [b]crowbar[/b], a new [b]Medic Arm[/b] carries a [b]bone saw[/b], a [b]syringe gun[/b] and a [b]medicine pouch[/b], and a [b]tool wheel[/b] lets you pick any arm's mode directly.
+
+[h2]The arms[/h2]
+[list]
+[*][b]Utility Arm[/b] (the DLC's arm, changed): bare hand, screwdriver, wrench, welding tool, [b]plasma cutter[/b], [b]crowbar[/b]. The plasma cutter looks like the arm's welding tool with the plasma cutter's purple flame, and takes an oxygen tank (a welding fuel tank explodes, as in a normal plasma cutter). The crowbar opens unpowered doors. The Worn Utility Arm gets both modes too.
+[*][b]Medic Arm[/b] (new): bare hand, [b]bone saw[/b], [b]syringe gun[/b] (one-handed), [b]medicine pouch[/b] (one stack of medicine). It looks like the DLC's arm blade, tinted pale green. Sold by the Descendants' medical merchant (700, 20 reputation) and made at a Descendant fabricator from 3 titanium-aluminium alloy, 2 plastic and 2 rubber, no research.
+[*][b]Advanced Medic Arm[/b] (new): the Medic Arm with the [b]advanced syringe gun[/b] (two syringe slots, health scanner), tinted pale blue. Made at a medical fabricator from one Medic Arm and one Advanced Syringe Gun.
+[*][b]Arm light[/b]: both medic arms have a battery-free light in the forearm, switched with a [b]Light[/b] tick box while worn: the flashlight's cone at 60% of its range.
+[*]Switch modes with the arm's mode keys, as in the DLC (previous and next fire mode, one key per arm). An arm's tools are part of it: you can't drop or sell them.
+[/list]
+
+[h2]With Lua For Barotrauma (optional)[/h2]
+[list]
+[*][b]Old utility arms upgraded[/b]: arms already in your save get the two new tools within a few seconds of loading, also with a tool out.
+[*][b]Automatic hand[/b] (utility arm): picking up something that needs the arm's hand (a crate, a diving suit carried in both hands) stows the tool, and it comes back when that hand is free.
+[*][b]Surgery with the medic arm's saw[/b]: with the health window open, double-click the saw in the arm's hand slot to apply it like a vanilla bone saw.
+[*][b]Tool wheel[/b]: tap an arm's mode key to cycle (on release), hold it to open a wheel around the cursor and pick any mode. Works for every arm prosthetic with several modes, the DLC's arm blade and other mods' arms included.
+[/list]
+
+[h2]Requirements[/h2]
+[list]
+[*]Barotrauma 1.15.34.1 with the [b]Home & Harbor[/b] DLC. The mod uses the DLC's arm art from your own install and does not load without the DLC.
+[*]Optional: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=2559634234]Lua For Barotrauma[/url] (LuaCs), Lua only ("Enable CSharp" can stay off), for the four features above. Without it everything else works: new utility arms still have all six modes, surgery needs a vanilla bone saw, and the mode keys cycle as usual.
+[/list]
+
+[h2]Load order[/h2]
+No special order. If another mod also changes the Utility Arm, see Compatibility.
+
+[h2]Compatibility[/h2]
+[list]
+[*][b]Don't enable Utility Arm Plus or Medic Arm with this mod[/b]: it already contains both. Item ids are unchanged, so saves made with them keep their arms.
+[*]Only the Utility Arm part overrides a game item (utilityarmprosthetic and its description). Any other mod that overrides that arm conflicts with this one; the mod higher in the list wins.
+[*]The medic arms are new items and override nothing, so they work next to the arm blade and other mods.
+[*]Automatic hand only stows the Utility Arm that is in the way; an arm blade, a medic arm or a second Utility Arm keeps its tool out.
+[*]The tool wheel is a shared script: other mods can ship the same wheel, and only the newest copy runs.
+[/list]
+
+[h2]Multiplayer[/h2]
+[list]
+[*]The server and every player need the mod; the game offers to download it when you join.
+[*]Old utility arms are upgraded by the server, and automatic hand pickups from the floor run there: that needs Lua For Barotrauma on the server. Dragging an item onto the hand slot stows the tool in single player only.
+[*]Saw surgery and the tool wheel run on each player's own game; the server needs no Lua for them. The arm light needs no Lua.
+[/list]
+
+[h2]Removing the mod[/h2]
+Take the tank out of the utility arm's plasma cutter first, or it is lost with the cutter. Without the mod the utility arm goes back to four modes, and medic arms disappear with what their pouches and syringe guns hold.
+
+[h2]Known issues[/h2]
+[list]
+[*]The Utility Arm part was played through in single player on 1.15.34.1. The Medic Arm was run in game once (the saw's placement has been fixed since); the Advanced Medic Arm and the arm light have not been run in game yet, and the tool wheel has only been opened once in single player. Multiplayer has not been played yet.
+[*]If you save while carrying something that made the utility arm stow its tool, the tool does not come back by itself after loading. Pick its mode again.
+[*]With two Utility Arms both holding tools, dragging a one-handed item in the inventory can stow both; the one that wasn't needed comes back a moment later.
+[*]The medic arms have no automatic hand yet: switch to the bare hand to pick up two-handed things.
+[/list]
+
+[h2]Source[/h2]
+Code, tests and the in-game test script: [url=https://github.com/Co0pDawg/Baro-Prosthetic-Arms-Plus]github.com/Co0pDawg/Baro-Prosthetic-Arms-Plus[/url] (MIT). The mod ships no art of its own.
+
+Maintained for my own play, balanced to stay close to vanilla. Report bugs in the comments with your game version and mod list.

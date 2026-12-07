@@ -1,7 +1,9 @@
-"""Tests for tests/check_xml.py on small fixture strings and a tiny fake install.
+"""Tests for tests/check_xml.py (the utility arm) on fixture strings and a fake install.
 
 Run from the repo root with ``python -m unittest discover -s tests -p "test_*.py"``
-(or pytest, or ``python tests/test_check_xml.py``).
+(or pytest, or ``python tests/test_utility_arm.py``). The fixture package holds
+the utility arm alone, so the checks run with only its rules (UTILITY_ARM), without
+the bundle checks.
 """
 
 import contextlib
@@ -17,6 +19,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check_xml  # noqa: E402
+from checks import utility_arm  # noqa: E402
+
+ONLY = ["--only", "utility-arm"]
+PARTS = (check_xml.UTILITY_ARM,)
 
 DLC = "%ModDir%/Content/p.png"
 OURS = "%ModDir:Home &amp; Harbor Expansion%/Content/p.png"
@@ -67,7 +73,7 @@ def mode_sprite(side: str, mode: int) -> str:
     Mode 4 copies that Wearable's mode 3 sprite, mode 5 its mode 0 hand sprite.
     """
     hand, forearm = f"{side}Hand", f"{side}Forearm"
-    name = check_xml.MODE_NAMES[mode]
+    name = utility_arm.MODE_NAMES[mode]
     if mode == 5:
         rect = "0,0,4,4"
     else:
@@ -94,7 +100,9 @@ MOD_ARM = arm(
 WELDER_PARTS = (
     '<Body width="1" height="1"/>'
     f'<Sprite name="W" texture="{DLC}" sourcerect="0,0,8,4" limb="RightHand"/>'
-    '<Holdable slots="RightHand,LeftHand" aimpos="100,0"/>'
+    # handle1 as the DLC welder has it (Prosthetics.xml:457): by the engine's handle-unit
+    # rule the merged cutter's grip is then on its sprite, not at the vanilla handle1.
+    '<Holdable slots="RightHand,LeftHand" aimpos="100,0" handle1="0,0"/>'
     '<RepairTool barrelpos="18,2"/><ItemContainer hideitems="true"/>'
 )
 REMOVE = (
@@ -167,6 +175,11 @@ DLC_TEXT = """<infotexts language="English">
   <entitydescription.utilityarmprosthetic>Three</entitydescription.utilityarmprosthetic>
 </infotexts>"""
 
+# Content/ContentPackages/Vanilla.xml: the engine reads only the Item files it lists.
+VANILLA_FILELIST = """<contentpackage name="Vanilla">
+  <Item file="Content/Items/items.xml" />
+</contentpackage>"""
+
 DLC_FILELIST = """<ContentPackage name="Home &amp; Harbor Expansion">
   <Item file="%ModDir%/Content/Items/p.xml"/>
   <Text file="%ModDir%/Content/Texts/English/EnglishDLC.xml"/>
@@ -192,6 +205,9 @@ def make_world(
     (game / "Content" / "Items").mkdir(parents=True)
     vanilla = game / "Content" / "Items" / "items.xml"
     vanilla.write_text(VANILLA_ITEMS, encoding="utf-8")
+    (game / "Content" / "ContentPackages").mkdir()
+    registered = game / "Content" / "ContentPackages" / "Vanilla.xml"
+    registered.write_text(VANILLA_FILELIST, encoding="utf-8")
     (game / "Content" / "v.png").write_bytes(png(16, 16))
     (game / "Content" / "s.ogg").write_bytes(b"ogg")
     (game / "Content" / "Items" / "Tools").mkdir()
@@ -226,7 +242,7 @@ def problems_for(
         (mod / "filelist.xml").write_text(filelist, encoding="utf-8")
         (mod / "Texts" / "English.xml").write_text(text, encoding="utf-8")
         index = check_xml.build_game_index(game)
-        return check_xml.check_package(game, mod, index)
+        return check_xml.check_package(game, mod, index, PARTS, bundle=False)
 
 
 def merged(base: str, variant: str) -> ET.Element:
@@ -280,7 +296,7 @@ class PackageTest(unittest.TestCase):
             )
             (mod / "Texts" / "English.xml").write_text(text, encoding="utf-8")
             index = check_xml.build_game_index(game)
-            problems = check_xml.check_package(game, mod, index)
+            problems = check_xml.check_package(game, mod, index, PARTS, bundle=False)
         assert problems == [
             "Items/items.xml: utilityarm_crowbar: text key entityname.utilityarm_crowbar "
             "missing from the mod's texts"
@@ -344,7 +360,7 @@ class RegistrationTest(unittest.TestCase):
                 f"<Items>{MOD_CROWBAR}</Items>", encoding="utf-8"
             )
             index = check_xml.build_game_index(game)
-            problems = check_xml.check_package(game, mod, index)
+            problems = check_xml.check_package(game, mod, index, PARTS, bundle=False)
         assert problems == [
             "Items/items.xml: utilityarmprosthetic: spawnwithid utilityarm_crowbar "
             "does not exist",
@@ -429,12 +445,23 @@ class RegistrationTest(unittest.TestCase):
             game, mod = make_world(Path(tmp))
             items = game / "DLC" / "Home & Harbor" / "Content" / "Items"
             (items / "Other.xml").write_text("<Items><Item", encoding="utf-8")
+            # The engine reads only registered Item files, so register it.
+            other = DLC_FILELIST.replace(
+                "</ContentPackage>",
+                '<Item file="%ModDir%/Content/Items/Other.xml"/></ContentPackage>',
+            )
+            (items.parent.parent / "filelist.xml").write_text(other, encoding="utf-8")
             index = check_xml.build_game_index(game)
             assert [p.name for p, _ in index.unreadable] == ["Other.xml"]
-            assert check_xml.check_package(game, mod, index) == []
+            assert check_xml.check_package(game, mod, index, PARTS, bundle=False) == []
             (items / "Prosthetics.xml").write_text("<Items", encoding="utf-8")
+            needed = other.replace(
+                "</ContentPackage>",
+                '<Item file="%ModDir%/Content/Items/Prosthetics.xml"/></ContentPackage>',
+            )
+            (items.parent.parent / "filelist.xml").write_text(needed, encoding="utf-8")
             index = check_xml.build_game_index(game)
-            problems = check_xml.check_package(game, mod, index)
+            problems = check_xml.check_package(game, mod, index, PARTS, bundle=False)
         assert len(problems) == 1, problems
         assert "Prosthetics.xml: the checks need this installed file" in problems[0]
 
@@ -444,9 +471,16 @@ class RegistrationTest(unittest.TestCase):
             game, mod = make_world(Path(tmp))
             items = game / "Content" / "Items"
             (items / "Broken.xml").write_text("<Items><Item", encoding="utf-8")
+            # The engine reads only registered Item files, so register it.
+            broken = VANILLA_FILELIST.replace(
+                "</contentpackage>",
+                '<Item file="Content/Items/Broken.xml" /></contentpackage>',
+            )
+            vanilla = game / "Content" / "ContentPackages" / "Vanilla.xml"
+            vanilla.write_text(broken, encoding="utf-8")
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                status = check_xml.main([str(mod), "--game-dir", str(game)])
+                status = check_xml.main([str(mod), "--game-dir", str(game)] + ONLY)
         assert status == 0
         assert "Broken.xml: cannot be read or parsed, skipped" in out.getvalue()
 
@@ -557,12 +591,12 @@ class ModesTest(unittest.TestCase):
     def test_capacity_and_sprites(self) -> None:
         """Capacity follows spawnwithid; each mode 0..N has one sprite per Wearable."""
         item = ET.fromstring(MOD_ARM)
-        assert list(check_xml.check_modes(item, "arm")) == []
+        assert list(utility_arm.check_modes(item, "arm")) == []
         bad = ET.fromstring(MOD_ARM.replace('capacity="5"', 'capacity="4"'))
-        problems = list(check_xml.check_modes(bad, "arm"))
+        problems = list(utility_arm.check_modes(bad, "arm"))
         assert "arm: capacity 4 but 5 spawnwithid ids" in problems
         missing = ET.fromstring(MOD_ARM.replace(mode_sprite("Right", 5), ""))
-        assert list(check_xml.check_modes(missing, "arm")) == [
+        assert list(utility_arm.check_modes(missing, "arm")) == [
             "arm: Wearable[1] has 0 sprites for mode 5, want 1"
         ]
 
@@ -572,7 +606,7 @@ class ModesTest(unittest.TestCase):
             '<Item identifier="d" variantof="utilityarmprosthetic">'
             '<Wearable><StatusEffect type="OnWearing"/></Wearable><Wearable/></Item>'
         )
-        assert list(check_xml.check_modes(merged(MOD_ARM, damaged), "d")) == []
+        assert list(utility_arm.check_modes(merged(MOD_ARM, damaged), "d")) == []
 
 
 class ToolTest(unittest.TestCase):
@@ -582,13 +616,13 @@ class ToolTest(unittest.TestCase):
         """A MeleeWeapon left uncleared keeps the vanilla two-handed slots."""
         base = '<Item><Body/><MeleeWeapon slots="RightHand+LeftHand,Any"/></Item>'
         variant = f'<Item><Holdable slots="RightHand,LeftHand"/>{REMOVE}</Item>'
-        problems = list(check_xml.check_tool(merged(base, variant), "t"))
+        problems = list(utility_arm.check_tool(merged(base, variant), "t"))
         assert problems == [
             't: <MeleeWeapon slots="RightHand+LeftHand,Any"> survives the merge'
         ]
         clear = "<ClearAll><MeleeWeapon/></ClearAll>"
         cleared = variant.replace("<Holdable", clear + "<Holdable")
-        assert list(check_xml.check_tool(merged(base, cleared), "t")) == []
+        assert list(utility_arm.check_tool(merged(base, cleared), "t")) == []
 
     def test_body_is_required(self) -> None:
         """A held tool whose sprite is drawn needs a Body; ClearAll of Body loses it."""
@@ -597,17 +631,17 @@ class ToolTest(unittest.TestCase):
             '<Item><ClearAll><Body/></ClearAll><Body width="1"/>'
             f'<Holdable slots="RightHand,LeftHand"/>{REMOVE}</Item>'
         )
-        problems = list(check_xml.check_tool(merged(base, variant), "t"))
+        problems = list(utility_arm.check_tool(merged(base, variant), "t"))
         assert problems == [
             "t: want one Body (a held tool without one is not moved to the hand)"
         ]
         kept = variant.replace("<ClearAll><Body/></ClearAll>", "")
-        assert list(check_xml.check_tool(merged(base, kept), "t")) == []
+        assert list(utility_arm.check_tool(merged(base, kept), "t")) == []
 
     def test_holdable_slots_and_remove_effect(self) -> None:
         """The Holdable is one-handed and the tool removes itself when dropped."""
         base = '<Item><Holdable slots="Any,RightHand+LeftHand"/></Item>'
-        problems = list(check_xml.check_tool(merged(base, "<Item/>"), "t"))
+        problems = list(utility_arm.check_tool(merged(base, "<Item/>"), "t"))
         assert any("no OnNotContained" in p for p in problems)
         want = "want one Holdable with slots=RightHand,LeftHand"
         assert any(want in p for p in problems)
@@ -617,10 +651,10 @@ class ToolTest(unittest.TestCase):
         vanilla = ET.fromstring(VANILLA_ITEMS)
         cutter = next(i for i in vanilla if i.get("identifier") == "plasmacutter")
         good = check_xml.merge_variant(cutter, ET.fromstring(MOD_CUTTER))
-        assert list(check_xml.check_cutter_body(good, "c")) == []
+        assert list(utility_arm.check_cutter_body(good, "c")) == []
         capsule = MOD_CUTTER.replace(' radius="0"', "")
         bad = check_xml.merge_variant(cutter, ET.fromstring(capsule))
-        assert list(check_xml.check_cutter_body(bad, "c")) == [
+        assert list(utility_arm.check_cutter_body(bad, "c")) == [
             'c: merged Body has radius="40", want "0" (the vanilla radius would make '
             "it a capsule)"
         ]
@@ -633,12 +667,12 @@ class ToolTest(unittest.TestCase):
         vanilla = ET.fromstring(VANILLA_ITEMS)
         cutter = next(i for i in vanilla if i.get("identifier") == "plasmacutter")
         good = check_xml.merge_variant(cutter, ET.fromstring(MOD_CUTTER))
-        assert list(check_xml.check_cutter_oxygen(good, "c")) == []
+        assert list(utility_arm.check_cutter_oxygen(good, "c")) == []
         cleared = MOD_CUTTER.replace(
             "<Price/></ClearAll>", "<Price/><ItemContainer/></ClearAll>"
         ).replace('<ItemContainer hideitems="true"/>', "")
         bad = check_xml.merge_variant(cutter, ET.fromstring(cleared))
-        problems = list(check_xml.check_cutter_oxygen(bad, "c"))
+        problems = list(utility_arm.check_cutter_oxygen(bad, "c"))
         assert problems == [
             "c: want one ItemContainer whose Containable accepts oxygensource "
             "(found 0 ItemContainer(s), Containable items [])"
@@ -656,7 +690,7 @@ class ToolTest(unittest.TestCase):
             i for i in ET.fromstring(fuel_only) if i.get("identifier") == "plasmacutter"
         )
         bad = check_xml.merge_variant(cutter, ET.fromstring(MOD_CUTTER))
-        assert list(check_xml.check_cutter_oxygen(bad, "c")) == [
+        assert list(utility_arm.check_cutter_oxygen(bad, "c")) == [
             "c: the RepairTool's RequiredItems do not include oxygensource "
             "(found [['weldingtoolfuel']])"
         ]
@@ -666,10 +700,10 @@ class ToolTest(unittest.TestCase):
         vanilla = ET.fromstring(VANILLA_ITEMS)
         cutter = next(i for i in vanilla if i.get("identifier") == "plasmacutter")
         good = check_xml.merge_variant(cutter, ET.fromstring(MOD_CUTTER))
-        assert list(check_xml.check_plasma_flame(good, "c")) == []
+        assert list(utility_arm.check_plasma_flame(good, "c")) == []
         welder = next(i for i in vanilla if i.get("identifier") == "weldingtool")
         bad = check_xml.merge_variant(welder, ET.fromstring(MOD_CUTTER))
-        problems = list(check_xml.check_plasma_flame(bad, "c"))
+        problems = list(utility_arm.check_plasma_flame(bad, "c"))
         assert any("no plasma ParticleEmitter" in p for p in problems)
         assert any("weld ParticleEmitter" in p for p in problems)
 

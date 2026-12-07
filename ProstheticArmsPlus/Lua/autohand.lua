@@ -1,8 +1,8 @@
--- Utility Arm Plus auto hand: when the wearer of a utility arm picks something up that needs the
+-- Prosthetic Arms Plus auto hand: when the wearer of a utility arm picks something up that needs the
 -- arm's hand while one of the arm's tools is in it, the tool is stowed so the pickup works, and it
 -- goes back to the hand once that hand is free again. Loaded by Lua/Autorun/init.lua after
 -- Lua/core.lua (it uses UAP.is_arm, UAP.is_tool, UAP.to_array, UAP.swappable_of and UAP.SIDES);
--- its state is UtilityArmPlus.AutoHand.
+-- its state is ProstheticArmsPlus.AutoHand.
 --
 -- Why it is needed: the arm makes its tool impossible to unhold (SwappableProsthetic.cs:260), so
 -- CharacterInventory.TryPutItem will not move it out of the way (CharacterInventory.cs:599-617), and
@@ -23,7 +23,7 @@
 -- Every patch registration and engine call is wrapped: a failure logs "auto hand off: <error>" once
 -- and turns the feature off for the session. The upgrade step in core.lua does not depend on it.
 
-local UAP = UtilityArmPlus
+local UAP = ProstheticArmsPlus
 local AH = UAP.AutoHand or {}
 UAP.AutoHand = AH
 
@@ -331,14 +331,14 @@ function AH.install(is_mp_client)
     AH.authoritative = not is_mp_client
     local ok, err = pcall(function()
         local hook_type = Hook.HookMethodType
-        Hook.Patch("UtilityArmPlus.freeHands", "Barotrauma.CharacterInventory", "AttemptToFreeHandsFor",
+        Hook.Patch("ProstheticArmsPlus.freeHands", "Barotrauma.CharacterInventory", "AttemptToFreeHandsFor",
             { "Barotrauma.Item", "System.Boolean" }, AH.on_free_hands, hook_type.Before)
         if is_mp_client then return end
-        Hook.Patch("UtilityArmPlus.picked", "Barotrauma.Items.Components.Pickable", "OnPicked",
+        Hook.Patch("ProstheticArmsPlus.picked", "Barotrauma.Items.Components.Pickable", "OnPicked",
             { "Barotrauma.Character", "System.Boolean", "System.Boolean" }, AH.on_picked, hook_type.After)
         -- Own hook names: Hook.Add replaces a hook of the same name, which would drop core's.
-        Hook.Add("think", "UtilityArmPlus.autoHandThink", AH.update)
-        Hook.Add("roundEnd", "UtilityArmPlus.autoHandRoundEnd", AH.reset)
+        Hook.Add("think", "ProstheticArmsPlus.autoHandThink", AH.update)
+        Hook.Add("roundEnd", "ProstheticArmsPlus.autoHandRoundEnd", AH.reset)
     end)
     if not ok then AH.fail(err) end
     if AH.enabled then
