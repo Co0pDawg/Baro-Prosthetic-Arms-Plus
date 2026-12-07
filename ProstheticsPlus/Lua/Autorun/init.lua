@@ -1,10 +1,12 @@
 -- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams and the texts are
--- XML. This one start-up file loads five Lua features; without LuaCs the rest of the mod works (the
--- flashlight mode too; the beams stay off):
+-- XML. This one start-up file loads six Lua features; without LuaCs the rest of the mod works (the
+-- flashlight mode too; the beams stay off; the Security Arm's weapon mount stays closed):
 --   * the upgrade step (Lua/core.lua): utility arms saved with fewer tools get the missing ones (the
 --     plasma cutter, crowbar and flashlight; new arms get all six tools from the XML);
 --   * auto hand (Lua/autohand.lua): picking up something that needs the hand of one of the package's
 --     arms stows the arm's tool, and the tool comes back when that hand is free;
+--   * the weapon mount (Lua/mount.lua): opens the Security Arm's mount slot and makes a mounted
+--     one-handed weapon the arm's last mode, and an unmounted one a plain weapon again;
 --   * saw surgery (Lua/saw.lua): with the health window open, a double-click on a medic arm's saw in
 --     its hand slot applies it like a vanilla bone saw;
 --   * the tool wheel (Lua/armwheel.lua, shared unchanged with other arm mods, global ArmWheel): hold
@@ -20,18 +22,22 @@
 --   upgrade step (think, hooks)      yes            no             yes               server process
 --   auto hand pickup patch + think   yes            no             yes               server process
 --   auto hand inventory-move patch   yes            yes (inert)    yes (inert)       both processes
+--   mount: open, put, sale patches   yes            yes            yes               both processes
+--   mount: mount/unmount patches     yes            no             yes               server process
+--   mount: built-in slots hidden     yes            yes            no                game (client)
+--   mount: list update patch         no             yes            no                game (client)
 --   saw surgery                      yes            yes            no                game (client)
 --   tool wheel                       yes            yes            no                game (client)
 --   arm light: beams, drain, switch  yes            no             yes (net message) server process
 --   arm light: wheel slice           yes (direct)   yes (message)  no                game (client)
 --
--- Order: the four scripts only define functions while they load (core, auto hand, saw, arm light;
--- nothing calls the game). Then the features register: auto hand, saw surgery, the tool wheel and the
--- arm light (after the wheel, whose light provider it registers), whose installs are wrapped and never
--- raise; then the multiplayer-client return; then the upgrade step's own hooks. Those Hook.Add calls
--- are not wrapped, so they come last: a failure there cannot keep the client-side features from
--- loading, and a joined client reaches the saw, the wheel and the arm light's slice before the return
--- (tests/lua/bundle.lua checks both).
+-- Order: the five scripts only define functions while they load (core, auto hand, mount, saw, arm
+-- light; nothing calls the game). Then the features register: auto hand, the mount, saw surgery, the
+-- tool wheel and the arm light (after the wheel, whose light provider it registers), whose installs are
+-- wrapped and never raise; then the multiplayer-client return; then the upgrade step's own hooks.
+-- Those Hook.Add calls are not wrapped, so they come last: a failure there cannot keep the client-side
+-- features from loading, and a joined client reaches the mount, the saw, the wheel and the arm light's
+-- slice before the return (tests/lua/bundle.lua checks both).
 
 ProstheticsPlus = {}
 ProstheticsPlus.Path = ...
@@ -45,6 +51,7 @@ local PAP = ProstheticsPlus
 
 dofile(PAP.Path .. "/Lua/core.lua")
 dofile(PAP.Path .. "/Lua/autohand.lua")
+dofile(PAP.Path .. "/Lua/mount.lua")
 dofile(PAP.Path .. "/Lua/saw.lua")
 dofile(PAP.Path .. "/Lua/armlight.lua")
 
@@ -55,6 +62,10 @@ PAP.reset_state()
 -- game is authoritative.
 local is_mp_client = CLIENT and Game.IsMultiplayer
 PAP.AutoHand.install(is_mp_client == true)
+
+-- The weapon mount: its mount and unmount logic where the game is authoritative, the built-in slots
+-- hidden on a client, the server's list followed on a multiplayer client. Its install never raises.
+PAP.Mount.install(is_mp_client ~= true, CLIENT == true)
 
 -- Saw surgery: client-side (single player or a multiplayer client); a dedicated server registers
 -- nothing. The saw acts only with the health window open, the wheel never then.

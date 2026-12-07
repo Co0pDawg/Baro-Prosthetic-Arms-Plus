@@ -23,7 +23,13 @@ from checks import arm_light, engine  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 PACKAGE = REPO / "ProstheticsPlus"
 GAME_DIR = Path(os.environ.get("BAROTRAUMA_DIR", check_xml.DEFAULT_GAME_DIR))
-FILES = ("utilityarm.xml", "medicarm.xml", "diverarm.xml", "armlight.xml")
+FILES = (
+    "utilityarm.xml",
+    "medicarm.xml",
+    "diverarm.xml",
+    "securityarm.xml",
+    "armlight.xml",
+)
 
 # A stand-in for the vanilla flashlight (tools.xml): what the rules read.
 FLASHLIGHT = """<Item identifier="flashlight" Tags="smallitem,tool">
@@ -256,6 +262,7 @@ class BeamTest(unittest.TestCase):
             "medicarm_pouch",
             "diverarm_knife",
             "diverarm_sonar",
+            "securityarm_stunbaton",
         )
 
     def test_a_beam_tool_given_the_glow_fails(self) -> None:

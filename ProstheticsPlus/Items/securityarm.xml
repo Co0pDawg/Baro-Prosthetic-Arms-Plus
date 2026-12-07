@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Items>
+  <!--
+    Security Arm. A new item (no override), built as medicarmprosthetic is (Items/medicarm.xml): the arm blade's item
+    sprite, icon, forearm and hand sprites (DLC Prosthetics.xml:233-282), tinted pale red so the arms tell apart.
+    Modes: 0 bare hand, 1 stun baton (securityarm_stunbaton below), 2 flashlight (the shared armflashlight,
+    Items/armlight.xml), and 3 the mounted weapon while one is mounted. The hand shows in every mode and holds the
+    tool. No PreferredContainer has a spawnprobability, so it never spawns as loot; sold="false" and no store entry,
+    so no store sells it. Base price: the Medic Arm's 700 plus the stun baton's 200.
+
+    The weapon mount: the container's SubContainer slot (index 2, after the two built-in slots), which takes one
+    of the listed one-handed weapons by identifier (allowvariants="false": a variant such as the arm blade's blade
+    or the Diver's Arm's knife is refused, RelatedItem.cs:172-194). It is a slot of the same ItemContainer, because
+    the arm stows and takes its tools only through its first container's inventory (SwappableProsthetic.cs:383, 425)
+    while it lists every contained item (Item.cs:1153-1177). A mounted weapon is contained, so the arm lists it after
+    the built-in tools (slot order) as mode 3. Its own ammo or battery is inside the weapon, not the arm, and never a
+    mode (ContainedItems is not recursive).
+    Without LuaCs the container is unreachable (drawinventory and allowdraganddrop false, as every arm of the
+    package), so nothing can be mounted and the arm is a two-tool arm. With LuaCs, Lua/mount.lua opens it at runtime,
+    hides the two built-in slots, and does what the game does not on its own when a weapon goes in or comes out.
+    By the game's own rules, deconstructing the arm destroys a mounted weapon (removecontaineditemsondeconstruct,
+    Deconstructor.cs:353-355), and so does selling it (CargoManager.cs:544). While the mount is on, Lua/mount.lua
+    refuses both for an arm that holds a weapon; with LuaCs off nothing guards them (README.md).
+  -->
+  <Item identifier="securityarmprosthetic" category="Equipment,Weapon" tags="smallitem,prosthetic,multimodeprosthetic" scale="0.55" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light" InventoryIconColor="235,195,190,255" SpriteColor="235,195,190,255">
+    <PreferredContainer primary="secarmcab" secondary="armcab,outpostcrewcabinet" />
+    <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="0,2"/>
+    <Sprite texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,22,72" depth="0.6"/>
+    <Body radius="8" height="60" density="15"/>
+    <Price baseprice="900" sold="false"/>
+    <Fabricate suitablefabricators="descendantfabricator" requiredtime="20">
+      <RequiredSkill identifier="weapons" level="50"/>
+      <RequiredItem identifier="titaniumaluminiumalloy" amount="3" />
+      <RequiredItem identifier="steel" amount="2" />
+      <RequiredItem identifier="stunbaton" />
+    </Fabricate>
+    <Deconstruct time="15">
+      <Item identifier="titaniumaluminiumalloy" amount="2" />
+      <Item identifier="steel" />
+    </Deconstruct>
+    <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
+      <Sprite name="Security Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
+      <!-- the arm blade's bare hand ("Armblade Hand Extended"), shown in every mode: modes 1 to 3 are copies of mode 0 -->
+      <Sprite name="Security Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+        <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Security Arm Stun Baton" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+        <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Security Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+        <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Security Arm Weapon" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+        <Conditional mode="3" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+    </Wearable>
+    <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
+      <Sprite name="Security Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
+      <Sprite name="Security Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+        <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Security Arm Stun Baton" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+        <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Security Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+        <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Security Arm Weapon" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+        <Conditional mode="3" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+    </Wearable>
+    <!-- The only ItemContainer: two built-in slots that take only the arm's own two tools, then the mount. -->
+    <ItemContainer capacity="2" maxstacksize="1" drawinventory="false" showcontainedstateindicator="false" removecontaineditemsondeconstruct="true" SpawnWithIdOnce="true" spawnwithid="securityarm_stunbaton,armflashlight" allowdraganddrop="false" allowswappingcontaineditems="false">
+      <Containable items="securityarm_stunbaton,armflashlight" allowvariants="false"/>
+      <SubContainer capacity="1" maxstacksize="1">
+        <Containable items="revolver,stungun,machinepistol,alienpistol,glooplobber,divingknife,divingknifeunique,ceremonialsword" allowvariants="false"/>
+      </SubContainer>
+    </ItemContainer>
+    <SwappableProsthetic>
+      <SwapSound file="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/OTHER_prostheticToolSwitch.ogg" range="500"/>
+    </SwappableProsthetic>
+  </Item>
+
+  <!--
+    Mode 1: the arm's stun baton. A variant of the vanilla stunbaton (Content/Items/Weapons/weapons.xml), so it keeps
+    its MeleeWeapon with the Attack and every OnUse effect, held as vanilla holds it, and its one-slot ItemContainer
+    that takes a mobilebattery (the shock needs a battery inside, as on the vanilla baton). A battery goes in by drag
+    onto the held baton, as onto the arm's held flashlight. Only the MeleeWeapon's slots change: the vanilla
+    "Any,RightHand,LeftHand" loses Any. It carries the arm light's glow (it swings; Items/armlight.xml).
+  -->
+  <Item identifier="securityarm_stunbaton" variantof="stunbaton" hideinmenus="true">
+    <ClearAll>
+      <PreferredContainer/>
+      <Deconstruct/>
+      <Fabricate/>
+      <Price/>
+      <Quality/>
+      <Upgrade/>
+    </ClearAll>
+    <MeleeWeapon slots="RightHand,LeftHand">
+      <!-- the arm light's glow (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
+    </MeleeWeapon>
+    <ItemComponent>
+      <StatusEffect type="OnNotContained" targettype="This" delay="1">
+        <Remove />
+      </StatusEffect>
+    </ItemComponent>
+  </Item>
+</Items>

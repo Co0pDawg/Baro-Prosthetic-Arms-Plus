@@ -34,7 +34,13 @@ from checks.engine import children, loaded_prefabs, split_list  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 PACKAGE = REPO / "ProstheticsPlus"
 LUA_FILES = ("core.lua", "autohand.lua", "armlight.lua")
-ITEM_FILES = ("utilityarm.xml", "medicarm.xml", "diverarm.xml", "armlight.xml")
+ITEM_FILES = (
+    "utilityarm.xml",
+    "medicarm.xml",
+    "diverarm.xml",
+    "securityarm.xml",
+    "armlight.xml",
+)
 TEXTS = PACKAGE / "Texts" / "English.xml"
 PREVIEW = REPO / "tools" / "preview_wheel.ps1"
 UTILITY_ARM = "utilityarmprosthetic"
@@ -253,6 +259,30 @@ class ToolListTest(unittest.TestCase):
         problems = tool_list_problems(sources, parse_items(lit))
         assert len(problems) == 1, problems
         assert problems[0].startswith("AL.BEAM_TOOLS is"), problems
+
+
+class SecurityArmListTest(unittest.TestCase):
+    """The Security Arm's built-in tools agree; a mounted weapon is no listed tool."""
+
+    def test_security_arm_tools(self) -> None:
+        """AH.ARM_TOOLS lists the baton and flashlight; its glow is in AL.BEAM_TOOLS."""
+        arm_tools, _, beam_tools = lua_lists(read_sources())
+        assert arm_tools["securityarmprosthetic"] == [
+            "securityarm_stunbaton",
+            "armflashlight",
+        ]
+        assert "securityarm_stunbaton" in beam_tools
+
+    def test_the_rule_bites_on_the_security_arm(self) -> None:
+        """A tool added to the Security Arm's spawnwithid only is named."""
+        sources = read_sources()
+        texts = read_item_texts()
+        spawn = 'spawnwithid="securityarm_stunbaton,armflashlight"'
+        more = 'spawnwithid="securityarm_stunbaton,revolver,armflashlight"'
+        security = replaced(texts, "securityarm.xml", spawn, more)
+        problems = tool_list_problems(sources, parse_items(security))
+        assert len(problems) == 1, problems
+        assert "AH.ARM_TOOLS.securityarmprosthetic is" in problems[0], problems
 
 
 class WheelNameTest(unittest.TestCase):

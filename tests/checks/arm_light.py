@@ -3,8 +3,9 @@
 The light of every arm of the package (Items/armlight.xml, Lua/armlight.lua):
 
 * no arm (the utility arm override and the DLC's damaged variant merged onto it, both
-  medic arms, the Diver's Arm) has a LightComponent or a CustomInterface of its own:
-  the old forearm light and its always-visible tick box are gone;
+  medic arms, the Diver's Arm, the Security Arm) has a LightComponent or a
+  CustomInterface of its own: the old forearm light and its always-visible tick box
+  are gone;
 * each arm's last tool is ``armflashlight``: its one ItemContainer's ``spawnwithid``
   ends with it and holds it once, the capacity equals the id count, and each Wearable
   has exactly one sprite for that last mode, a copy of its mode 0 hand sprite (the
@@ -91,6 +92,7 @@ ARM_IDS = (
     "medicarmprosthetic",
     "medicarmprosthetic_advanced",
     "diverarmprosthetic",
+    "securityarmprosthetic",
 )
 UTILITY_ARM_ID = "utilityarmprosthetic"
 DAMAGED_ARM_ID = "utilityarmprosthetic_damaged"
@@ -111,6 +113,7 @@ GLOW_TOOLS = (
     "medicarm_pouch",
     "diverarm_knife",
     "diverarm_sonar",
+    "securityarm_stunbaton",
 )
 # The no-light list: the DLC's bodiless screwdriver and wrench.
 NO_BEAM_TOOLS = ("utilityarm_screwdriver", "utilityarm_wrench")

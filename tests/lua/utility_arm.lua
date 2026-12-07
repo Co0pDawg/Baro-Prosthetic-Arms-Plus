@@ -447,6 +447,12 @@ local stub_globals = {
     "ArmWheel",
 }
 
+-- The weapon mount's patches on a method named alone (Lua/mount.lua: the only methods of their names).
+local BY_NAME_PATCHES = {
+    ["ProstheticsPlus.mountSellable"] = true, ["ProstheticsPlus.mountListBefore"] = true,
+    ["ProstheticsPlus.mountListAfter"] = true,
+}
+
 local function install_stubs(opts)
     opts = opts or {}
     next_id = 100
@@ -471,8 +477,14 @@ local function install_stubs(opts)
         end,
         Patch = function(...)
             local n = select("#", ...)
-            check("Hook.Patch gets identifier, class, method, parameter types, callback, type", n == 6, "got " .. n)
             local identifier, class_name, method, params, callback, hook_type = ...
+            if BY_NAME_PATCHES[identifier] then
+                -- Hook.Patch(identifier, class, method, callback, type): a method named without its parameters
+                check("Hook.Patch by name gets identifier, class, method, callback, type", n == 5, "got " .. n)
+                params, callback, hook_type = {}, params, callback
+            else
+                check("Hook.Patch gets identifier, class, method, parameter types, callback, type", n == 6, "got " .. n)
+            end
             local key = class_name .. "." .. method
             if opts.patch_fails == key then
                 error("method '" .. method .. "' not found in class '" .. class_name .. "'")
@@ -874,6 +886,22 @@ scenario("the field is made accessible before it is written", function()
     eq("no failure line", count_printed("could not refresh"), 0)
 end)
 
+-- The registered patches as "identifier=class.method:kind(params)", without the weapon mount's
+-- (Lua/mount.lua, whose registrations per game mode tests/lua/bundle.lua pins).
+local MOUNT_PATCHES = {
+    ["ProstheticsPlus.mountCanPut"] = true, ["ProstheticsPlus.mountSellable"] = true,
+    ["ProstheticsPlus.mountContained"] = true, ["ProstheticsPlus.mountRemoved"] = true, ["ProstheticsPlus.mountSetModeBefore"] = true,
+    ["ProstheticsPlus.mountSetModeAfter"] = true, ["ProstheticsPlus.mountListBefore"] = true,
+    ["ProstheticsPlus.mountListAfter"] = true, ["ProstheticsPlus.mountSlots"] = true,
+}
+local function patches_but_mount()
+    local out = {}
+    for _, entry in ipairs(world.patch_ids) do
+        if not MOUNT_PATCHES[entry:match("^([^=]*)=") or entry] then out[#out + 1] = entry end
+    end
+    return table.concat(out, ";")
+end
+
 scenario("the multiplayer-client guard queues nothing and registers only the inventory-move patch", function()
     load_mod({ client = true, multiplayer = true, setup = function() new_arm("utilityarmprosthetic", ORIGINALS) end })
     -- On a client the only think is saw surgery's (tests/lua/medic_arm.lua): none of the upgrade or auto hand.
@@ -882,11 +910,15 @@ scenario("the multiplayer-client guard queues nothing and registers only the inv
         if name ~= "ProstheticsPlus.sawThink" then others = others + 1 end
     end
     eq("no think hook but the saw's", others, 0)
-    eq("no item.created hook", world.hooks["item.created"], nil)
+    local created = {}
+    for name in pairs(world.hooks["item.created"] or {}) do
+        if name ~= "ProstheticsPlus.mountItemCreated" then created[#created + 1] = name end
+    end
+    eq("no item.created hook but the mount's", table.concat(created, ","), "")
     eq("no roundEnd hook", world.hooks.roundEnd, nil)
     check("client load line", printed("multiplayer client): the server upgrades the arms."))
     check("auto hand line", printed("[ProstheticsPlus] auto hand on (multiplayer client: the server handles pickups)"))
-    eq("only patch B", table.concat(world.patch_ids, ";"),
+    eq("only patch B", patches_but_mount(),
         "ProstheticsPlus.freeHands=" .. FREE_HANDS .. ":Before(Barotrauma.Item,System.Boolean)")
     eq("nothing queued", #world.calls, 0)
 end)
@@ -903,7 +935,7 @@ scenario("single player (CLIENT, not SERVER) runs the upgrade and registers both
         setup = function() new_arm("utilityarmprosthetic", ORIGINALS) end })
     tick(1.1)
     eq("queued in single player", #world.calls, 3)
-    eq("both patches", table.concat(world.patch_ids, ";"),
+    eq("both patches", patches_but_mount(),
         "ProstheticsPlus.freeHands=" .. FREE_HANDS .. ":Before(Barotrauma.Item,System.Boolean);"
         .. "ProstheticsPlus.picked=" .. PICKED .. ":After(Barotrauma.Character,System.Boolean,System.Boolean)")
     check("auto hand on", printed("[ProstheticsPlus] auto hand on"))
@@ -2582,13 +2614,14 @@ scenario("patch A: an item another mod's retry already put in the picker's inven
     eq("the arm is untouched", slot_ids(arm), "-,diverarm_knife,diverarm_sonar," .. FLASH)
 end)
 
-scenario("auto hand serves exactly the package's five arms, each with the flashlight last", function()
+scenario("auto hand serves exactly the package's six arms, each with the flashlight last", function()
     load_mod()
     local ids = {}
     for id in pairs(ProstheticsPlus.AutoHand.ARM_TOOLS) do ids[#ids + 1] = id end
     table.sort(ids)
     eq("the arms", table.concat(ids, ","),
-        "diverarmprosthetic,medicarmprosthetic,medicarmprosthetic_advanced,utilityarmprosthetic,utilityarmprosthetic_damaged")
+        "diverarmprosthetic,medicarmprosthetic,medicarmprosthetic_advanced,securityarmprosthetic,"
+        .. "utilityarmprosthetic,utilityarmprosthetic_damaged")
     eq("the Diver's Arm's tools", table.concat(ProstheticsPlus.AutoHand.ARM_TOOLS.diverarmprosthetic, ","), DIVER_SLOTS)
     eq("the utility arm's tools", table.concat(ProstheticsPlus.AutoHand.ARM_TOOLS.utilityarmprosthetic, ","), SIX_IN_ORDER)
     eq("the advanced arm's tools", table.concat(ProstheticsPlus.AutoHand.ARM_TOOLS.medicarmprosthetic_advanced, ","),

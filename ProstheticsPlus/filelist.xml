@@ -3,6 +3,7 @@
   <Item file="%ModDir%/Items/utilityarm.xml" />
   <Item file="%ModDir%/Items/medicarm.xml" />
   <Item file="%ModDir%/Items/diverarm.xml" />
+  <Item file="%ModDir%/Items/securityarm.xml" />
   <Item file="%ModDir%/Items/armlight.xml" />
   <Item file="%ModDir%/Items/eyes.xml" />
   <Item file="%ModDir%/Items/legs.xml" />

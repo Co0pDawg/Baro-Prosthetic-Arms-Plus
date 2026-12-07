@@ -7,7 +7,7 @@ The first release of **Prosthetics Plus**, for Barotrauma 1.15.34.1 with the Hom
 ### The bundle
 
 - One package, `ProstheticsPlus`, named **Prosthetics Plus**: it will hold eyes and a leg as well as arms. While in development (not released) it was named **Prosthetic Arms Plus**, in a `ProstheticArmsPlus` folder, with the global table and log prefix `ProstheticArmsPlus`. Its filelist lists the old names **Prosthetic Arms Plus**, **Utility Arm Plus** and **Medic Arm** in `altnames`, so a local copy also answers to them and saves made with the old mods keep loading. Don't enable an old copy next to it.
-- One text file with both mods' texts, and one Lua start-up file (`Lua/Autorun/init.lua`) for the five Lua features, with one global table, `ProstheticsPlus`, and one log prefix, `[ProstheticsPlus]` (the tool wheel keeps `[ArmWheel]`). Each feature registers in the same game modes as before.
+- One text file with both mods' texts, and one Lua start-up file (`Lua/Autorun/init.lua`) for the six Lua features, with one global table, `ProstheticsPlus`, and one log prefix, `[ProstheticsPlus]` (the tool wheel keeps `[ArmWheel]`). Each feature registers in the same game modes as before.
 - One test command for the Lua (`lua tests/run_tests.lua`), one checker for the whole package (`python tests/check_xml.py`) and one unit-test command for it, with every test of both mods kept, plus checks for the bundle (the old names, the registered files, no id or text key defined twice) and a test that keeps the shared `armwheel.lua` unchanged.
 
 ### Utility Arm
@@ -40,6 +40,13 @@ The first release of **Prosthetics Plus**, for Barotrauma 1.15.34.1 with the Hom
 - **Forearm cut at the wrist.** The worn forearm is the top 54 rows of the DLC harpoon arm's 73-row forearm sprite (`sourcerect` `321,99,21,54`, `origin` `0.48,0.54`, the same top position on the limb), so it ends just below the wrist band: the full sprite's rounded end covered the whole hand. Not run in game yet.
 - With Mining Sonar Plus enabled, the arm's sonar is that mod's handheld sonar.
 - **Automatic hand** leaves the tool out when another mod's pickup retry has already put the item in your hands (works alongside another mod that retries pickups).
+
+### Security Arm
+
+- **Security Arm**, a new arm prosthetic with the Medic Arm's look (the DLC arm blade's arm and hand), tinted pale red: bare hand, a stun baton (`securityarm_stunbaton`, a variant of the vanilla stun baton, one-handed, with its battery slot and the arm light's glow) and the arm flashlight. It has the arm light, automatic hand and the tool wheel.
+- **Weapon mount** (needs Lua For Barotrauma, `Lua/mount.lua`): one slot of the arm's container takes one of the revolver, stun gun, machine pistol, alien pistol, Gloop Lobber, diving knife, Europan Handshake or ceremonial sword (each checked one-handed in the installed game), which becomes the arm's mode 3; the tool wheel shows it by its own name. Taking it out of the slot makes it an ordinary weapon again (its marks as the arm's tool are cleared before the arm rebuilds its tool list, so the arm never pulls it back); a mode change or automatic hand moving it to the hand is not an unmount. A second weapon is refused while the first is out in the hand. On a client the two built-in slots are hidden; a multiplayer client follows the server's tool list. An arm holding a weapon can't be put into a deconstructor or sold, and no weapon goes into an arm inside a deconstructor. Without LuaCs the container stays closed, so nothing can be mounted, and a weapon mounted before LuaCs was turned off stays mode 3 and can't be taken out until LuaCs is back on (nor is the arm kept from a deconstructor or a sale then). Any failure turns only the mount off, with one console line.
+- Made at a Descendant fabricator from 3 titanium-aluminium alloy, 2 steel and a stun baton (weapons 50, 20 s, no research), deconstructed into 2 titanium-aluminium alloy and 1 steel. No store sells it; its base price is 900. It never spawns as loot.
+- Not run in game. `tests/lua/security_arm.lua` runs the mount against a stand-in of the game's moves; `tests/checks/security_arm.py` checks the arm, its look, the mount's list and the baton against the installed game.
 
 ### Eyes and leg
 

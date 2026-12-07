@@ -1,5 +1,5 @@
 -- Tests for the bundle's start-up file (Lua/Autorun/init.lua): one suite of tests/run_tests.lua.
--- It loads the real init.lua, with all five features, in each game mode against stubs that let every
+-- It loads the real init.lua, with all six features, in each game mode against stubs that let every
 -- feature register, and checks which hooks and patches each mode gets (the matrix in init.lua's
 -- header). A hosted game is two of these: its own game is a multiplayer client, its server process a
 -- dedicated server. The stubs only record:
@@ -91,32 +91,39 @@ local MODES = {
 local WANT = {
     ["single player"] = {
         think = "ArmWheel.think,ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,"
-            .. "ProstheticsPlus.sawThink,ProstheticsPlus.think",
-        ["item.created"] = "ProstheticsPlus.itemCreated",
-        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.roundStart",
+            .. "ProstheticsPlus.mountThink,ProstheticsPlus.sawThink,ProstheticsPlus.think",
+        ["item.created"] = "ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated",
+        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart,ProstheticsPlus.roundStart",
         roundEnd = "ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,ProstheticsPlus.roundEnd",
         patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.freeHands,"
-            .. "ProstheticsPlus.picked",
+            .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,ProstheticsPlus.mountRemoved,"
+            .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSetModeAfter,ProstheticsPlus.mountSetModeBefore,"
+            .. "ProstheticsPlus.mountSlots,ProstheticsPlus.picked",
         receives = "",
         wheel_active = true,
         light_provider = true,
     },
     ["joined client (and a host's own game)"] = {
         think = "ArmWheel.think,ProstheticsPlus.armLightThink,ProstheticsPlus.sawThink",
-        ["item.created"] = "",
-        roundStart = "ProstheticsPlus.armLightRoundStart",
+        ["item.created"] = "ProstheticsPlus.mountItemCreated",
+        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart",
         roundEnd = "ProstheticsPlus.armLightRoundEnd",
-        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.freeHands",
+        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.freeHands,"
+            .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountListAfter,ProstheticsPlus.mountListBefore,"
+            .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSlots",
         receives = "ProstheticsPlus.armLight.state",
         wheel_active = true,
         light_provider = true,
     },
     ["dedicated server (and a host's server process)"] = {
-        think = "ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,ProstheticsPlus.think",
-        ["item.created"] = "ProstheticsPlus.itemCreated",
-        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.roundStart",
+        think = "ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,ProstheticsPlus.mountThink,"
+            .. "ProstheticsPlus.think",
+        ["item.created"] = "ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated",
+        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart,ProstheticsPlus.roundStart",
         roundEnd = "ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,ProstheticsPlus.roundEnd",
-        patches = "ProstheticsPlus.freeHands,ProstheticsPlus.picked",
+        patches = "ProstheticsPlus.freeHands,ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,"
+            .. "ProstheticsPlus.mountRemoved,ProstheticsPlus.mountSellable,ProstheticsPlus.mountSetModeAfter,"
+            .. "ProstheticsPlus.mountSetModeBefore,ProstheticsPlus.picked",
         receives = "ProstheticsPlus.armLight.set",
         wheel_active = nil,
         light_provider = nil,
@@ -171,6 +178,26 @@ test("a Lua reload registers nothing twice", function()
     local before = names(world.hooks.think) .. "|" .. names(world.patches)
     load_mod()
     eq("same hooks and patches", names(world.hooks.think) .. "|" .. names(world.patches), before)
+end)
+
+test("the weapon mount is on in every mode, with one line and no off line", function()
+    for _, mode in ipairs(MODES) do
+        reset_world(mode)
+        load_mod()
+        eq(mode.name .. ": mount on", ProstheticsPlus.Mount.enabled, true)
+        check(mode.name .. ": on line", logged("[ProstheticsPlus] weapon mount on"))
+        check(mode.name .. ": no off line", not logged("mount off"))
+    end
+end)
+
+test("the mount loads after auto hand and installs before the multiplayer-client return", function()
+    local source = assert(io.open(init_path, "r")):read("*a")
+    local hand = source:find('dofile(PAP.Path .. "/Lua/autohand.lua")', 1, true)
+    local mount = source:find('dofile(PAP.Path .. "/Lua/mount.lua")', 1, true)
+    local install = source:find("PAP.Mount.install(", 1, true)
+    local mp_return = source:find("if is_mp_client then", 1, true)
+    check("mount.lua after autohand.lua", hand ~= nil and mount ~= nil and mount > hand)
+    check("installed before the return", install ~= nil and mp_return ~= nil and install < mp_return)
 end)
 
 test("no old global or log prefix is left", function()

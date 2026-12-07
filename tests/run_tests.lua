@@ -6,11 +6,12 @@
 --   utility_arm  the upgrade step (Lua/core.lua) and auto hand (Lua/autohand.lua)
 --   medic_arm    saw surgery (Lua/saw.lua) and the tool wheel (Lua/armwheel.lua)
 --   arm_light    the arm light (Lua/armlight.lua): the switch, the beams, the battery, multiplayer
+--   security_arm the Security Arm's weapon mount (Lua/mount.lua) and how the other modules treat it
 --   bundle       the start-up file: what each game mode registers, and armwheel.lua unchanged
 
 local script_dir = (arg and arg[0] or ""):match("^(.*)[/\\][^/\\]*$") or "."
 local mod_dir = script_dir .. "/../ProstheticsPlus"
-local SUITES = { "utility_arm", "medic_arm", "arm_light", "bundle" }
+local SUITES = { "utility_arm", "medic_arm", "arm_light", "security_arm", "bundle" }
 
 local real_print = print
 local original_globals = {}

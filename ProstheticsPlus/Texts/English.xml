@@ -50,6 +50,12 @@
   <armwheel.diverarmprosthetic.mode4>Flashlight</armwheel.diverarmprosthetic.mode4>
   <entityname.armflashlight>Arm Flashlight</entityname.armflashlight>
   <entitydescription.armflashlight>The built-in flashlight of a prosthetic arm. Holds a battery cell, which also powers the lights on the arm's other tools.</entitydescription.armflashlight>
+  <entityname.securityarmprosthetic>Security Arm Prosthetic</entityname.securityarmprosthetic>
+  <entitydescription.securityarmprosthetic>An arm prosthetic with a built in stun baton and flashlight, and a mount for one one-handed weapon, which becomes another mode of the arm.</entitydescription.securityarmprosthetic>
+  <entityname.securityarm_stunbaton>Security Arm (Stun Baton)</entityname.securityarm_stunbaton>
+  <entitydescription.securityarm_stunbaton>The built-in stun baton of a security arm prosthetic. Runs on a battery cell.</entitydescription.securityarm_stunbaton>
+  <armwheel.securityarmprosthetic.mode1>Stun Baton</armwheel.securityarmprosthetic.mode1>
+  <armwheel.securityarmprosthetic.mode2>Flashlight</armwheel.securityarmprosthetic.mode2>
   <prostheticsplus.light.nobattery>no battery</prostheticsplus.light.nobattery>
   <entityname.thermallighteyes>Ocular Thermal Illuminators</entityname.thermallighteyes>
   <entitydescription.thermallighteyes>Eye prosthetics with thermal vision and a built in flashlight: hold the aim key to light the beam. Made from flashlight eyes and thermal eyes.</entitydescription.thermallighteyes>

@@ -1,5 +1,5 @@
 -- Prosthetics Plus auto hand: when the wearer of one of the package's arms (AH.ARM_TOOLS: the
--- utility arms, the medic arms and the Diver's Arm) picks something up that needs the arm's hand
+-- utility arms, the medic arms, the Diver's Arm and the Security Arm) picks something up that needs the arm's hand
 -- while one of the arm's tools is in it, the tool is stowed so the pickup works, and it goes back to
 -- the hand once that hand is free again. Loaded by Lua/Autorun/init.lua after Lua/core.lua (it uses
 -- UAP.ALL_TOOLS, UAP.identifier_of, UAP.to_array, UAP.swappable_of and UAP.SIDES); its state is
@@ -37,7 +37,8 @@ UAP.AutoHand = AH
 -- (SwappableProsthetic.cs:248-253, Item.cs:358), and IsStuckInHandSlot is any held item that cannot
 -- be unheld (Item.cs:1312), an arm blade's blade too. The advanced arm's scanner is a component of
 -- the arm, never in a hand, so it is no tool here. Every arm ends with the shared armflashlight
--- (Items/armlight.xml), so that identifier is a tool of each of them.
+-- (Items/armlight.xml), so that identifier is a tool of each of them. A weapon mounted on a Security
+-- Arm (Lua/mount.lua) is that arm's tool too, though not listed here: AH.is_arm_tool asks the mount.
 AH.ARM_TOOLS = {
     utilityarmprosthetic = UAP.ALL_TOOLS,
     utilityarmprosthetic_damaged = UAP.ALL_TOOLS,
@@ -46,6 +47,7 @@ AH.ARM_TOOLS = {
         "medicarm_bonesaw", "medicarm_advancedsyringegun", "medicarm_pouch", "armflashlight",
     },
     diverarmprosthetic = { "diverarm_harpoongun", "diverarm_knife", "diverarm_sonar", "armflashlight" },
+    securityarmprosthetic = { "securityarm_stunbaton", "armflashlight" },
 }
 AH.CHECK_INTERVAL = 0.25 -- seconds between switch-back checks
 AH.PUT_TRIES = 3 -- failed attempts to put a tool back before the switch-back is given up
@@ -68,6 +70,15 @@ function AH.is_own_tool(arm, item)
         if tool == identifier then return true end
     end
     return false
+end
+
+-- True when `item` is one of `arm`'s tools: its own, or the weapon mounted on it (Mount.is_mounted,
+-- false while the mount is off or not loaded). Auto hand stows and returns a mounted weapon as it does
+-- the arm's own tools, always into and out of its own arm.
+function AH.is_arm_tool(arm, item)
+    if AH.is_own_tool(arm, item) then return true end
+    local mount = UAP.Mount
+    return mount ~= nil and mount.is_mounted ~= nil and mount.is_mounted(arm, item) == true
 end
 
 function AH.reset()
@@ -125,7 +136,7 @@ local function item_slots(item)
 end
 
 -- The arms of AH.ARM_TOOLS a character wears, one entry per arm: { character, character_id, arm,
--- arm_id, side, tool } where tool is one of that arm's own tools in the arm's own hand, or nil.
+-- arm_id, side, tool } where tool is one of that arm's tools (AH.is_arm_tool) in the arm's own hand, or nil.
 function AH.worn_arms(character)
     local inventory = character.Inventory
     local out = {}
@@ -133,7 +144,7 @@ function AH.worn_arms(character)
         local arm = inventory.GetItemInLimbSlot(InvSlotType[side.prosthetic])
         if arm ~= nil and AH.tools_of(arm) ~= nil then
             local tool = inventory.GetItemInLimbSlot(InvSlotType[side.hand])
-            if not AH.is_own_tool(arm, tool) then tool = nil end
+            if not AH.is_arm_tool(arm, tool) then tool = nil end
             out[#out + 1] = {
                 character = character,
                 character_id = character.ID,
@@ -227,11 +238,18 @@ function AH.try_switch_back(entry)
     local arm = inventory.GetItemInLimbSlot(InvSlotType[entry.side.prosthetic])
     if arm == nil or arm.ID ~= entry.arm_id then return "forget" end
     local in_hand = inventory.GetItemInLimbSlot(InvSlotType[entry.side.hand])
-    if in_hand ~= nil and AH.is_own_tool(arm, in_hand) then return "forget" end
+    if in_hand ~= nil and AH.is_arm_tool(arm, in_hand) then return "forget" end
     if not entry.arm.OwnInventory.Contains(entry.tool) then return "forget" end
+    if not AH.is_arm_tool(arm, entry.tool) then return "forget" end -- a weapon unmounted meanwhile
     if in_hand ~= nil then return "wait" end
     local index = inventory.FindLimbSlot(InvSlotType[entry.side.hand])
-    local put = inventory.TryPutItem(entry.tool, index, false, false, character, true, false, true, false, false)
+    local function put_back()
+        return inventory.TryPutItem(entry.tool, index, false, false, character, true, false, true, false, false)
+    end
+    -- The arm's own move: taking a mounted weapon out of the arm this way is not an unmount.
+    local mount = UAP.Mount
+    local put
+    if mount ~= nil and mount.arm_move ~= nil then put = mount.arm_move(arm, put_back) else put = put_back() end
     if put == true then return "done" end
     entry.put_tries = (entry.put_tries or 0) + 1
     if entry.put_tries < AH.PUT_TRIES then return "wait" end

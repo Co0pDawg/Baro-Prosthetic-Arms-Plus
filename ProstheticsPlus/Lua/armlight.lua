@@ -7,7 +7,8 @@
 -- which holds the battery and is a vanilla flashlight while it is in the hand; every other tool but the
 -- DLC's screwdriver and wrench carries a light, a LightComponent (identifier "armlightbeam") that is
 -- lit only when this script sets its IsOn: a beam along the aim on the aimed tools, a round glow on the
--- tools that swing or hang. "Beam" below means either.
+-- tools that swing or hang. "Beam" below means either. A weapon mounted on a Security Arm
+-- (Lua/mount.lua) is no tool of the arm here: no light is looked for on it, lit or drained for it.
 --
 -- "Light wanted": per worn arm, on or off, switched from the tool wheel's light slice (Lua/armwheel.lua
 -- light provider). Off by default and kept only in this script's memory, by arm, for the round: it is
@@ -65,6 +66,7 @@ AL.BEAM_TOOLS = {
     utilityarm_weldingtool = true, utilityarm_plasmacutter = true, utilityarm_crowbar = true,
     medicarm_bonesaw = true, medicarm_syringegun = true, medicarm_advancedsyringegun = true,
     medicarm_pouch = true, diverarm_harpoongun = true, diverarm_knife = true, diverarm_sonar = true,
+    securityarm_stunbaton = true,
 }
 -- Every tool identifier of every arm auto hand serves (AutoHand.ARM_TOOLS), built once at load.
 AL.PACKAGE_TOOLS = {}
@@ -144,14 +146,15 @@ local function held_tool(arm, worn)
     return held
 end
 
--- The arm's tools inside it (its own container), in slot order.
+-- The arm's own tools inside it (its own container), in slot order. A Security Arm's mounted weapon,
+-- in the slot after them, is not one.
 local function stowed_tools(arm)
     local out = {}
     local inventory = arm.OwnInventory
     if inventory == nil then return out end
     for i = 0, (tonumber(inventory.Capacity) or 0) - 1 do
         local item = inventory.GetItemAt(i)
-        if item ~= nil then out[#out + 1] = item end
+        if item ~= nil and UAP.AutoHand.is_own_tool(arm, item) then out[#out + 1] = item end
     end
     return out
 end
