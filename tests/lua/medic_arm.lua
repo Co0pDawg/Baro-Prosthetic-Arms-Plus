@@ -349,8 +349,9 @@ local function double_click()
     click(true)
 end
 
--- The utility arm's hooks and patches (upgrade step and auto hand), the arm light's hooks and the
--- weapon mount's hooks and patches (Lua/mount.lua), registered by the same init.lua.
+-- The utility arm's hooks and patches (upgrade step and auto hand), the arm light's hooks, the
+-- weapon mount's hooks and patches (Lua/mount.lua) and the arm in front's (Lua/armdepth.lua),
+-- registered by the same init.lua.
 local UTILITY_PART = {
     ["ProstheticsPlus.think"] = true, ["ProstheticsPlus.itemCreated"] = true,
     ["ProstheticsPlus.roundStart"] = true, ["ProstheticsPlus.roundEnd"] = true,
@@ -365,6 +366,9 @@ local UTILITY_PART = {
     ["ProstheticsPlus.mountSetModeBefore"] = true, ["ProstheticsPlus.mountSetModeAfter"] = true,
     ["ProstheticsPlus.mountListBefore"] = true, ["ProstheticsPlus.mountListAfter"] = true,
     ["ProstheticsPlus.mountSlots"] = true,
+    ["ProstheticsPlus.armDepthThink"] = true, ["ProstheticsPlus.armDepthRoundStart"] = true,
+    ["ProstheticsPlus.armDepthRoundEnd"] = true, ["ProstheticsPlus.armDepthStop"] = true,
+    ["ProstheticsPlus.armDepthHeld"] = true,
 }
 
 local function hook_count(event)

@@ -1,7 +1,7 @@
 [h1]Prosthetics Plus[/h1]
 [b]This mod was "Utility Arm Plus" and "Medic Arm".[/b] It is both in one: don't enable an old copy of either next to it.
 
-More and better prosthetics for the [b]Home & Harbor[/b] DLC: two more tools for the Utility Arm, four new arms, a flashlight on every arm, new eyes, a scooter leg and a tool wheel.
+More and better prosthetics for the [b]Home & Harbor[/b] DLC: two more Utility Arm tools, four new arms, a flashlight on every arm, new eyes, a scooter leg and a tool wheel.
 
 [h2]The arms[/h2]
 [list]
@@ -11,7 +11,7 @@ More and better prosthetics for the [b]Home & Harbor[/b] DLC: two more tools for
 [*][b]Diver's Arm[/b] (new): bare hand, [b]harpoon gun[/b] (the DLC harpoon arm's own gun), [b]diving knife[/b], [b]handheld sonar[/b] (needs a battery cell), [b]flashlight[/b]. The DLC Harpoon Gun Arm's look, tinted pale teal. Regular fabricator: Harpoon Gun Arm, diving knife, handheld sonar, no research. With Mining Sonar Plus on, its sonar is that mod's.
 [*][b]Security Arm[/b] (new): bare hand, [b]stun baton[/b] (needs a battery cell), [b]flashlight[/b], and with Lua For Barotrauma a [b]weapon mount[/b]: a revolver, stun gun, machine pistol, alien pistol, Gloop Lobber, diving knife, Europan Handshake or ceremonial sword in its one slot becomes its last mode. Medic Arm look, tinted pale red. Descendant fabricator, weapons 50: 3 titanium-aluminium alloy, 2 steel, a stun baton.
 [*][b]Flashlight mode[/b]: every arm's last own tool is a flashlight. Drag a battery cell onto it; it lights and drains like a vanilla one.
-[*]Switch modes with the arm's mode keys, as in the DLC (previous/next fire mode, one key per arm). An arm's tools can't be dropped or sold.
+[*]Switch modes with the mode keys, as in the DLC (previous/next fire mode, one per arm). An arm's tools can't be dropped or sold.
 [/list]
 
 [h2]Eyes and leg (no Lua needed)[/h2]
@@ -26,20 +26,21 @@ More and better prosthetics for the [b]Home & Harbor[/b] DLC: two more tools for
 [list]
 [*][b]Old utility arms upgraded[/b]: arms in your save get their new tools (the flashlight too) seconds after loading, even with a tool out.
 [*][b]Arm light[/b]: the wheel's light slice lights the tool in the arm's hand, on its flashlight's battery. Aimed tools shine a beam where they point (60% of a flashlight's range); tools that swing or hang (crowbar, saw, pouch, knife, sonar, baton) glow instead. No light in the bare hand, screwdriver, wrench or a mounted weapon.
-[*][b]Automatic hand[/b] (every arm of the mod): picking up something that needs the arm's hand (a crate, a diving suit carried in both hands) stows the tool, and it comes back when that hand is free. Items dragged onto a held tool that takes them (medicine, syringes, spears, batteries) still go into it.
+[*][b]Automatic hand[/b] (every arm of the mod): picking up something that needs the arm's hand (a crate, a diving suit carried in both hands) stows the tool until that hand is free. Items dragged onto a held tool that takes them (medicine, syringes, spears, batteries) still go in.
 [*][b]Surgery with the medic arm's saw[/b]: with the health window open, double-click the saw in the arm's hand slot to apply it like a vanilla bone saw.
-[*][b]Tool wheel[/b]: tap an arm's mode key to cycle (on release), hold it for a wheel around the cursor to pick any mode. Drawn in the game's style from your install: the sonar ring, each tool's icon, the highlighted tool's name in the middle. Works for every multi-mode arm, the arm blade and other mods' too.
+[*][b]Tool wheel[/b]: tap an arm's mode key to cycle (on release), hold it for a wheel around the cursor to pick any mode. Drawn in the game's style from your install (sonar ring, tool icons, the highlighted tool's name in the middle). Works for every multi-mode arm, the arm blade and other mods' too.
+[*][b]Arm in front[/b]: wearing an arm prosthetic, the arm nearer you and its tool are drawn in front whichever way you face.
 [/list]
 
 [h2]Requirements[/h2]
 [list]
-[*]Barotrauma 1.15.34.1 with the [b]Home & Harbor[/b] DLC. It uses the DLC's art from your install.
+[*]Barotrauma 1.15.34.1 with the [b]Home & Harbor[/b] DLC, whose art it uses from your install.
 [*]Optional: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=2559634234]Lua For Barotrauma[/url] (LuaCs), Lua only ("Enable CSharp" can stay off), for the features above. Without it the rest works: new utility arms still have all seven modes, the flashlight mode works, surgery needs a vanilla bone saw, the mode keys cycle as usual. A weapon already mounted stays a mode and can't be taken out until it is back.
 [/list]
 
 [h2]Compatibility[/h2]
 [list]
-[*]Item ids are unchanged from Utility Arm Plus and Medic Arm, so saves made with them keep their arms.
+[*]Item ids are unchanged, so saves made with Utility Arm Plus and Medic Arm keep their arms.
 [*]Only the Utility Arm part overrides game items (utilityarmprosthetic and its description, and the DLC welding tool, for its beam). Another mod overriding them conflicts; the mod higher in the list wins. Otherwise any load order works.
 [*]The other arms, the eyes and the leg are new items and override nothing, so they work next to the arm blade and other mods.
 [*]Automatic hand stows only the arm in the way; an arm blade, or the other arm when the item doesn't need that hand, keeps its tool out.
@@ -49,9 +50,9 @@ More and better prosthetics for the [b]Home & Harbor[/b] DLC: two more tools for
 [h2]Multiplayer[/h2]
 [list]
 [*]The server and every player need the mod; the game offers it when you join.
-[*]Old utility arms are upgraded by the server, and automatic hand pickups from the floor run there: that needs LuaCs on the server. Dragging an item onto the hand slot stows the tool in single player only.
-[*]Saw surgery and the tool wheel run on each player's own game; the server needs no Lua for them.
-[*]The arm light and the weapon mount need LuaCs on the server and on the player's game (the wheel sends the light switch). Neither tried in multiplayer yet.
+[*]The server upgrades old utility arms and runs automatic hand pickups from the floor, so it needs LuaCs. Dragging an item onto the hand slot stows the tool in single player only.
+[*]Saw surgery, the tool wheel and the arm in front run on each player's own game; the server needs no Lua for them.
+[*]The arm light and the weapon mount need LuaCs on the server and on the player's game (the wheel sends the light switch).
 [/list]
 
 [h2]Removing the mod[/h2]
@@ -59,9 +60,9 @@ Empty the plasma cutter's tank and the flashlights' batteries first, or they are
 
 [h2]Known issues[/h2]
 [list]
-[*]The Utility Arm part was played through in single player on 1.15.34.1. The Medic Arm was run in game once (the saw's placement is now fixed); the Advanced Medic Arm, its always-on scanner, the forearm-mounted syringe guns, automatic hand on the medic arms, most of the Diver's Arm, the Security Arm, the eyes and the leg are untested. Of the arm light, the switch and beams were used once in single player; the flashlight mode and glow are untested. The first tool wheel worked once in single player; this redrawn one is untested. After updating the mod, restart the game, or the wheel shows the tools' long names. Multiplayer has not been played yet.
-[*]Save while carrying something that made an arm stow its tool, and the tool stays stowed after loading: pick its mode again.
-[*]With two of the mod's arms holding tools, dragging a one-handed item can stow both; the unneeded one comes back a moment later.
+[*]The Utility Arm part was played through in single player on 1.15.34.1. The Medic Arm was run in game once (the saw's placement is now fixed); the Advanced Medic Arm, its always-on scanner, the forearm-mounted syringe guns, automatic hand on the medic arms, most of the Diver's Arm, the Security Arm, the eyes, the leg and the arm in front are untested. The arm light's switch and beams were used once in single player; its flashlight mode and glow are untested. The first tool wheel worked once in single player; this redrawn one is untested. After updating the mod, restart the game, or the wheel shows the tools' long names. Multiplayer has not been played yet.
+[*]A tool stowed for something carried when you saved stays stowed after loading: pick its mode again.
+[*]With two of the mod's arms holding tools, dragging a one-handed item can stow both; the unneeded one returns a moment later.
 [/list]
 
 [h2]Source[/h2]

@@ -1,12 +1,14 @@
-"""Tests for the bundle: tests/check_xml.py's bundle checks and the shared armwheel.lua.
+"""Tests for the bundle: tests/check_xml.py's bundle checks, the shared armwheel.lua and the
+game method the arm in front (Lua/armdepth.lua) patches.
 
 Run from the repo root with ``python -m unittest discover -s tests -p "test_*.py"``
-(or pytest, or ``python tests/test_bundle.py``). The last test checks the real package
-against the installed game and is skipped when the game is not installed.
+(or pytest, or ``python tests/test_bundle.py``). The tests against the installed game are
+skipped when the game is not installed.
 """
 
 import hashlib
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -29,6 +31,10 @@ ARMWHEEL_SHA256 = "95ea51c44875dad336efff3ff47b8a4cee4285c6d929cd87066ee67b15e29
 # The previous version, kept byte for byte for the load-order tests (tests/lua/medic_arm.lua).
 ARMWHEEL_V2_SHA256 = "e2506db8099205e42754181777ded8d32218fa4b84fc4f01f40692151ed5718f"
 GAME_DIR = Path(os.environ.get("BAROTRAUMA_DIR", check_xml.DEFAULT_GAME_DIR))
+# The compiled name of Item.Draw's local function GetHeldItemDepth (client Item.cs:501), which
+# Lua/armdepth.lua patches by name; a game build that changes Item.cs can rename it.
+ARMDEPTH = PACKAGE / "Lua" / "armdepth.lua"
+HELD_METHOD = re.compile(r'^AD\.HELD_METHOD = "([^"]+)"$', re.MULTILINE)
 
 ALT = ' altnames="Prosthetic Arms Plus, Utility Arm Plus, Medic Arm"'
 FILES = (
@@ -64,6 +70,28 @@ class ArmWheelTest(unittest.TestCase):
         """The load-order tests' version 2 is the shipped version 2, byte for byte."""
         data = (REPO / "tests" / "lua" / "armwheel_v2.lua").read_bytes()
         assert hashlib.sha256(data).hexdigest() == ARMWHEEL_V2_SHA256
+
+
+class ArmDepthMethodTest(unittest.TestCase):
+    """The arm in front names the held-item method once, in its compiled form."""
+
+    def test_held_method_is_named_once(self) -> None:
+        """One AD.HELD_METHOD line, naming Item.Draw's local function."""
+        names = HELD_METHOD.findall(ARMDEPTH.read_text(encoding="utf-8"))
+        assert names == ["<Draw>g__GetHeldItemDepth|50_3"], names
+
+
+@unittest.skipUnless((GAME_DIR / "Barotrauma.dll").is_file(), "Barotrauma is not installed")
+class InstalledArmDepthMethodTest(unittest.TestCase):
+    """The installed game has the method the arm in front patches."""
+
+    def test_installed_game_has_the_held_method(self) -> None:
+        """The name is in the game's metadata string heap, whole (null on both sides)."""
+        name = HELD_METHOD.findall(ARMDEPTH.read_text(encoding="utf-8"))[0]
+        data = (GAME_DIR / "Barotrauma.dll").read_bytes()
+        assert b"\x00" + name.encode("utf-8") + b"\x00" in data, name
+        renamed = name.replace("|50_3", "|50_9")  # the check bites on another build's name
+        assert b"\x00" + renamed.encode("utf-8") + b"\x00" not in data, renamed
 
 
 class BundleTest(unittest.TestCase):

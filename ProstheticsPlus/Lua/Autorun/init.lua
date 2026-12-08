@@ -1,6 +1,7 @@
 -- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams and the texts are
--- XML. This one start-up file loads six Lua features; without LuaCs the rest of the mod works (the
--- flashlight mode too; the beams stay off; the Security Arm's weapon mount stays closed):
+-- XML. This one start-up file loads seven Lua features; without LuaCs the rest of the mod works (the
+-- flashlight mode too; the beams stay off; the Security Arm's weapon mount stays closed; a prosthetic arm
+-- is drawn as the game draws it):
 --   * the upgrade step (Lua/core.lua): utility arms saved with fewer tools get the missing ones (the
 --     plasma cutter, crowbar and flashlight; new arms get all six tools from the XML);
 --   * auto hand (Lua/autohand.lua): picking up something that needs the hand of one of the package's
@@ -12,7 +13,9 @@
 --   * the tool wheel (Lua/armwheel.lua, shared unchanged with other arm mods, global ArmWheel): hold
 --     an arm's mode key to pick a mode;
 --   * the arm light (Lua/armlight.lua): the wheel's light slice switches the beam on the arm's tool in
---     hand, fed by the battery in the arm's flashlight.
+--     hand, fed by the battery in the arm's flashlight;
+--   * the arm in front (Lua/armdepth.lua): a character wearing an arm prosthetic has the arm on the
+--     viewer's side drawn in front of the body whichever way it faces, held items with it.
 --
 -- Lua/Autorun (STANDARDS.md): runs only while the mod is enabled. CLIENT is true in single player and
 -- on a multiplayer client, false on a dedicated server; a hosted game is a multiplayer client of its
@@ -30,14 +33,16 @@
 --   tool wheel                       yes            yes            no                game (client)
 --   arm light: beams, drain, switch  yes            no             yes (net message) server process
 --   arm light: wheel slice           yes (direct)   yes (message)  no                game (client)
+--   arm in front                     yes            yes            no                game (client)
 --
--- Order: the five scripts only define functions while they load (core, auto hand, mount, saw, arm
--- light; nothing calls the game). Then the features register: auto hand, the mount, saw surgery, the
--- tool wheel and the arm light (after the wheel, whose light provider it registers), whose installs are
--- wrapped and never raise; then the multiplayer-client return; then the upgrade step's own hooks.
+-- Order: the six scripts only define functions while they load (core, auto hand, mount, saw, arm
+-- light, arm in front; nothing calls the game). Then the features register: auto hand, the mount, saw
+-- surgery, the tool wheel, the arm light (after the wheel, whose light provider it registers) and the
+-- arm in front, whose installs are wrapped and never raise; then the multiplayer-client return; then the
+-- upgrade step's own hooks.
 -- Those Hook.Add calls are not wrapped, so they come last: a failure there cannot keep the client-side
--- features from loading, and a joined client reaches the mount, the saw, the wheel and the arm light's
--- slice before the return (tests/lua/bundle.lua checks both).
+-- features from loading, and a joined client reaches the mount, the saw, the wheel, the arm light's
+-- slice and the arm in front before the return (tests/lua/bundle.lua checks both).
 
 ProstheticsPlus = {}
 ProstheticsPlus.Path = ...
@@ -54,6 +59,7 @@ dofile(PAP.Path .. "/Lua/autohand.lua")
 dofile(PAP.Path .. "/Lua/mount.lua")
 dofile(PAP.Path .. "/Lua/saw.lua")
 dofile(PAP.Path .. "/Lua/armlight.lua")
+dofile(PAP.Path .. "/Lua/armdepth.lua")
 
 PAP.reset_state()
 
@@ -80,6 +86,10 @@ end
 -- The arm light: its think and switch where the game is authoritative (single player, a server
 -- process), its wheel slice on a client (single player, a multiplayer client).
 PAP.ArmLight.install(is_mp_client ~= true, CLIENT == true)
+
+-- The arm in front: drawing state, so client-side only (single player, a multiplayer client, a host's
+-- own game); a dedicated server registers nothing.
+PAP.ArmDepth.install(CLIENT == true)
 
 if is_mp_client then
     PAP.Log("loaded (v" .. PAP.VERSION .. ", multiplayer client): the server upgrades the arms.")

@@ -1,5 +1,5 @@
 -- Tests for the bundle's start-up file (Lua/Autorun/init.lua): one suite of tests/run_tests.lua.
--- It loads the real init.lua, with all six features, in each game mode against stubs that let every
+-- It loads the real init.lua, with all seven features, in each game mode against stubs that let every
 -- feature register, and checks which hooks and patches each mode gets (the matrix in init.lua's
 -- header). A hosted game is two of these: its own game is a multiplayer client, its server process a
 -- dedicated server. The stubs only record:
@@ -9,6 +9,7 @@
 --     MakeMethodAccessible, CreateEnumTable, CreateStatic); nothing is checked about them here.
 --   * Game.RoundStarted is false, so the upgrade step's load-time scan does not run.
 --   * Networking.Receive(name, fn) records the message name (the arm light's switch and answer).
+--   * Character.CharacterList is empty (the arm in front's load-time pass finds nobody).
 
 local mod_dir = assert((...), "run through tests/run_tests.lua")
 local init_path = mod_dir .. "/Lua/Autorun/init.lua"
@@ -49,6 +50,7 @@ local function reset_world(mode)
         Patch = function(identifier) world.patches[identifier] = true end,
     }
     Networking = { Receive = function(name) world.receives[name] = true end }
+    Character = { CharacterList = {} }
     LuaUserData = {
         RegisterType = function(name) return { descriptor = name } end,
         MakeFieldAccessible = function() end,
@@ -90,12 +92,15 @@ local MODES = {
 -- What each mode registers (init.lua's matrix), by event and identifier.
 local WANT = {
     ["single player"] = {
-        think = "ArmWheel.think,ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,"
+        think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,"
             .. "ProstheticsPlus.mountThink,ProstheticsPlus.sawThink,ProstheticsPlus.think",
         ["item.created"] = "ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated",
-        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart,ProstheticsPlus.roundStart",
-        roundEnd = "ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,ProstheticsPlus.roundEnd",
-        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.freeHands,"
+        roundStart = "ProstheticsPlus.armDepthRoundStart,ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart,"
+            .. "ProstheticsPlus.roundStart",
+        roundEnd = "ProstheticsPlus.armDepthRoundEnd,ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,"
+            .. "ProstheticsPlus.roundEnd",
+        stop = "ProstheticsPlus.armDepthStop",
+        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld,ProstheticsPlus.freeHands,"
             .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,ProstheticsPlus.mountRemoved,"
             .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSetModeAfter,ProstheticsPlus.mountSetModeBefore,"
             .. "ProstheticsPlus.mountSlots,ProstheticsPlus.picked",
@@ -104,11 +109,12 @@ local WANT = {
         light_provider = true,
     },
     ["joined client (and a host's own game)"] = {
-        think = "ArmWheel.think,ProstheticsPlus.armLightThink,ProstheticsPlus.sawThink",
+        think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.sawThink",
         ["item.created"] = "ProstheticsPlus.mountItemCreated",
-        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart",
-        roundEnd = "ProstheticsPlus.armLightRoundEnd",
-        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.freeHands,"
+        roundStart = "ProstheticsPlus.armDepthRoundStart,ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart",
+        roundEnd = "ProstheticsPlus.armDepthRoundEnd,ProstheticsPlus.armLightRoundEnd",
+        stop = "ProstheticsPlus.armDepthStop",
+        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld,ProstheticsPlus.freeHands,"
             .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountListAfter,ProstheticsPlus.mountListBefore,"
             .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSlots",
         receives = "ProstheticsPlus.armLight.state",
@@ -121,6 +127,7 @@ local WANT = {
         ["item.created"] = "ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated",
         roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart,ProstheticsPlus.roundStart",
         roundEnd = "ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,ProstheticsPlus.roundEnd",
+        stop = "",
         patches = "ProstheticsPlus.freeHands,ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,"
             .. "ProstheticsPlus.mountRemoved,ProstheticsPlus.mountSellable,ProstheticsPlus.mountSetModeAfter,"
             .. "ProstheticsPlus.mountSetModeBefore,ProstheticsPlus.picked",
@@ -138,7 +145,7 @@ for _, mode in ipairs(MODES) do
         reset_world(mode)
         load_mod()
         local want = WANT[mode.name]
-        for _, event in ipairs({ "think", "item.created", "roundStart", "roundEnd" }) do
+        for _, event in ipairs({ "think", "item.created", "roundStart", "roundEnd", "stop" }) do
             eq(event .. " hooks", names(world.hooks[event]), want[event])
         end
         eq("patches", names(world.patches), want.patches)
@@ -147,6 +154,9 @@ for _, mode in ipairs(MODES) do
         eq("the arm light's provider", ArmWheel and ArmWheel.light_providers.ProstheticsPlus ~= nil, want.light_provider)
         eq("the arm light is on", ProstheticsPlus.ArmLight.enabled, true)
         check("no arm light off line", not logged("arm light off"))
+        eq("the arm in front: on a client only", ProstheticsPlus.ArmDepth.enabled, mode.client)
+        check("its on line on a client only", logged("[ProstheticsPlus] arm depth on") == mode.client)
+        check("no arm depth off line", not logged("arm depth off"))
         eq("one global table", type(ProstheticsPlus), "table")
         eq("one version", ProstheticsPlus.VERSION, "1.0.0")
         check("saw line", logged(mode.client and "[ProstheticsPlus] arm saw surgery on (v1.0.0)"
@@ -188,6 +198,16 @@ test("the weapon mount is on in every mode, with one line and no off line", func
         check(mode.name .. ": on line", logged("[ProstheticsPlus] weapon mount on"))
         check(mode.name .. ": no off line", not logged("mount off"))
     end
+end)
+
+test("the arm in front loads after core and installs before the multiplayer-client return", function()
+    local source = assert(io.open(init_path, "r")):read("*a")
+    local core = source:find('dofile(PAP.Path .. "/Lua/core.lua")', 1, true)
+    local depth = source:find('dofile(PAP.Path .. "/Lua/armdepth.lua")', 1, true)
+    local install = source:find("PAP.ArmDepth.install(CLIENT == true)", 1, true)
+    local mp_return = source:find("if is_mp_client then", 1, true)
+    check("armdepth.lua after core.lua", core ~= nil and depth ~= nil and depth > core)
+    check("installed before the return", install ~= nil and mp_return ~= nil and install < mp_return)
 end)
 
 test("the mount loads after auto hand and installs before the multiplayer-client return", function()
