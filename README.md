@@ -6,7 +6,7 @@ A Barotrauma mod for the Home & Harbor DLC's arm prosthetics:
 
 - the DLC's **Utility Arm** gets three more tools, a **plasma cutter**, a **crowbar** and a **flashlight**;
 - a new **Medic Arm**, with a **bone saw**, a **syringe gun** and a **medicine pouch**, and the **Advanced Medic Arm**, made from a Medic Arm and an advanced syringe gun, with the advanced syringe gun instead;
-- a new **Diver's Arm**, made from the DLC's Harpoon Gun Arm, a diving knife and a handheld sonar: the harpoon arm with a hand, and a **harpoon gun**, a **diving knife** and a **handheld sonar**;
+- a new **Diver's Arm**, made from the DLC's Harpoon Gun Arm, a diving knife and a handheld sonar: the harpoon arm with a hand, and a **harpoon gun**, a **diving knife** and a **wrist-mounted sonar**;
 - a new **Security Arm**, with a **stun baton** and, with LuaCs, a [mount for one one-handed weapon](#the-weapon-mount) that becomes its last mode;
 - two new eye prosthetics, the [Ocular Thermal Illuminators](#ocular-thermal-illuminators) (the DLC's flashlight eyes and thermal eyes in one) and the [Ocular Medical Scanners](#ocular-medical-scanners) (a health scanner in the eye slot), and a new leg, the [Cybernetic Descendant Scooter Leg](#cybernetic-descendant-scooter-leg) (the DLC's Descendant leg with the scooter leg's motor);
 - every arm of the mod has a [flashlight mode](#arm-light) as its last mode (on the Security Arm, the last before a mounted weapon): a flashlight in the arm's hand that holds a battery;
@@ -21,7 +21,7 @@ A Barotrauma mod for the Home & Harbor DLC's arm prosthetics:
 | **Utility Arm** (the DLC's, changed by this mod) | 0 bare hand, 1 screwdriver, 2 wrench, 3 welding tool, 4 **plasma cutter**, 5 **crowbar**, 6 **flashlight** |
 | **Medic Arm** (new) | 0 bare hand, 1 **bone saw**, 2 **syringe gun**, 3 **medicine pouch**, 4 **flashlight** |
 | **Advanced Medic Arm** (new) | 0 bare hand, 1 **bone saw**, 2 **advanced syringe gun**, 3 **medicine pouch**, 4 **flashlight** |
-| **Diver's Arm** (new) | 0 bare hand, 1 **harpoon gun**, 2 **diving knife**, 3 **handheld sonar**, 4 **flashlight** |
+| **Diver's Arm** (new) | 0 bare hand, 1 **harpoon gun**, 2 **diving knife**, 3 **wrist sonar**, 4 **flashlight** |
 | **Security Arm** (new) | 0 bare hand, 1 **stun baton**, 2 **flashlight**, 3 **a mounted one-handed weapon** (with LuaCs, while one is mounted) |
 
 You switch modes with an arm's mode keys, as with the DLC arms: the previous and next fire mode keys, one key for each arm. With LuaCs you can also hold the key to pick a mode from the [tool wheel](#tool-wheel). An arm's tools are part of the arm: you can't drop or sell them, and they disappear if they ever end up outside the arm.
@@ -171,14 +171,14 @@ The saw stays in the arm's hand the whole time. Dragging the saw onto the limb s
 
 ## Diver's Arm
 
-The DLC's Harpoon Gun Arm, rebuilt with a working hand and two more tools. It looks like the DLC's harpoon arm with a pale teal tint, so you can tell the two apart, and its forearm is cut off just below the wrist band so the hand joins it there (the DLC forearm's rounded end would cover the hand). The DLC's harpoon arm is locked in gun mode and has no hand; the Diver's Arm has a bare hand and switches modes like the other arms.
+The DLC's Harpoon Gun Arm, rebuilt with a working hand and two more tools. It looks like the DLC's harpoon arm with a pale teal tint, so you can tell the two apart, and its forearm is cut off just below the wrist band so the hand joins it there (the DLC forearm's rounded end would cover the hand). The DLC's harpoon arm is locked in gun mode and has no hand; the Diver's Arm has a bare hand and switches modes like the other arms. Its inventory icon is the arm itself (its forearm, as worn), not the DLC arm's harpoon gun icon. The icon and the wrist sonar below are new and have not been run in game yet.
 
 | Mode | Tool |
 |---|---|
 | 0 | Bare hand |
 | 1 | **Harpoon gun**: the DLC harpoon arm's own one-handed gun, mounted the same way (the hand is hidden in this mode). It loads spears (up to 6) and fires as the DLC arm's gun does, with no weapons skill needed. |
 | 2 | **Diving knife**: a normal diving knife in the arm's hand, held exactly like the vanilla one. |
-| 3 | **Handheld sonar**: a vanilla handheld sonar in the arm's hand. While it is out you see its sonar display and can ping as with the vanilla one. It runs on a **battery cell**: drag one onto the held sonar to load it, as you would onto a held welding tool. |
+| 3 | **Wrist sonar**: a vanilla handheld sonar built into the wrist. The hand stays free and relaxed, not holding anything, and a small sonar is drawn lengthwise along the wrist. While this mode is on you see its sonar display and can ping as with the vanilla one. It runs on a **battery cell**: drag one onto the arm's hand slot (where the sonar's icon shows) to load it, as you would onto a held welding tool. Swimming, that hand paddles slowly, as with any held tool (the game slows a hand with an item in its slot). |
 | 4 | **Flashlight**: the [arm light](#arm-light)'s flashlight, in the arm's hand. It takes its own battery cell. |
 
 It has the [arm light](#arm-light), the [automatic hand](#automatic-hand) and the [tool wheel](#tool-wheel), like the other arms.
@@ -342,6 +342,7 @@ Every player needs the mod.
 - Only utility arms have an upgrade step: the medic arms, the Diver's Arm and the Security Arm were never released, so they have none. A Medic Arm from a test save made before the flashlight (three tools) gets no flashlight and no upgrade; a new arm is needed.
 - `armwheel.lua` is shared unchanged with other arm mods and must stay free of any arm's ids: its top comment is the contract they rely on (`ArmWheel.VERSION`, `ArmWheel.active`, `ArmWheel.request_mode`, `ArmWheel.release`, from version 3 `ArmWheel.add_light_provider` and `ArmWheel.light_providers`, and the `armwheel.<arm id>.mode<N>` text keys) and lists every piece of game art it draws. A test pins its SHA-256, so an accidental edit fails. `tests/lua/armwheel_v2.lua` is the previous version, byte for byte, for the load-order tests.
 - `pwsh tools/render_leg.ps1 -OutDir <folder>` draws the scooter leg as worn, 8 times its size, for the motor placements considered (A, B, C), facing right and left, from your install's DLC atlas, with the game's placement maths. Candidate B is the one in `Items/legs.xml`. Its image is not committed.
+- `pwsh tools/render_diver_sonar.ps1 -OutDir <folder>` draws the Diver's Arm's two icon candidates (the whole DLC forearm and the forearm cut at the wrist) as a slot shows them, and the worn arm in sonar mode, 8 times its size, facing right and left, for the wrist sonar placements considered (A along the wrist, B across it, C none), from your install's DLC and tools atlases, with the game's placement maths. The cut forearm icon and placement B are the ones in `Items/diverarm.xml`. Its image is not committed.
 - `pwsh tools/preview_wheel.ps1 -OutDir <folder>` draws offline previews of the wheel (the 5-mode Medic Arm and Advanced Medic Arm and an 8-mode arm, each with the light slice, highlighted and idle) from your install's art, with the same layout numbers as `armwheel.lua` (a test keeps the two in step). It is a development tool: not part of the mod, and its images are not committed.
 - Lua tests: `lua tests/run_tests.lua` (Lua 5.2+) runs every suite in `tests/lua/` (the utility arm, the medic arms, the arm light, the Security Arm's weapon mount, the arm in front, and the start-up file in each game mode) on the real Lua against stub game globals.
 - Lint: `luacheck ProstheticsPlus/Lua tests/run_tests.lua tests/lua` (config in `.luacheckrc`).

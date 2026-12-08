@@ -3,9 +3,15 @@
   <!--
     Diver's Arm. A new item (no override), built like medicarmprosthetic_advanced (Items/medicarm.xml) and looking
     like the Home & Harbor DLC's Harpoon Gun Arm, prostheticharpoongun (DLC Content/Items/Prosthetics/Prosthetics.xml:
-    605-636): its item sprite, inventory icon, Body and forearm Wearable sprite, tinted pale teal 165,215,205,255 so
-    it tells apart from the DLC arm and from the medic arms (pale green 185,225,195, pale blue 195,205,240).
+    605-636): its item sprite, Body and forearm Wearable sprite, tinted pale teal 165,215,205,255 so it tells apart
+    from the DLC arm and from the medic arms (pale green 185,225,195, pale blue 195,205,240).
     tests/check_xml.py pins those parts against the installed DLC arm.
+    Inventory icon: the arm itself, not the DLC arm's spear gun icon (InventoryIconAtlas.png sheet index 7,2): the
+    worn forearm as cut at the wrist (sourcerect 321,99,21,54 on the DLC atlas Prosthetics.png, origin 0.5,0.5),
+    in the arm's tint (InventoryIconColor). A slot draws an InventoryIcon centred on its origin and upright (the XML
+    Sprite constructor reads no rotation) at min((slot - 10) / width, (slot - 10) / height, 2) (client
+    Inventory.cs:1996-2034): 1.0 in a 64 px slot, against 0.74 for the whole 73-row forearm, which reads thinner.
+    tools/render_diver_sonar.ps1 draws both. tests/check_xml.py pins the rect on the installed DLC atlas.
     The forearm Wearable sprite is cut at the wrist: the top 54 rows of the DLC's 73-row forearm (sourcerect
     321,99,21,54 for 321,99,21,73), ending just below the wrist band, with origin 0.48,0.54 for the DLC's 0.48,0.4
     (the same top position on the limb: 0.54 x 54 and 0.4 x 73 are both 29 rows). The full sprite's rounded end
@@ -20,6 +26,20 @@
     metal, and of the DLC's two hand sprites this grey one matches it (the other, 124,147, belongs to the rusty
     crude forearm). The hand is drawn on the hand limb, so it sits where the medic arms' hand sits (TESTING.md).
     Mode 1 hides the hand as the DLC harpoon arm does (the 1x1 sprite); the gun is mounted the DLC arm's way.
+    Mode 3 is a wrist-mounted sonar: the bare hand shows, and a small copy of the handheld sonar's sprite (vanilla
+    Content/Items/Tools/tools.png 227,163,48,24) is drawn lengthwise along the wrist by a third sprite on each forearm
+    limb, shown only in mode 3, as the DLC arm blade draws its retracted blade on the forearm in its mode 0 (DLC
+    :254). Being a sprite of the arm on the forearm limb, it moves and turns with the forearm at every angle, and
+    facing left the game flips it and mirrors its origin as it does the forearm's (client Limb.cs
+    CalculateDrawParameters). It takes the forearm sprite's scale attributes (inheritscale, ignorelimbscale) at
+    scale 0.4: 17.5 forearm atlas pixels wide on the 21-wide forearm, less than half the held sonar.
+    Rotation 90 turns it lengthwise along the forearm, with origin 1.12,0.5 placing it over the wrist band (the
+    owner's choice from the render: placement A of tools/render_diver_sonar.ps1). It comes after the forearm
+    sprite, so it is drawn in front of it; the forearm hides other wearables, so it needs
+    canbehiddenbyotherwearables="false" (client Limb.cs:943, 1005); the hand (depthlimb the forearm) is drawn in
+    front of both. It takes the arm's tint like every sprite of the arm. The held sonar itself draws nothing
+    (diverarm_sonar below). Read from the source, not seen in game; tools/render_diver_sonar.ps1 draws it (A) beside
+    the other placement (B: no rotation, across the wrist band) and no device (C).
     Mode 4 is the arm flashlight (armflashlight, Items/armlight.xml), the package's shared last tool, which holds
     the battery; the arm has no light of its own, and its other tools carry the arm light (a beam on the harpoon
     gun, a glow on the knife and the sonar) fed by that battery (Lua/armlight.lua). Unreleased, so no saved arm lacks the flashlight and no upgrade step adds it.
@@ -34,7 +54,7 @@
   -->
   <Item identifier="diverarmprosthetic" category="Weapon,Diving" tags="smallitem,prosthetic,multimodeprosthetic,weapon" scale="0.55" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_heavy" InventoryIconColor="165,215,205,255" SpriteColor="165,215,205,255">
     <PreferredContainer primary="divingcab" secondary="armcab,outpostcrewcabinet" />
-    <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="7,2" />
+    <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" origin="0.5,0.5" />
     <Sprite name="Crude Harpoon Gun" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="64,360,182,27" origin="0.5,0.5" depth="0.6"/>
     <Body width="180" height="20" density="15" />
     <Price baseprice="1000" sold="false"/>
@@ -65,6 +85,10 @@
       <Sprite name="Diver's Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
         <Conditional mode="4" targetitemcomponent="SwappableProsthetic"/>
       </Sprite>
+      <!-- the wrist sonar on the forearm, shown in mode 3 -->
+      <Sprite name="Diver's Arm Wrist Sonar" texture="Content/Items/Tools/tools.png" sourcerect="227,163,48,24" limb="LeftForearm" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.4" rotation="90" origin="1.12,0.5" canbehiddenbyotherwearables="false">
+        <Conditional mode="3" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
       <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
     </Wearable>
     <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
@@ -83,6 +107,9 @@
       </Sprite>
       <Sprite name="Diver's Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
         <Conditional mode="4" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Wrist Sonar" texture="Content/Items/Tools/tools.png" sourcerect="227,163,48,24" limb="RightForearm" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.4" rotation="90" origin="1.12,0.5" canbehiddenbyotherwearables="false">
+        <Conditional mode="3" targetitemcomponent="SwappableProsthetic"/>
       </Sprite>
       <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
     </Wearable>
@@ -175,8 +202,24 @@
     It has no CustomInterface and is not selectable (characterusable="false"), so it never takes the arm's mode keys
     (client SwappableProsthetic.cs:78-86 yields them only to a selected item's CustomInterface with a fire-mode key).
     A variant inherits the active handheldsonar, so with Mining Sonar Plus on it gets that mod's sonar (README.md).
-    Only the slots change ("Any,RightHand,LeftHand" loses Any) and the grip moves one sprite pixel: vanilla's
-    handle1 -25,0 is one pixel past the 48 px sprite's left edge; -24,0 is on it (0.5 drawn px at scale 0.5).
+    Wrist-mounted: the sonar is drawn on the arm's forearm (the arm's mode 3 sprite above), so this item draws
+    nothing: its Sprite is the DLC's 1x1 transparent sprite, as the DLC hides its screwdriver and wrench (DLC :419,
+    438). Its InventoryIcon stays the handheld sonar's, so the hand slot and the tool wheel show the sonar. It keeps
+    its Body: a held item without one is not placed in the hand (Holdable.cs:723-731), and the arm light's glow
+    shines from the item's body while that body is enabled, not from its sprite (LightComponent.cs:445-451, client
+    LightComponent.cs:80-92), so the glow stays, now centred on the hand (handle1 0,0 puts the body centre on the
+    hand; vanilla's -25,0 would grip outside a 1x1 sprite).
+    No holding pose: a held item poses the arm only through holdpos and aimpos. With both 0,0 the item just follows
+    the hand (AnimController.cs DoHoldItem, the itemPos == 0 branch: no HandIK, the hand not disabled) and the aim
+    key never aims it (Holdable.cs:1723); controlpose, aimable and the aim angle act only while aiming, and the swing
+    only adds swingamount (0 by default) to holdpos (Holdable.cs:1778-1792). The vanilla sonar sets neither, so
+    holdpos="0,0" aimpos="0,0" pin it against a handheldsonar from another mod that would. The arm then hangs and
+    swings as the bare hand does on land; swimming, the game slows the stroke of any hand with an item in its hand
+    slot to a tenth (HumanoidAnimController.cs:1134, 1153), as with every held tool.
+    The sonar does not need the pose: it is used through its display, shown while it is equipped
+    (drawhudwhenequipped, CharacterHUD.cs:649-670), and in active mode it pings from its own update (Sonar.cs:195-224),
+    not from the aim or use keys (characterusable="false", Sonar.cs:289-292).
+    The slots lose Any ("Any,RightHand,LeftHand" becomes "RightHand,LeftHand").
     damagedbymonsters="false": the vanilla sonar (health 10) is removed when it breaks (its OnBroken Remove), and
     the arm spawns its tools once (SpawnWithIdOnce), so a broken sonar would leave the arm without one for good.
     The sonar's Body has no radius to zero.
@@ -189,7 +232,8 @@
       <Price/>
       <Upgrade/>
     </ClearAll>
-    <Holdable slots="RightHand,LeftHand" handle1="-24,0">
+    <Sprite texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1"/>
+    <Holdable slots="RightHand,LeftHand" handle1="0,0" holdpos="0,0" aimpos="0,0">
       <!-- the arm light's glow (Items/armlight.xml) -->
       <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
     </Holdable>

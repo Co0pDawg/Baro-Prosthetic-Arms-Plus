@@ -4,16 +4,26 @@ On the shared engine, with the medic arms' arm and tool rules (``checks/medic_ar
 the arm light (no light of its own, the shared flashlight as its last tool, the tools'
 beams) is checked by ``checks/arm_light.py``:
 
-* the arm (``diverarmprosthetic``) passes the medic arms' arm check (one ItemContainer
-  whose ``spawnwithid`` is its four tools in mode order, the shared ``armflashlight``
-  last, capacity 4, two Wearables with the forearm and one hand sprite per mode on
-  their own hand), with the hand hidden in mode 1 (the harpoon gun, as on the DLC arm)
-  and shown in modes 0, 2, 3 and 4; it has a plain SwappableProsthetic (no
-  ``ForceMode``, which would lock it in one mode as the DLC arm is);
+* the arm (``diverarmprosthetic``), its wrist sonar sprites aside, passes the medic
+  arms' arm check (one ItemContainer whose ``spawnwithid`` is its four tools in mode
+  order, the shared ``armflashlight`` last, capacity 4, two Wearables with the forearm
+  and one hand sprite per mode on their own hand), with the hand hidden in mode 1 (the
+  harpoon gun, as on the DLC arm) and shown in modes 0, 2, 3 and 4; it has a plain
+  SwappableProsthetic (no ``ForceMode``, which would lock it in one mode as the DLC arm
+  is);
 * it looks like the installed DLC Harpoon Gun Arm (``prostheticharpoongun``): its item
-  Sprite, InventoryIcon and Body, and each Wearable's forearm sprite (attributes, its
-  name, source rectangle and origin aside), equal the DLC arm's; its tint (both colours
-  set, equal) is not a medic arm's;
+  Sprite and Body, and each Wearable's forearm sprite (attributes, its name, source
+  rectangle and origin aside), equal the DLC arm's; its tint (both colours set, equal)
+  is not a medic arm's;
+* its InventoryIcon is the arm itself: ``ICON_RECT`` (the worn forearm) on the atlas of
+  the installed DLC arm's forearm sprite, centred (``ICON_ORIGIN``), with no sheet
+  index;
+* each Wearable has one wrist sonar sprite (a sprite on its own forearm limb with a
+  mode), shown only in the sonar's mode (``SONAR_MODE``, through the
+  SwappableProsthetic), after the forearm sprite (so drawn in front of it), not hidden
+  by it (``canbehiddenbyotherwearables="false"``) and hiding nothing, with the forearm
+  sprite's scale and depth attributes, cut from the installed ``handheldsonar``'s
+  sprite and no wider than the forearm; the two sides' are alike but for the limb;
 * each forearm sprite is cut at the wrist: its source rectangle is ``FOREARM_RECT``
   and its origin ``FOREARM_ORIGIN`` on both sides, and the installed DLC forearm
   sprite is still the one the cut was made from (``DLC_FOREARM_RECT``, origin
@@ -41,7 +51,9 @@ beams) is checked by ``checks/arm_light.py``:
 * the sonar keeps one Sonar drawn while equipped, a container that takes a
   ``mobilebattery``, no CustomInterface (it would take the arm's mode keys), and is
   not damaged by monsters (a broken sonar removes itself, and the arm spawns its tools
-  once).
+  once); it is wrist-mounted: its one Sprite is the 1x1 sprite (the arm draws it on the
+  wrist), its InventoryIcon is its parent's (the hand slot and the wheel show the
+  sonar), and its Holdable does not pose the arm (``POSE_ATTRIBUTES`` absent or 0,0).
 
 ``check_sonar_on`` runs the sonar's tool rules on another mod's ``handheldsonar`` (a
 variant inherits whichever definition is active), for Mining Sonar Plus.
@@ -61,9 +73,13 @@ from checks.engine import (
     diff_elements,
     is_true,
     merge_variant,
+    mode_conditional,
     parse_float,
+    parse_ints,
+    parse_vector,
     resolve_item,
     sprite_frame,
+    sprite_mode,
     split_list,
     store_ids,
 )
@@ -99,7 +115,7 @@ DLC_GUN_ID = "prostheticharpoongun_harpoongun"
 # The hand is hidden (the 1x1 sprite) only while the harpoon gun is out.
 HIDDEN_HAND_MODES = (1,)
 # What the arm copies from the DLC arm's look, compared element by element.
-LOOK_PARTS = ("Sprite", "InventoryIcon", "Body")
+LOOK_PARTS = ("Sprite", "Body")
 # The worn forearm is the DLC forearm sprite cut at the wrist: its top 54 rows, so its
 # rounded end no longer covers the hand, with the origin moved so the sprite's top sits
 # where the DLC sprite's does (0.54 x 54 and 0.4 x 73 are both 29 rows from the top).
@@ -109,6 +125,22 @@ FOREARM_RECT = "321,99,21,54"
 FOREARM_ORIGIN = "0.48,0.54"
 # The forearm sprite attributes the cut changes; the rest equal the DLC sprite's.
 FOREARM_CUT = ("sourcerect", "origin")
+# The inventory icon is the arm itself, the worn forearm, on the atlas the forearm
+# sprite uses: a slot draws an InventoryIcon upright, centred on its origin, scaled to
+# fit (client Inventory.cs:1996-2034); the whole 73-row forearm reads thinner.
+ICON_RECT = FOREARM_RECT
+ICON_ORIGIN = "0.5,0.5"
+# The arm's mode with the sonar out (its third tool), where the wrist sonar shows.
+SONAR_MODE = 3
+# The wrist sonar shares the forearm sprite's scale and depth attributes, so it is drawn
+# at its own scale times the forearm's multipliers, at the forearm's depth.
+MOUNT_SHARED = ("inheritlimbdepth", "inheritscale", "ignorelimbscale")
+# A hidden sprite (the DLC's 1x1 pattern).
+HIDE_RECT = [0, 0, 1, 1]
+# The Holdable attributes through which a held item poses the arm: a non-zero holdpos
+# or aimpos makes AnimController.DoHoldItem pull the hand to the item (HandIK, the hand
+# disabled), and swingamount is added to them (Holdable.cs:1717-1792).
+POSE_ATTRIBUTES = ("holdpos", "aimpos", "swingamount")
 # What the gun copies from the DLC arm's gun, compared element by element.
 GUN_PARTS = (
     "ClearAll", "InventoryIcon", "Sprite", "RangedWeapon", "Holdable", "ItemContainer"
@@ -161,6 +193,8 @@ def check_look(arm: ET.Element, dlc_arm: ET.Element, label: str) -> Iterator[str
         (attr(w, "limbtype") or "").lower(): forearm_sprites(w)
         for w in children(theirs, "Wearable")
     }
+    atlas_sprites = [sprite for found in dlc_forearms.values() for sprite in found]
+    yield from check_arm_icon(mine, atlas_sprites, label)
     for position, wearable in enumerate(children(mine, "Wearable")):
         limb = (attr(wearable, "limbtype") or "").lower()
         ours, dlc = forearm_sprites(wearable), dlc_forearms.get(limb, [])
@@ -221,6 +255,183 @@ def check_wrist_cut(
             f"{label}: {DLC_ARM_ID}'s forearm sprite is sourcerect {dlc_rect}, origin "
             f"{dlc_origin}; the cut was made from {DLC_FOREARM_RECT}, origin "
             f"{DLC_FOREARM_ORIGIN}"
+        )
+
+
+def check_arm_icon(
+    arm: ET.Element, dlc_forearms: list[ET.Element], label: str
+) -> Iterator[str]:
+    """Yield a problem unless the arm's icon is the worn forearm on the DLC atlas.
+
+    Args:
+        arm: The mod's ``diverarmprosthetic``, its DLC paths undone.
+        dlc_forearms: The installed DLC arm's forearm sprites, their paths as written.
+        label: How to name the arm in messages.
+    """
+    icons = children(arm, "InventoryIcon")
+    textures = {attr(sprite, "texture") for sprite in dlc_forearms}
+    if len(icons) != 1 or len(textures) != 1:
+        yield (
+            f"{label}: cannot compare its InventoryIcon ({len(icons)}) with the "
+            f"atlas of {DLC_ARM_ID}'s forearm sprites "
+            f"({sorted(t or '' for t in textures)})"
+        )
+        return
+    icon, atlas = icons[0], textures.pop()
+    rect, origin = attr(icon, "sourcerect"), attr(icon, "origin")
+    if (
+        attr(icon, "texture") != atlas
+        or rect_numbers(rect) != rect_numbers(ICON_RECT)
+        or (origin or "").replace(" ", "") != ICON_ORIGIN
+        or attr(icon, "sheetindex") is not None
+    ):
+        yield (
+            f"{label}: InventoryIcon is texture {attr(icon, 'texture')}, sourcerect "
+            f"{rect}, origin {origin}, sheetindex {attr(icon, 'sheetindex')}; want the "
+            f"arm itself: {atlas}, sourcerect {ICON_RECT} (the worn forearm), origin "
+            f"{ICON_ORIGIN}, no sheetindex"
+        )
+
+
+def mount_sprites(wearable: ET.Element) -> list[ET.Element]:
+    """Return a Wearable's wrist sonar sprites: on its own forearm limb, with a mode."""
+    limb = (attr(wearable, "limbtype") or "").lower()
+    return [
+        sprite
+        for sprite in children(wearable, "Sprite")
+        if sprite_mode(sprite) is not None
+        and (attr(sprite, "limb") or "").lower() == limb
+    ]
+
+
+def without_mounts(arm: ET.Element) -> ET.Element:
+    """Return a copy of the arm without its wrist sonar sprites (see ``mount_sprites``).
+
+    The medic arms' arm check wants every mode sprite on the hand; the wrist sonar is a
+    second mode 3 sprite, on the forearm, checked by ``check_mount`` instead.
+    """
+    out = copy.deepcopy(arm)
+    for wearable in children(out, "Wearable"):
+        for sprite in mount_sprites(wearable):
+            wearable.remove(sprite)
+    return out
+
+
+def check_mount(
+    arm: ET.Element, sonar: ET.Element | None, label: str
+) -> Iterator[str]:
+    """Yield problems unless each Wearable draws the wrist sonar in the sonar's mode.
+
+    Args:
+        arm: The mod's ``diverarmprosthetic``.
+        sonar: The installed ``handheldsonar`` (its variant chain merged), or None.
+        label: How to name the arm in messages.
+    """
+    sprites = children(sonar, "Sprite") if sonar is not None else []
+    base_rect = rect_numbers(attr(sprites[0], "sourcerect")) if sprites else None
+    if base_rect is None:
+        yield (
+            f"{label}: cannot read the installed {VARIANT_BASES[SONAR_ID]}'s Sprite to "
+            "cut the wrist sonar from"
+        )
+        return
+    base_texture = attr(sprites[0], "texture")
+    found: list[ET.Element] = []
+    for position, wearable in enumerate(children(arm, "Wearable")):
+        where = f"{label}: Wearable[{position}]"
+        mounts = mount_sprites(wearable)
+        if len(mounts) != 1:
+            yield (
+                f"{where} has {len(mounts)} wrist sonar sprite(s) (a sprite on its "
+                "forearm limb with a mode), want 1"
+            )
+            continue
+        mount = mounts[0]
+        found.append(mount)
+        mode = sprite_mode(mount)
+        conditional = mode_conditional(mount)
+        target = None
+        if conditional is not None:
+            target = attr(conditional, "targetitemcomponent")
+        if mode != SONAR_MODE or (target or "").lower() != "swappableprosthetic":
+            yield (
+                f"{where} wrist sonar is shown in mode {mode} of {target}; want mode "
+                f"{SONAR_MODE} of the SwappableProsthetic (the sonar's mode only)"
+            )
+        forearms = forearm_sprites(wearable)
+        siblings = children(wearable, "Sprite")
+        if len(forearms) == 1 and siblings.index(mount) < siblings.index(forearms[0]):
+            yield (
+                f"{where} wrist sonar comes before the forearm sprite, so it is drawn "
+                "behind it (a limb's later sprites are drawn in front, client Limb.cs)"
+            )
+        if (attr(mount, "canbehiddenbyotherwearables") or "").lower() != "false":
+            yield (
+                f'{where} wrist sonar needs canbehiddenbyotherwearables="false": the '
+                "forearm sprite hides other wearables (client Limb.cs:943, 1005)"
+            )
+        for name in ("hidelimb", "hideotherwearables"):
+            if is_true(attr(mount, name)):
+                yield f'{where} wrist sonar sets {name}="true"; it hides nothing'
+        if len(forearms) == 1:
+            for name in MOUNT_SHARED:
+                if attr(mount, name) != attr(forearms[0], name):
+                    yield (
+                        f"{where} wrist sonar has {name}={attr(mount, name)}, the "
+                        f"forearm sprite {attr(forearms[0], name)}; want them equal"
+                    )
+        rect = rect_numbers(attr(mount, "sourcerect"))
+        inside = rect is not None and (
+            base_rect[0] <= rect[0]
+            and base_rect[1] <= rect[1]
+            and rect[0] + rect[2] <= base_rect[0] + base_rect[2]
+            and rect[1] + rect[3] <= base_rect[1] + base_rect[3]
+            and rect[2] > 0
+            and rect[3] > 0
+        )
+        if attr(mount, "texture") != base_texture or not inside:
+            yield (
+                f"{where} wrist sonar is {attr(mount, 'texture')} "
+                f"{attr(mount, 'sourcerect')}; want a crop of the installed "
+                f"{VARIANT_BASES[SONAR_ID]}'s sprite, {base_texture} "
+                f"{attr(sprites[0], 'sourcerect')}"
+            )
+        yield from check_mount_size(mount, forearms, where)
+    if len(found) == 2:
+        a, b = (ET.Element("Sprite", s.attrib) for s in found)
+        for sprite in (a, b):
+            for key in list(sprite.attrib):
+                if key.lower() == "limb":
+                    del sprite.attrib[key]
+        difference = diff_elements(a, b)
+        if difference is not None:
+            yield (
+                f"{label}: the two wrist sonars differ beyond their limb: "
+                f"{difference}"
+            )
+
+
+def check_mount_size(
+    mount: ET.Element, forearms: list[ET.Element], where: str
+) -> Iterator[str]:
+    """Yield a problem when the wrist sonar is longer than the forearm is wide.
+
+    Both sprites share their scale multipliers (``MOUNT_SHARED``), so their scale
+    attributes compare directly.
+    """
+    rect = rect_numbers(attr(mount, "sourcerect"))
+    scale = parse_float(attr(mount, "scale") or "1")
+    if rect is None or not scale or len(forearms) != 1:
+        return
+    forearm_rect = rect_numbers(attr(forearms[0], "sourcerect"))
+    forearm_scale = parse_float(attr(forearms[0], "scale") or "1")
+    if forearm_rect is None or not forearm_scale:
+        return
+    size, width = max(rect[2], rect[3]) * scale, forearm_rect[2] * forearm_scale
+    if size > width:
+        yield (
+            f"{where} wrist sonar is {size:g} px at its longest, wider than the "
+            f"forearm's {width:g} (both at their scale attributes)"
         )
 
 
@@ -407,8 +618,39 @@ def check_knife(merged: ET.Element, knife: ET.Element, label: str) -> Iterator[s
             )
 
 
-def check_sonar(merged: ET.Element, label: str) -> Iterator[str]:
-    """Yield problems unless the merged sonar shows, pings and takes a battery."""
+def check_sonar(merged: ET.Element, base: ET.Element, label: str) -> Iterator[str]:
+    """Yield problems unless the merged sonar works and is worn on the wrist.
+
+    Args:
+        merged: ``diverarm_sonar`` merged onto ``base``.
+        base: The ``handheldsonar`` it is a variant of.
+        label: How to name the sonar in messages.
+    """
+    sprites = children(merged, "Sprite")
+    if len(sprites) != 1 or parse_ints(attr(sprites[0], "sourcerect"), 4) != HIDE_RECT:
+        yield (
+            f"{label}: want one Sprite, the 1x1 sprite {HIDE_RECT}: the arm draws the "
+            "sonar on its wrist, so the held item draws nothing"
+        )
+    for holdable in children(merged, "Holdable"):
+        for name in POSE_ATTRIBUTES:
+            value = attr(holdable, name)
+            if parse_vector(value or "0,0") != (0.0, 0.0):
+                yield (
+                    f"{label}: Holdable {name} is {value}; want it absent or 0,0, or "
+                    "the arm is held in a pose (AnimController DoHoldItem)"
+                )
+    icons = children(merged, "InventoryIcon")
+    base_icons = children(base, "InventoryIcon")
+    if (
+        len(icons) != 1
+        or len(base_icons) != 1
+        or diff_elements(icons[0], base_icons[0]) is not None
+    ):
+        yield (
+            f"{label}: its InventoryIcon is not {VARIANT_BASES[SONAR_ID]}'s; the hand "
+            "slot and the tool wheel show the sonar's icon"
+        )
     sonars = children(merged, "Sonar")
     if len(sonars) != 1:
         yield f"{label}: want one Sonar, found {len(sonars)}"
@@ -443,7 +685,7 @@ def check_sonar_on(item: ET.Element, base: ET.Element, label: str) -> Iterator[s
         return
     yield from check_tool(merged, label)
     yield from check_icon(merged, label)
-    yield from check_sonar(merged, label)
+    yield from check_sonar(merged, base, label)
 
 
 def check_part(
@@ -465,13 +707,19 @@ def check_part(
     if ARM_ID in defined:
         source, arm, _ = defined[ARM_ID]
         label = f"{source}: {ARM_ID}"
-        yield from check_arm(arm, label, ARM_TOOLS, HIDDEN_HAND_MODES)
+        yield from check_arm(without_mounts(arm), label, ARM_TOOLS, HIDDEN_HAND_MODES)
         yield from check_arm_extras(arm, label)
         dlc_arm = index.items.get(DLC_ARM_ID)
         if dlc_arm is None:
             yield f"{label}: the installed game has no {DLC_ARM_ID} to look like"
         else:
             yield from check_look(arm, dlc_arm, label)
+        try:
+            sonar = resolve_item(VARIANT_BASES[SONAR_ID], index.items)
+        except MergeError as err:
+            yield f"{label}: cannot resolve {VARIANT_BASES[SONAR_ID]}: {err}"
+        else:
+            yield from check_mount(arm, sonar, label)
         yield from check_recipe(arm, index, label)
 
     for tool in TOOLS:
@@ -506,5 +754,5 @@ def check_part(
         elif tool == KNIFE_ID:
             yield from check_knife(merged, base, label)
         else:
-            yield from check_sonar(merged, label)
+            yield from check_sonar(merged, base, label)
         yield from check_paths(merged, source, game_dir, mod_dir, index)

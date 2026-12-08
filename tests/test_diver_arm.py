@@ -70,7 +70,7 @@ HANDHELDSONAR = """<Item identifier="handheldsonar" Scale="0.5" health="10" dama
   <Deconstruct time="15"><Item identifier="copper"/></Deconstruct>
   <Fabricate suitablefabricators="fabricator"><RequiredItem identifier="plastic"/></Fabricate>
   <InventoryIcon texture="Content/i.png" sourcerect="64,0,64,64"/>
-  <Sprite texture="Content/t.png" sourcerect="227,163,48,24" origin="0.5,0.5"/>
+  <Sprite texture="Content/Items/Tools/tools.png" sourcerect="227,163,48,24" origin="0.5,0.5"/>
   <Body width="40" height="22" density="12"/>
   <Holdable slots="Any,RightHand,LeftHand" holdangle="30" handle1="-25,0"/>
   <Sonar range="6000.0" drawhudwhenequipped="true" characterusable="false">
@@ -153,9 +153,11 @@ def arm_problems(arm: ET.Element, game: engine.GameIndex | None = None) -> list[
     label = "diverarmprosthetic"
     out: list[str] = []
     hidden = diver_arm.HIDDEN_HAND_MODES
-    out += medic_arm.check_arm(arm, label, diver_arm.ARM_TOOLS, hidden)
+    bare = diver_arm.without_mounts(arm)
+    out += medic_arm.check_arm(bare, label, diver_arm.ARM_TOOLS, hidden)
     out += diver_arm.check_arm_extras(arm, label)
     out += diver_arm.check_look(arm, game.items["prostheticharpoongun"], label)
+    out += diver_arm.check_mount(arm, game.items["handheldsonar"], label)
     out += diver_arm.check_recipe(arm, game, label)
     return out
 
@@ -173,7 +175,7 @@ def tool_problems(tool: ET.Element) -> list[str]:
     elif identifier == KNIFE:
         out += diver_arm.check_knife(whole, stand_ins()["divingknife"], "knife")
     else:
-        out += diver_arm.check_sonar(whole, "sonar")
+        out += diver_arm.check_sonar(whole, stand_ins()["handheldsonar"], "sonar")
     return out
 
 
@@ -267,15 +269,11 @@ class ArmRuleTest(unittest.TestCase):
             assert has(problems, f"a PreferredContainer sets ['{name}']"), name
 
     def test_look(self) -> None:
-        """The item sprite, icon, body and forearm sprites are the DLC arm's."""
+        """The item sprite, body and forearm sprites are the DLC arm's."""
         problems = self.broken(
             lambda a: a.find("Sprite").set("sourcerect", "64,330,182,27")
         )
         assert has(problems, "<Sprite> differs from prostheticharpoongun's")
-        problems = self.broken(
-            lambda a: a.find("InventoryIcon").set("sheetindex", "0,2")
-        )
-        assert has(problems, "<InventoryIcon> differs from prostheticharpoongun's")
         problems = self.broken(lambda a: a.find("Body").set("width", "100"))
         assert has(problems, "<Body> differs from prostheticharpoongun's")
         problems = self.broken(
@@ -328,6 +326,151 @@ class ArmRuleTest(unittest.TestCase):
             )
             assert sum(want in p for p in problems) == 2, (name, value, problems)
             assert len(problems) == 2, (name, value, problems)
+
+    def test_icon_is_the_arm(self) -> None:
+        """The icon is the worn forearm on the DLC atlas, not the spear gun icon."""
+        def spear_gun(arm: ET.Element) -> None:
+            icon = arm.find("InventoryIcon")
+            icon.attrib.clear()
+            icon.attrib.update({
+                "texture": f"{engine.DLC_MOD_DIR}Content/UI/InventoryIconAtlas.png",
+                "sheetelementsize": "64,64",
+                "sheetindex": "7,2",
+            })
+
+        want = "want the arm itself: %ModDir%/Content/Items/Prosthetics/Prosthetics.png"
+        for change in (
+            spear_gun,
+            lambda a: a.find("InventoryIcon").set("sourcerect", "321,99,21,73"),
+            lambda a: a.find("InventoryIcon").set("origin", "0.48,0.54"),
+            lambda a: a.find("InventoryIcon").set(
+                "texture", f"{engine.DLC_MOD_DIR}Content/UI/InventoryIconAtlas.png"
+            ),
+            lambda a: a.find("InventoryIcon").set("sheetindex", "7,2"),
+        ):
+            problems = self.broken(change)
+            assert has(problems, want), problems
+            assert len(problems) == 1, problems
+        problems = self.broken(lambda a: a.remove(a.find("InventoryIcon")))
+        assert has(problems, "cannot compare its InventoryIcon (0)"), problems
+
+    def test_icon_follows_the_installed_atlas(self) -> None:
+        """A DLC forearm moved to another atlas no longer matches the icon's."""
+        game = index()
+        for sprite in game.items[diver_arm.DLC_ARM_ID].iter("sprite"):
+            sprite.set("texture", f"{DLC}/Items/Prosthetics/Other.png")
+        problems = arm_problems(item(diver_arm.ARM_ID), game)
+        assert has(problems, "want the arm itself: %ModDir%/Content/Items/Prosthe"
+                   "tics/Other.png"), problems
+
+    def test_hand_shown_in_sonar_mode(self) -> None:
+        """The bare hand shows in sonar mode, on both sides."""
+        for side in (0, 1):
+            def hide(arm: ET.Element, s: int = side) -> None:
+                arm.findall("Wearable")[s].findall("Sprite")[4].set(
+                    "sourcerect", "0,0,1,1"
+                )
+
+            want = f'Wearable[{side}] mode 3 sprite has sourcerect "0,0,1,1"; the hand'
+            assert has(self.broken(hide), want), side
+
+    def mount(self, arm: ET.Element, side: int) -> ET.Element:
+        """Return one Wearable's wrist sonar sprite."""
+        return diver_arm.mount_sprites(arm.findall("Wearable")[side])[0]
+
+    def test_wrist_sonar_only_in_sonar_mode(self) -> None:
+        """Shown in mode 3 of the SwappableProsthetic only, on both sides."""
+        for side in (0, 1):
+            def every_mode(arm: ET.Element, s: int = side) -> None:
+                sprite = self.mount(arm, s)
+                sprite.remove(sprite.find("Conditional"))
+
+            problems = self.broken(every_mode)
+            assert has(problems, f"Wearable[{side}] has 2 forearm sprites"), problems
+            assert has(problems, f"Wearable[{side}] has 0 wrist sonar"), problems
+
+            def other_mode(arm: ET.Element, s: int = side) -> None:
+                self.mount(arm, s).find("Conditional").set("mode", "2")
+
+            want = f"Wearable[{side}] wrist sonar is shown in mode 2 of Swappable"
+            assert has(self.broken(other_mode), want), side
+
+            def other_target(arm: ET.Element, s: int = side) -> None:
+                self.mount(arm, s).find("Conditional").set(
+                    "targetitemcomponent", "Holdable"
+                )
+
+            want = f"Wearable[{side}] wrist sonar is shown in mode 3 of Holdable"
+            assert has(self.broken(other_target), want), side
+
+    def test_wrist_sonar_missing_or_doubled(self) -> None:
+        """One wrist sonar per Wearable."""
+        def gone(arm: ET.Element) -> None:
+            wearable = arm.find("Wearable")
+            wearable.remove(self.mount(arm, 0))
+
+        assert has(self.broken(gone), "Wearable[0] has 0 wrist sonar sprite(s)")
+
+        def doubled(arm: ET.Element) -> None:
+            arm.find("Wearable").append(copy.deepcopy(self.mount(arm, 0)))
+
+        assert has(self.broken(doubled), "Wearable[0] has 2 wrist sonar sprite(s)")
+
+    def test_wrist_sonar_drawn_in_front(self) -> None:
+        """After the forearm sprite, and not hidden by it."""
+        def first(arm: ET.Element) -> None:
+            wearable = arm.find("Wearable")
+            sprite = self.mount(arm, 0)
+            wearable.remove(sprite)
+            wearable.insert(0, sprite)
+
+        assert has(self.broken(first), "comes before the forearm sprite")
+        for value in (None, "true"):
+            def hideable(arm: ET.Element, v: str | None = value) -> None:
+                sprite = self.mount(arm, 1)
+                if v is None:
+                    del sprite.attrib["canbehiddenbyotherwearables"]
+                else:
+                    sprite.set("canbehiddenbyotherwearables", v)
+
+            want = 'Wearable[1] wrist sonar needs canbehiddenbyotherwearables="false"'
+            assert has(self.broken(hideable), want), value
+        for name in ("hidelimb", "hideotherwearables"):
+            problems = self.broken(lambda a, n=name: self.mount(a, 0).set(n, "true"))
+            assert has(problems, f'wrist sonar sets {name}="true"'), name
+
+    def test_wrist_sonar_art_and_size(self) -> None:
+        """A crop of the sonar's sprite, scaled like the forearm, no wider than it."""
+        cases = (
+            ("sourcerect", "226,163,48,24", "want a crop of the installed handheld"),
+            ("sourcerect", "227,163,49,24", "want a crop of the installed handheld"),
+            ("texture", "Content/Items/Tools/x.png", "want a crop of the installed"),
+            ("scale", "0.6", "wrist sonar is 28.8 px at its longest, wider than the "
+             "forearm's 23.1"),
+            ("inheritscale", "false", "wrist sonar has inheritscale=false"),
+            ("ignorelimbscale", "false", "wrist sonar has ignorelimbscale=false"),
+            ("inheritlimbdepth", "false", "wrist sonar has inheritlimbdepth=false"),
+        )
+        for name, value, want in cases:
+            problems = self.broken(
+                lambda a, n=name, v=value: self.mount(a, 0).set(n, v)
+            )
+            assert has(problems, want), (name, value, problems)
+        problems = self.broken(
+            lambda a: self.mount(a, 0).set("sourcerect", "240,165,20,20")
+        )
+        assert has(problems, "the two wrist sonars differ beyond their limb"), problems
+        assert not has(problems, "want a crop"), problems
+        problems = self.broken(lambda a: self.mount(a, 1).set("origin", "0.5,0.5"))
+        assert has(problems, "the two wrist sonars differ beyond their limb"), problems
+
+    def test_wrist_sonar_needs_the_installed_sonar(self) -> None:
+        """No handheld sonar sprite to cut from is named."""
+        game = index()
+        sonar = game.items["handheldsonar"]
+        sonar.remove(sonar.find("Sprite"))
+        problems = arm_problems(item(diver_arm.ARM_ID), game)
+        assert has(problems, "cannot read the installed handheldsonar's Sprite")
 
     def test_store(self) -> None:
         """No store sells it."""
@@ -435,11 +578,11 @@ class ToolRuleTest(unittest.TestCase):
         assert has(problems, 'merged Body keeps radius="10"')
 
     def test_grip(self) -> None:
-        """The grip is on the sprite: the sonar's vanilla handle is a pixel off it."""
+        """The grip is on the sprite: the sonar's vanilla handle is off its 1x1 one."""
         problems = self.broken(
             SONAR, lambda t: t.find("Holdable").set("handle1", "-25,0")
         )
-        assert has(problems, "grips sprite point (-1, 12), outside the 48x24 sprite")
+        assert has(problems, "grips sprite point (-24.5, 0.5), outside the 1x1 sprite")
 
     def test_icon(self) -> None:
         """The wheel draws icons: each tool has one."""
@@ -490,7 +633,9 @@ class ToolRuleTest(unittest.TestCase):
         """The sonar shows, takes a battery, takes no keys and does not break."""
         whole = merged(item(SONAR))
         whole.remove(whole.find("ItemContainer"))
-        assert has(list(diver_arm.check_sonar(whole, "sonar")), "accepts mobilebattery")
+        sonar = stand_ins()["handheldsonar"]
+        problems = list(diver_arm.check_sonar(whole, sonar, "sonar"))
+        assert has(problems, "accepts mobilebattery")
         interface = ET.Element("CustomInterface")
         problems = self.broken(SONAR, lambda t: t.append(interface))
         assert has(problems, "has a CustomInterface")
@@ -499,6 +644,54 @@ class ToolRuleTest(unittest.TestCase):
         hidden = ET.Element("Sonar", drawhudwhenequipped="false")
         problems = self.broken(SONAR, lambda t: t.append(hidden))
         assert has(problems, 'the Sonar needs drawhudwhenequipped="true"')
+
+    def test_sonar_draws_nothing_in_the_hand(self) -> None:
+        """The held sonar's sprite is the 1x1 one; the vanilla sprite is named."""
+        problems = self.broken(SONAR, lambda t: t.remove(t.find("Sprite")))
+        assert has(problems, "want one Sprite, the 1x1 sprite [0, 0, 1, 1]"), problems
+        problems = self.broken(
+            SONAR, lambda t: t.find("Sprite").set("sourcerect", "0,0,2,1")
+        )
+        assert has(problems, "want one Sprite, the 1x1 sprite"), problems
+
+    def test_sonar_does_not_pose_the_arm(self) -> None:
+        """A holdpos, aimpos or swing restored is named; 0,0 or absent is not."""
+        for name in diver_arm.POSE_ATTRIBUTES:
+            problems = self.broken(
+                SONAR, lambda t, n=name: t.find("Holdable").set(n, "20,-40")
+            )
+            assert has(problems, f"Holdable {name} is 20,-40; want it absent"), name
+            problems = self.broken(
+                SONAR, lambda t, n=name: t.find("Holdable").attrib.pop(n, None)
+            )
+            assert problems == [], (name, problems)
+        whole = merged(item(SONAR))
+        whole.find("Holdable").set("holdpos", "0")
+        problems = list(
+            diver_arm.check_sonar(whole, stand_ins()["handheldsonar"], "sonar")
+        )
+        assert has(problems, "Holdable holdpos is 0; want it absent or 0,0"), problems
+
+    def test_sonar_pose_from_a_base_is_named(self) -> None:
+        """A parent sonar's hold pose is overridden; without the pins it is named."""
+        base = stand_ins()["handheldsonar"]
+        base.find("Holdable").set("holdpos", "30,-60")
+        base.find("Holdable").set("aimpos", "60,0")
+        assert list(diver_arm.check_sonar_on(item(SONAR), base, "msp")) == []
+        sonar = item(SONAR)
+        for name in ("holdpos", "aimpos"):
+            del sonar.find("Holdable").attrib[name]
+        problems = list(diver_arm.check_sonar_on(sonar, base, "msp"))
+        assert has(problems, "Holdable holdpos is 30,-60"), problems
+        assert has(problems, "Holdable aimpos is 60,0"), problems
+
+    def test_sonar_keeps_its_icon(self) -> None:
+        """The wheel and hand slot show the sonar: its icon is the parent's."""
+        icon = ET.Element(
+            "InventoryIcon", texture="Content/i.png", sourcerect="0,0,64,64"
+        )
+        problems = self.broken(SONAR, lambda t: t.append(icon))
+        assert has(problems, "its InventoryIcon is not handheldsonar's"), problems
 
 
 class OtherSonarTest(unittest.TestCase):
@@ -553,6 +746,17 @@ class InstalledGameTest(unittest.TestCase):
         problems = self.run_part(defined)
         assert has(problems, "<Holdable> differs from prostheticharpoongun_harpoongun")
         assert has(problems, "Wearable[0] forearm sprite differs")
+
+    def test_wrist_sonar_and_sonar_icon_checks_run(self) -> None:
+        """The wrist sonar and the sonar's icon are checked by the part itself."""
+        defined = self.defined()
+        arm = defined[diver_arm.ARM_ID][1]
+        mount = diver_arm.mount_sprites(arm.find("Wearable"))[0]
+        diver_arm.mode_conditional(mount).set("mode", "2")
+        ET.SubElement(defined[SONAR][1], "InventoryIcon", {"sheetindex": "0,0"})
+        problems = self.run_part(defined)
+        assert has(problems, "wrist sonar is shown in mode 2")
+        assert has(problems, "InventoryIcon")
 
     def test_wrong_variant_base(self) -> None:
         """A tool on the wrong vanilla item is named."""
