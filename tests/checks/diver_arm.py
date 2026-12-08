@@ -33,20 +33,23 @@ beams) is checked by ``checks/arm_light.py``:
 * it is not loot (no PreferredContainer with a spawn probability or an amount) and no
   store sells it (one Price, ``sold="false"``, no store entry), its base price is the
   three ingredients' base prices summed and rounded down to 100, it is made at the
-  regular ``fabricator`` without ``requiresrecipe`` or a skill from exactly one DLC
+  regular ``fabricator`` without ``requiresrecipe``, with one RequiredSkill (weapons
+  50, for the quality level, ``checks/quality.py``), from exactly one DLC
   Harpoon Gun Arm, one diving knife and one handheld sonar, each named by identifier
   (a tag could let a crude harpoon arm in), and it deconstructs into one DLC Harpoon
   Gun Arm worth at most 90% of its own price;
 * each tool, merged onto its parent, passes the medic arms' tool check (the Remove
   effect, one Body without a radius, one holdable-type component with slots exactly
   ``RightHand,LeftHand`` and its grip on the sprite, the parent's loot, price, recipe,
-  deconstruct, quality and upgrade data cleared) and has an InventoryIcon (the tool
+  deconstruct and upgrade data cleared) and has an InventoryIcon (the tool
   wheel draws icons); ``diverarm_harpoongun`` is a variant of ``harpoongun``,
   ``diverarm_knife`` of ``divingknife`` and ``diverarm_sonar`` of ``handheldsonar``;
 * the gun keeps a RangedWeapon with no skill requirement and a container that takes
   ``harpoonammo``, and its ClearAll, InventoryIcon, Sprite, RangedWeapon, Holdable (its
   beam aside) and ItemContainer equal the installed DLC arm's gun's
-  (``prostheticharpoongun_harpoongun``);
+  (``prostheticharpoongun_harpoongun``) once this mod's quality changes are undone (the
+  Quality it keeps and the gun slot, ``checks/quality.py``, which also checks the tools'
+  quality stats, the gun slot and the coil-rifle look);
 * the knife keeps a MeleeWeapon with an Attack, a Body covering its sprite (a melee
   weapon hits only with its body), and the vanilla knife's scale, handle, hold angle and
   aim position (a MeleeWeapon's handle is in drawn pixels, so the two move together);
@@ -97,6 +100,7 @@ from checks.medic_arm import (
     recipe_entries,
 )
 from checks.arm_light import strip_beams
+from checks.quality import check_quality, undo_gun_slot, undo_quality
 from checks.utility_arm import undo_paths
 
 ARM_ID = "diverarmprosthetic"
@@ -147,6 +151,8 @@ GUN_PARTS = (
     "ClearAll", "InventoryIcon", "Sprite", "RangedWeapon", "Holdable", "ItemContainer"
 )
 FABRICATOR = "fabricator"
+# The recipe's one skill: the fabricator's quality level comes only from it (and talents).
+SKILLS = [("weapons", "50")]
 INGREDIENTS = [(DLC_ARM_ID, 1), ("divingknife", 1), ("handheldsonar", 1)]
 DECONSTRUCT = [(DLC_ARM_ID, 1)]
 # Playbook section 4: what deconstructing gives back is worth at most this share of the
@@ -503,8 +509,12 @@ def check_recipe(arm: ET.Element, index: GameIndex, label: str) -> Iterator[str]
                 f"{label}: requiresrecipe is true; the Harpoon Gun Arm it takes is "
                 "the unlock"
             )
-        if children(recipe, "RequiredSkill"):
-            yield f"{label}: has a RequiredSkill; the DLC harpoon arm's recipe has none"
+        skills = [
+            (attr(s, "identifier"), attr(s, "level"))
+            for s in children(recipe, "RequiredSkill")
+        ]
+        if skills != SKILLS:
+            yield f"{label}: RequiredSkill is {skills}, want {SKILLS}"
         for ref in children(recipe, "RequiredItem"):
             if attr(ref, "tag") is not None or not attr(ref, "identifier"):
                 # A RequiredItem by identifier matches that identifier only
@@ -562,6 +572,8 @@ def check_gun_matches_dlc(
 ) -> Iterator[str]:
     """Yield a problem where the gun's copied parts differ from the DLC arm's gun's.
 
+    The gun's own quality changes (its kept Quality, the gun slot) are undone first.
+
     Args:
         gun: The mod's ``diverarm_harpoongun`` as written (not merged).
         dlc_gun: The installed ``prostheticharpoongun_harpoongun`` as written.
@@ -571,6 +583,9 @@ def check_gun_matches_dlc(
     if bases[0] != bases[1]:
         yield f"{label}: its variantof is not {DLC_GUN_ID}'s"
     mine, theirs = without_paths(strip_beams(gun)), without_paths(dlc_gun)
+    # This change's own parts: the kept Quality and the gun slot (checks/quality.py).
+    undo_quality(mine, theirs)
+    undo_gun_slot(mine)
     for part in GUN_PARTS:
         ours, dlc = children(mine, part), children(theirs, part)
         if len(ours) != 1 or len(dlc) != 1:
@@ -714,6 +729,7 @@ def check_part(
         index: The game index.
         mod_keys: The text keys the mod's Text files define.
     """
+    yield from check_quality((ARM_ID, *TOOLS), defined, index)
     if ARM_ID in defined:
         source, arm, _ = defined[ARM_ID]
         label = f"{source}: {ARM_ID}"

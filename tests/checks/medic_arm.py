@@ -12,7 +12,8 @@ Carried over from the Medic Arm checker, on the shared engine:
   effect, exactly one Body (any radius zeroed), exactly one holdable-type component
   (Holdable, MeleeWeapon or Throwable) whose slots are exactly ``RightHand,LeftHand``
   and whose grip falls on the sprite, no other slots attribute, and none of the
-  parent's PreferredContainer, Deconstruct, Fabricate, Price, Quality or Upgrade;
+  parent's PreferredContainer, Deconstruct, Fabricate, Price or Upgrade (a tool's
+  Quality is ``checks/quality.py``'s);
 * the merged bone saw keeps what amputation needs (``UseInHealthInterface`` and
   ``RequireAmputableLimb`` true, and a MeleeWeapon whose OnTreatment effects apply the
   ``amputation`` affliction with a positive strength), has a Body that covers its
@@ -70,6 +71,7 @@ from checks.engine import (
     split_list,
     store_ids,
 )
+from checks.quality import check_quality
 
 ARM_ID = "medicarmprosthetic"
 ADV_ARM_ID = "medicarmprosthetic_advanced"
@@ -111,9 +113,9 @@ WEARABLE_PROSTHETIC = {
     "leftforearm": (["leftforearm", "lefthand"], "lefthandprosthetic"),
     "rightforearm": (["rightforearm", "righthand"], "righthandprosthetic"),
 }
-CLEARED = (
-    "preferredcontainer", "deconstruct", "fabricate", "price", "quality", "upgrade"
-)
+# The parent's data a tool must clear. Quality is not among them: a tool keeps (or is
+# given) its vanilla counterpart's quality stats (checks/quality.py).
+CLEARED = ("preferredcontainer", "deconstruct", "fabricate", "price", "upgrade")
 # Item.ApplyTreatment (Item.cs:3806-3866) returns early unless UseInHealthInterface;
 # RequireAmputableLimb makes the health UI target an amputable limb; the amputation
 # itself is the component's OnTreatment StatusEffects (prosthetics.xml:176-178).
@@ -809,6 +811,7 @@ def check_part(
         index: The game index.
         mod_keys: The text keys the mod's Text files define.
     """
+    yield from check_quality(MOD_IDS, defined, index)
     for arm_id, tools in ARMS.items():
         if arm_id in defined:
             source, arm, _ = defined[arm_id]

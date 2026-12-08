@@ -2,8 +2,10 @@
 
 Carried over from the Utility Arm Plus checker, on the shared engine:
 
-* drift: the override equals the installed DLC arm once the three intended changes
-  are undone (DLC path spelling; capacity 6 with the three added ids
+* drift: the override equals the installed DLC arm once the five intended changes
+  are undone (its Quality component, ``checks/quality.py``; the recipe's added first
+  RequiredSkill ``ARM_SKILL``, mechanical 50, for the quality level; DLC path spelling;
+  capacity 6 with the three added ids
   ``utilityarm_plasmacutter``, ``utilityarm_crowbar`` and ``armflashlight`` at the end
   of ``spawnwithid``; the three added mode sprites 4, 5 and 6, each the intended copy
   of another mode's sprite), and the plasma cutter copies the DLC welding tool's parts
@@ -27,6 +29,7 @@ from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
 from checks.arm_light import strip_beams
+from checks.quality import check_quality, undo_quality
 from checks.engine import (
     DLC_MOD_DIR,
     DLC_NAME,
@@ -52,6 +55,9 @@ DAMAGED_ARM_ID = "utilityarmprosthetic_damaged"
 # The tools this mod adds to the arm, in mode order (modes 4, 5 and 6); the flashlight
 # is the package's shared one (Items/armlight.xml, checks/arm_light.py).
 NEW_TOOLS = ("utilityarm_plasmacutter", "utilityarm_crowbar", "armflashlight")
+# The RequiredSkill added first in the recipe (the DLC's has none): the fabricator's
+# quality level comes only from the recipe's skills and talents (Fabricator.cs:660-735).
+ARM_SKILL = {"identifier": "mechanical", "level": "50"}
 # The utility arm's own new tools, checked here.
 OWN_TOOLS = ("utilityarm_plasmacutter", "utilityarm_crowbar")
 DLC_WELDER_ID = "utilityarm_weldingtool"
@@ -119,6 +125,16 @@ def check_drift(
     """
     undone = copy.deepcopy(override)
     undo_paths(undone)
+    undo_quality(undone, dlc_arm)
+    for recipe in children(undone, "Fabricate"):
+        first = recipe[0] if len(recipe) else None
+        if first is None or first.tag != "RequiredSkill" or dict(first.attrib) != ARM_SKILL:
+            yield (
+                f"{source}: {ARM_ID}: Fabricate must start with <RequiredSkill "
+                f'identifier="{ARM_SKILL["identifier"]}" level="{ARM_SKILL["level"]}"/>'
+            )
+        else:
+            recipe.remove(first)
     for container in children(undone, "ItemContainer"):
         ids = split_list(attr(container, "spawnwithid"))
         if ids[-len(NEW_TOOLS):] != list(NEW_TOOLS):
@@ -318,6 +334,7 @@ def check_part(
         mod_dir: The content package folder.
         index: The game index.
     """
+    yield from check_quality((ARM_ID, *OWN_TOOLS), defined, index)
     arm = defined.get(ARM_ID)
     dlc_arm = index.items.get(ARM_ID)
     if arm is None or not arm[2]:

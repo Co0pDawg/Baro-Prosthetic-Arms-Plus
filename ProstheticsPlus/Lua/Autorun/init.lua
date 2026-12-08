@@ -1,13 +1,16 @@
 -- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams and the texts are
--- XML. This one start-up file loads seven Lua features; without LuaCs the rest of the mod works (the
--- flashlight mode too; the beams stay off; the Security Arm's weapon mount stays closed; a prosthetic arm
--- is drawn as the game draws it):
+-- XML. This one start-up file loads eight Lua features; without LuaCs the rest of the mod works (the
+-- flashlight mode too; the beams stay off; the Security Arm's weapon mount and the Diver's Arm gun's gun
+-- slot stay closed; tools keep their own quality; a prosthetic arm is drawn as the game draws it):
 --   * the upgrade step (Lua/core.lua): utility arms saved with fewer tools get the missing ones (the
 --     plasma cutter, crowbar and flashlight; new arms get all six tools from the XML);
 --   * auto hand (Lua/autohand.lua): picking up something that needs the hand of one of the package's
 --     arms stows the arm's tool, and the tool comes back when that hand is free;
 --   * the weapon mount (Lua/mount.lua): opens the Security Arm's mount slot and makes a mounted
 --     one-handed weapon the arm's last mode, and an unmounted one a plain weapon again;
+--   * arm quality (Lua/quality.lua): each arm's quality level goes to its built-in tools, and the Diver's
+--     Arm gun's gun slot gives the gun a stored Harpoon Gun's or Harpoon Coil-Rifle's quality (and the
+--     coil-rifle's firing values and look, on the arm's flashlight battery);
 --   * saw surgery (Lua/saw.lua): with the health window open, a double-click on a medic arm's saw in
 --     its hand slot applies it like a vanilla bone saw;
 --   * the tool wheel (Lua/armwheel.lua, shared unchanged with other arm mods, global ArmWheel): hold
@@ -29,20 +32,22 @@
 --   mount: mount/unmount patches     yes            no             yes               server process
 --   mount: built-in slots hidden     yes            yes            no                game (client)
 --   mount: list update patch         no             yes            no                game (client)
+--   arm quality (but the shot cost)  yes            yes            yes               both processes
+--   arm quality: coil shot cost      yes            no             yes               server process
 --   saw surgery                      yes            yes            no                game (client)
 --   tool wheel                       yes            yes            no                game (client)
 --   arm light: beams, drain, switch  yes            no             yes (net message) server process
 --   arm light: wheel slice           yes (direct)   yes (message)  no                game (client)
 --   arm in front                     yes            yes            no                game (client)
 --
--- Order: the six scripts only define functions while they load (core, auto hand, mount, saw, arm
--- light, arm in front; nothing calls the game). Then the features register: auto hand, the mount, saw
--- surgery, the tool wheel, the arm light (after the wheel, whose light provider it registers) and the
--- arm in front, whose installs are wrapped and never raise; then the multiplayer-client return; then the
--- upgrade step's own hooks.
+-- Order: the seven scripts only define functions while they load (core, auto hand, mount, quality, saw,
+-- arm light, arm in front; nothing calls the game). Then the features register: auto hand, the mount, arm
+-- quality, saw surgery, the tool wheel, the arm light (after the wheel, whose light provider it
+-- registers) and the arm in front, whose installs are wrapped and never raise; then the
+-- multiplayer-client return; then the upgrade step's own hooks.
 -- Those Hook.Add calls are not wrapped, so they come last: a failure there cannot keep the client-side
--- features from loading, and a joined client reaches the mount, the saw, the wheel, the arm light's
--- slice and the arm in front before the return (tests/lua/bundle.lua checks both).
+-- features from loading, and a joined client reaches the mount, arm quality, the saw, the wheel, the arm
+-- light's slice and the arm in front before the return (tests/lua/bundle.lua checks both).
 
 ProstheticsPlus = {}
 ProstheticsPlus.Path = ...
@@ -57,6 +62,7 @@ local PAP = ProstheticsPlus
 dofile(PAP.Path .. "/Lua/core.lua")
 dofile(PAP.Path .. "/Lua/autohand.lua")
 dofile(PAP.Path .. "/Lua/mount.lua")
+dofile(PAP.Path .. "/Lua/quality.lua")
 dofile(PAP.Path .. "/Lua/saw.lua")
 dofile(PAP.Path .. "/Lua/armlight.lua")
 dofile(PAP.Path .. "/Lua/armdepth.lua")
@@ -72,6 +78,10 @@ PAP.AutoHand.install(is_mp_client == true)
 -- The weapon mount: its mount and unmount logic where the game is authoritative, the built-in slots
 -- hidden on a client, the server's list followed on a multiplayer client. Its install never raises.
 PAP.Mount.install(is_mp_client ~= true, CLIENT == true)
+
+-- Arm quality: on every process, since the game does not sync a later quality change; the coil-rifle's shot
+-- cost to the arm's battery only where the game is authoritative. Its install never raises.
+PAP.Quality.install(is_mp_client ~= true)
 
 -- Saw surgery: client-side (single player or a multiplayer client); a dedicated server registers
 -- nothing. The saw acts only with the health window open, the wheel never then.

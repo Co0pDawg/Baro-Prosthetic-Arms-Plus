@@ -33,8 +33,9 @@ The light of every arm of the package (Items/armlight.xml, Lua/armlight.lua):
   be overridden;
 * every tool of every arm but the flashlight is in exactly one of ``BEAM_TOOLS``,
   ``GLOW_TOOLS`` and ``NO_BEAM_TOOLS``, and every tool of those lists is an arm's tool;
-* the DLC welding tool's ``<Override>`` equals the installed DLC item once its one
-  intended change (the beam in its Holdable) and the DLC path spelling are undone.
+* the DLC welding tool's ``<Override>`` equals the installed DLC item once its two
+  intended changes (the beam in its Holdable, and ``<Quality/>`` no longer in its
+  ClearAll, ``checks/quality.py``) and the DLC path spelling are undone.
 """
 
 import copy
@@ -63,6 +64,8 @@ from checks.engine import (
     sprite_mode,
     split_list,
 )
+from checks.quality import check_quality, undo_quality
+
 FLASHLIGHT_ID = "armflashlight"
 VANILLA_FLASHLIGHT = "flashlight"
 BEAM_ID = "armlightbeam"
@@ -375,7 +378,7 @@ def check_beam(
 def check_welder_drift(
     override: ET.Element, dlc_welder: ET.Element, source: str
 ) -> Iterator[str]:
-    """Yield a problem unless the welder override is the DLC welder plus only the beam."""
+    """Yield a problem unless the override is the DLC welder plus the beam and Quality."""
     holdables = children(override, "Holdable")
     beams = [c for h in holdables for c in h if is_beam(c)]
     if len(holdables) != 1 or len(beams) != 1:
@@ -385,11 +388,12 @@ def check_welder_drift(
         )
     undone = strip_beams(override)
     undo_paths(undone)
+    undo_quality(undone, dlc_welder)
     difference = diff_elements(undone, dlc_welder)
     if difference is not None:
         yield (
             f"{source}: {DLC_WELDER_ID} drifted from the installed DLC welder (after "
-            f"undoing the beam): {difference}"
+            f"undoing the beam and the kept Quality): {difference}"
         )
 
 
@@ -431,6 +435,7 @@ def check_part(
         mod_dir: The content package folder.
         index: The game index.
     """
+    yield from check_quality((FLASHLIGHT_ID, DLC_WELDER_ID), defined, index)
     flashlight = index.items.get(VANILLA_FLASHLIGHT)
     for arm_id in ARM_IDS:
         if arm_id not in defined:

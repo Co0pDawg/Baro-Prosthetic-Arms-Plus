@@ -1,12 +1,13 @@
 -- Tests for the bundle's start-up file (Lua/Autorun/init.lua): one suite of tests/run_tests.lua.
--- It loads the real init.lua, with all seven features, in each game mode against stubs that let every
+-- It loads the real init.lua, with all eight features, in each game mode against stubs that let every
 -- feature register, and checks which hooks and patches each mode gets (the matrix in init.lua's
 -- header). A hosted game is two of these: its own game is a multiplayer client, its server process a
 -- dedicated server. The stubs only record:
 --   * Hook.Add(event, name, fn) keeps one function per name and event, as LuaCs does (world.add_fails
 --     names one hook whose Add raises); Hook.Patch records the identifier.
 --   * LuaUserData has the members the installs call (RegisterType, MakeFieldAccessible,
---     MakeMethodAccessible, CreateEnumTable, CreateStatic); nothing is checked about them here.
+--     MakeMethodAccessible, MakePropertyAccessible, CreateEnumTable, CreateStatic); nothing is checked
+--     about them here.
 --   * Game.RoundStarted is false, so the upgrade step's load-time scan does not run.
 --   * Networking.Receive(name, fn) records the message name (the arm light's switch and answer).
 --   * Character.CharacterList is empty (the arm in front's load-time pass finds nobody).
@@ -55,6 +56,7 @@ local function reset_world(mode)
         RegisterType = function(name) return { descriptor = name } end,
         MakeFieldAccessible = function() end,
         MakeMethodAccessible = function() end,
+        MakePropertyAccessible = function() end,
         CreateEnumTable = function() return {} end,
         CreateStatic = function()
             return setmetatable({ IsDialogOpen = false }, { __call = function() return {} end })
@@ -89,48 +91,61 @@ local MODES = {
     { name = "dedicated server (and a host's server process)", client = false, server = true, multiplayer = true },
 }
 
+-- Arm quality's five patches, registered in every mode (Lua/quality.lua); its sixth, the coil-rifle's shot
+-- cost (QUALITY_USE), only where the game is authoritative.
+local QUALITY_PATCHES = ",ProstheticsPlus.qualityCanPut,ProstheticsPlus.qualityContained,ProstheticsPlus.qualityRemoved,"
+    .. "ProstheticsPlus.qualitySaveAndQuit,ProstheticsPlus.qualitySellable"
+local QUALITY_USE = ",ProstheticsPlus.qualityUse"
+
 -- What each mode registers (init.lua's matrix), by event and identifier.
 local WANT = {
     ["single player"] = {
         think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,"
-            .. "ProstheticsPlus.mountThink,ProstheticsPlus.sawThink,ProstheticsPlus.think",
-        ["item.created"] = "ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated",
+            .. "ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,ProstheticsPlus.sawThink,ProstheticsPlus.think",
+        ["item.created"] = "ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated,ProstheticsPlus.qualityItemCreated",
         roundStart = "ProstheticsPlus.armDepthRoundStart,ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart,"
-            .. "ProstheticsPlus.roundStart",
+            .. "ProstheticsPlus.qualityRoundStart,ProstheticsPlus.roundStart",
         roundEnd = "ProstheticsPlus.armDepthRoundEnd,ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,"
-            .. "ProstheticsPlus.roundEnd",
+            .. "ProstheticsPlus.qualityRoundEnd,ProstheticsPlus.roundEnd",
         stop = "ProstheticsPlus.armDepthStop",
         patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld,ProstheticsPlus.freeHands,"
             .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,ProstheticsPlus.mountRemoved,"
             .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSetModeAfter,ProstheticsPlus.mountSetModeBefore,"
-            .. "ProstheticsPlus.mountSlots,ProstheticsPlus.picked,ProstheticsPlus.putItem,ProstheticsPlus.takeItem",
+            .. "ProstheticsPlus.mountSlots,ProstheticsPlus.picked,ProstheticsPlus.putItem"
+            .. QUALITY_PATCHES .. QUALITY_USE .. ",ProstheticsPlus.takeItem",
         receives = "",
         wheel_active = true,
         light_provider = true,
     },
     ["joined client (and a host's own game)"] = {
-        think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.sawThink",
-        ["item.created"] = "ProstheticsPlus.mountItemCreated",
-        roundStart = "ProstheticsPlus.armDepthRoundStart,ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart",
-        roundEnd = "ProstheticsPlus.armDepthRoundEnd,ProstheticsPlus.armLightRoundEnd",
+        think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.qualityThink,"
+            .. "ProstheticsPlus.sawThink",
+        ["item.created"] = "ProstheticsPlus.mountItemCreated,ProstheticsPlus.qualityItemCreated",
+        roundStart = "ProstheticsPlus.armDepthRoundStart,ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart,"
+            .. "ProstheticsPlus.qualityRoundStart",
+        roundEnd = "ProstheticsPlus.armDepthRoundEnd,ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.qualityRoundEnd",
         stop = "ProstheticsPlus.armDepthStop",
         patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld,ProstheticsPlus.freeHands,"
             .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountListAfter,ProstheticsPlus.mountListBefore,"
-            .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSlots,ProstheticsPlus.putItem,ProstheticsPlus.takeItem",
+            .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSlots,ProstheticsPlus.putItem"
+            .. QUALITY_PATCHES .. ",ProstheticsPlus.takeItem",
         receives = "ProstheticsPlus.armLight.state",
         wheel_active = true,
         light_provider = true,
     },
     ["dedicated server (and a host's server process)"] = {
         think = "ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,ProstheticsPlus.mountThink,"
-            .. "ProstheticsPlus.think",
-        ["item.created"] = "ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated",
-        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart,ProstheticsPlus.roundStart",
-        roundEnd = "ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,ProstheticsPlus.roundEnd",
+            .. "ProstheticsPlus.qualityThink,ProstheticsPlus.think",
+        ["item.created"] = "ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated,ProstheticsPlus.qualityItemCreated",
+        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart,ProstheticsPlus.qualityRoundStart,"
+            .. "ProstheticsPlus.roundStart",
+        roundEnd = "ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,ProstheticsPlus.qualityRoundEnd,"
+            .. "ProstheticsPlus.roundEnd",
         stop = "",
         patches = "ProstheticsPlus.freeHands,ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,"
             .. "ProstheticsPlus.mountRemoved,ProstheticsPlus.mountSellable,ProstheticsPlus.mountSetModeAfter,"
-            .. "ProstheticsPlus.mountSetModeBefore,ProstheticsPlus.picked,ProstheticsPlus.putItem,ProstheticsPlus.takeItem",
+            .. "ProstheticsPlus.mountSetModeBefore,ProstheticsPlus.picked,ProstheticsPlus.putItem"
+            .. QUALITY_PATCHES .. QUALITY_USE .. ",ProstheticsPlus.takeItem",
         receives = "ProstheticsPlus.armLight.set",
         wheel_active = nil,
         light_provider = nil,
@@ -217,6 +232,29 @@ test("the mount loads after auto hand and installs before the multiplayer-client
     local install = source:find("PAP.Mount.install(", 1, true)
     local mp_return = source:find("if is_mp_client then", 1, true)
     check("mount.lua after autohand.lua", hand ~= nil and mount ~= nil and mount > hand)
+    check("installed before the return", install ~= nil and mp_return ~= nil and install < mp_return)
+end)
+
+test("arm quality is on in every mode, with one line and no off line", function()
+    for _, mode in ipairs(MODES) do
+        reset_world(mode)
+        load_mod()
+        eq(mode.name .. ": arm quality on", ProstheticsPlus.Quality.enabled, true)
+        eq(mode.name .. ": the shot cost only where authoritative", ProstheticsPlus.Quality.authoritative,
+            not (mode.client and mode.multiplayer))
+        check(mode.name .. ": on line", logged("[ProstheticsPlus] arm quality on"))
+        check(mode.name .. ": no off line", not logged("arm quality off"))
+        check(mode.name .. ": no unsettable value", not logged("cannot set"))
+    end
+end)
+
+test("arm quality loads after the mount and installs before the multiplayer-client return", function()
+    local source = assert(io.open(init_path, "r")):read("*a")
+    local mount = source:find('dofile(PAP.Path .. "/Lua/mount.lua")', 1, true)
+    local quality = source:find('dofile(PAP.Path .. "/Lua/quality.lua")', 1, true)
+    local install = source:find("PAP.Quality.install(is_mp_client ~= true)", 1, true)
+    local mp_return = source:find("if is_mp_client then", 1, true)
+    check("quality.lua after mount.lua", mount ~= nil and quality ~= nil and quality > mount)
     check("installed before the return", install ~= nil and mp_return ~= nil and install < mp_return)
 end)
 

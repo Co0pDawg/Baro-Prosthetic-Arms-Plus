@@ -254,6 +254,7 @@ local function reset_world(opts)
         end,
         MakeFieldAccessible = function(_, name) world.accessible[#world.accessible + 1] = name end,
         MakeMethodAccessible = function(_, name) world.accessible[#world.accessible + 1] = name end,
+        MakePropertyAccessible = function(_, name) world.accessible[#world.accessible + 1] = name end,
         CreateEnumTable = function() return { Inherit = 0, No = 1, Yes = 2 } end,
         -- ConversationAction gives the dialog flag, Sprite and Rectangle their constructors; anything
         -- else is the callable event data type.
@@ -352,8 +353,8 @@ local function double_click()
 end
 
 -- The utility arm's hooks and patches (upgrade step and auto hand), the arm light's hooks, the
--- weapon mount's hooks and patches (Lua/mount.lua) and the arm in front's (Lua/armdepth.lua),
--- registered by the same init.lua.
+-- weapon mount's hooks and patches (Lua/mount.lua), arm quality's (Lua/quality.lua) and the arm in
+-- front's (Lua/armdepth.lua), registered by the same init.lua.
 local UTILITY_PART = {
     ["ProstheticsPlus.think"] = true, ["ProstheticsPlus.itemCreated"] = true,
     ["ProstheticsPlus.roundStart"] = true, ["ProstheticsPlus.roundEnd"] = true,
@@ -372,6 +373,11 @@ local UTILITY_PART = {
     ["ProstheticsPlus.armDepthThink"] = true, ["ProstheticsPlus.armDepthRoundStart"] = true,
     ["ProstheticsPlus.armDepthRoundEnd"] = true, ["ProstheticsPlus.armDepthStop"] = true,
     ["ProstheticsPlus.armDepthHeld"] = true,
+    ["ProstheticsPlus.qualityCanPut"] = true, ["ProstheticsPlus.qualitySellable"] = true,
+    ["ProstheticsPlus.qualityContained"] = true, ["ProstheticsPlus.qualityRemoved"] = true,
+    ["ProstheticsPlus.qualitySaveAndQuit"] = true, ["ProstheticsPlus.qualityUse"] = true,
+    ["ProstheticsPlus.qualityItemCreated"] = true, ["ProstheticsPlus.qualityThink"] = true,
+    ["ProstheticsPlus.qualityRoundStart"] = true, ["ProstheticsPlus.qualityRoundEnd"] = true,
 }
 
 local function hook_count(event)
@@ -418,9 +424,11 @@ test("load on a client registers one think and says it is on", function()
     check("named hook", world.hooks.think["ProstheticsPlus.sawThink"] ~= nil)
     check("wheel hook", world.hooks.think["ArmWheel.think"] ~= nil)
     eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.0): "), 1)
-    -- The weapon mount registers SwappableProsthetic at its install (Lua/mount.lua), before the wheel does.
+    -- The weapon mount registers SwappableProsthetic at its install (Lua/mount.lua), and arm quality its
+    -- three types (Lua/quality.lua), before the wheel does.
     eq("types registered", table.concat(world.registered, " "),
-        "Barotrauma.SwappableProsthetic Barotrauma.Inventory+SlotReference Barotrauma.VisualSlot"
+        "Barotrauma.SwappableProsthetic Barotrauma.RelatedItem Barotrauma.ContentXElement"
+        .. " Barotrauma.Items.Components.RangedWeapon Barotrauma.Inventory+SlotReference Barotrauma.VisualSlot"
         .. " Barotrauma.SwappableProsthetic"
         .. " Barotrauma.ConversationAction")
     eq("one global table", type(ProstheticsPlus), "table")
@@ -656,8 +664,10 @@ test("a dedicated server registers nothing", function()
     reset_world({ client = false })
     load_mod()
     eq("no hooks", hook_count("think"), 0)
-    -- Only the weapon mount registers a type there: its private members, made reachable at install.
-    eq("no type but the weapon mount's", table.concat(world.registered, " "), "Barotrauma.SwappableProsthetic")
+    -- Only the weapon mount and arm quality register types there: their private members, made reachable at
+    -- install.
+    eq("no type but the weapon mount's and arm quality's", table.concat(world.registered, " "),
+        "Barotrauma.SwappableProsthetic Barotrauma.RelatedItem Barotrauma.ContentXElement Barotrauma.Items.Components.RangedWeapon")
     eq("no on line", logs_matching("surgery on"), 0)
 end)
 
@@ -960,9 +970,10 @@ test("the tool wheel loads on a client: patches, think, opened members, on line"
         "Barotrauma.Camera,Microsoft.Xna.Framework.Graphics.SpriteBatch")
     eq("draw kind", draw.kind, "After")
     check("think", world.hooks.think["ArmWheel.think"] ~= nil)
-    -- The weapon mount's three members (opened at its install), then the wheel's.
-    eq("opened", table.concat(world.accessible, ","),
-        "linkedItems,lastSlotType,RestrictLinkedItemHandSlots,linkedItems,requestedMode,IsAnotherItemTakingFireModeInput")
+    -- The weapon mount's three members and arm quality's two private setters (opened at their installs),
+    -- then the wheel's.
+    eq("opened", table.concat(world.accessible, ","), "linkedItems,lastSlotType,RestrictLinkedItemHandSlots,"
+        .. "MaxChargeTime,WeaponDamageModifier,linkedItems,requestedMode,IsAnotherItemTakingFireModeInput")
     eq("active", ArmWheel.active, true)
     eq("version 4", ArmWheel.VERSION, 4)
     eq("on line", logs_matching("[ArmWheel] tool wheel on (v4): "), 1)
@@ -2124,7 +2135,8 @@ test("a dedicated server registers nothing for the wheel", function()
     load_wheel()
     eq("loaded directly: no patches", other_patch(), nil)
     eq("no hooks", hook_count("think"), 0)
-    eq("no type but the weapon mount's", table.concat(world.registered, " "), "Barotrauma.SwappableProsthetic")
+    eq("no type but the weapon mount's and arm quality's", table.concat(world.registered, " "),
+        "Barotrauma.SwappableProsthetic Barotrauma.RelatedItem Barotrauma.ContentXElement Barotrauma.Items.Components.RangedWeapon")
     eq("inactive", ArmWheel.active, false)
     eq("request refused", ArmWheel.request_mode(new_item("x", false), 1), false)
 end)

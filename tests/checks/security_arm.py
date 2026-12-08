@@ -42,8 +42,8 @@ baton's glow) is checked by ``checks/arm_light.py``:
 * the baton, merged onto the installed ``stunbaton``, is a variant of it, hidden in
   menus, passes the medic arms' tool check (the Remove effect, one Body without a
   radius, one MeleeWeapon with slots exactly ``RightHand,LeftHand`` and its grip on
-  the sprite, the parent's loot, price, recipe, deconstruct, quality and upgrade data
-  cleared), keeps the vanilla baton's battery ItemContainer unchanged and its
+  the sprite, the parent's loot, price, recipe, deconstruct and upgrade data cleared;
+  its quality stats are ``checks/quality.py``'s), keeps the vanilla baton's battery ItemContainer unchanged and its
   MeleeWeapon's Attack and effects unchanged (its glow aside), and has an
   InventoryIcon.
 """
@@ -54,6 +54,7 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 
 from checks.arm_light import strip_beams
+from checks.quality import check_quality
 from checks.diver_arm import LOOT_ATTRIBUTES, check_icon, without_paths
 from checks.engine import (
     HOLDABLE_TYPES,
@@ -548,6 +549,7 @@ def check_part(
         index: The game index.
         mod_keys: The text keys the mod's Text files define.
     """
+    yield from check_quality((ARM_ID, BATON_ID), defined, index)
     medic = defined[MEDIC_ARM_ID][1] if MEDIC_ARM_ID in defined else None
     if ARM_ID in defined:
         source, arm, _ = defined[ARM_ID]

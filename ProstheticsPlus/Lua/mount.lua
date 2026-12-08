@@ -1,7 +1,8 @@
 -- Prosthetics Plus weapon mount: the Security Arm's third container slot (Items/securityarm.xml) takes one
 -- one-handed weapon from a fixed list and makes it the arm's last mode. Loaded by Lua/Autorun/init.lua after
--- Lua/autohand.lua (it uses UAP.identifier_of, UAP.to_array, UAP.swappable_of, UAP.SIDES and
--- AutoHand.is_own_tool); its state is ProstheticsPlus.Mount.
+-- Lua/autohand.lua (it uses UAP.identifier_of, UAP.to_array, UAP.swappable_of, UAP.SIDES, the refusals'
+-- helpers UAP.has_component, UAP.is_deconstructor and UAP.hand_item, and AutoHand.is_own_tool); its state
+-- is ProstheticsPlus.Mount.
 --
 -- Without this file the arm's container is closed (drawinventory and allowdraganddrop false in the XML), so
 -- nothing can be mounted. With it:
@@ -108,13 +109,6 @@ local function is_arm_item(item)
     return item ~= nil and tostring(item.Prefab.Identifier) == M.ARM_ID
 end
 
-local function has_component(item, name)
-    for _, component in ipairs(UAP.to_array(item.Components)) do
-        if tostring(component.Name) == name then return true end
-    end
-    return false
-end
-
 -- True for an item in or from a Security Arm that is not one of the arm's own two tools: a weapon.
 local function is_weapon(arm, item)
     return item ~= nil and not UAP.AutoHand.is_own_tool(arm, item)
@@ -162,22 +156,10 @@ function M.is_mounted(arm, item)
     return listed(list, item)
 end
 
--- The item in the hand the worn arm works, or nil (an arm in a crate has no IsInLimbSlot: it raises).
-local function hand_item(arm)
-    local inventory = arm.ParentInventory
-    if inventory == nil then return nil end
-    for _, side in ipairs(UAP.SIDES) do
-        local read, worn = pcall(function() return inventory.IsInLimbSlot(arm, InvSlotType[side.prosthetic]) end)
-        if not read then return nil end
-        if worn == true then return inventory.GetItemInLimbSlot(InvSlotType[side.hand]) end
-    end
-    return nil
-end
-
 -- True when the hand the worn arm works holds a weapon of the arm's other than `item`, marked with a tool
 -- index (public reads only).
 local function held_weapon(arm, item)
-    local held = hand_item(arm)
+    local held = UAP.hand_item(arm)
     return held ~= nil and held.ID ~= item.ID and is_weapon(arm, held) and held.ProstheticSwappableIndex >= 0
 end
 
@@ -212,7 +194,7 @@ end
 
 local function in_deconstructor(item)
     local parent = item.Container
-    return parent ~= nil and has_component(parent, "Deconstructor")
+    return parent ~= nil and UAP.has_component(parent, "Deconstructor")
 end
 
 -- True when `item` is inside a Security Arm, at any depth (its Item.Container chain).
@@ -311,21 +293,13 @@ local function removed(instance, ptable)
     M.unmount(arm, item)
 end
 
--- Item identifier -> whether that item has a Deconstructor component (components come from the prefab).
-local deconstructor_ids = {}
-
 -- What a put goes into: "arm" (a Security Arm), "deconstructor", or nil for anything else. Reads one
--- identifier, the owner's, and that kind's components once.
+-- identifier, the owner's, and that kind's components once (UAP.is_deconstructor, Lua/core.lua).
 local function put_target(instance)
     local owner = instance.Owner -- an ItemInventory's owner is always an Item
     local id = tostring(owner.Prefab.Identifier)
     if id == M.ARM_ID then return "arm", owner end
-    local deconstructor = deconstructor_ids[id]
-    if deconstructor == nil then
-        deconstructor = has_component(owner, "Deconstructor")
-        deconstructor_ids[id] = deconstructor
-    end
-    if deconstructor then return "deconstructor", owner end
+    if UAP.is_deconstructor(owner, id) then return "deconstructor", owner end
     return nil
 end
 

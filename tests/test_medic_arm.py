@@ -96,6 +96,7 @@ ARM = (
     + ARM_PRICE
     + ARM_FAB
     + ARM_DECON
+    + "<Quality/>"  # the fabricator can give the arm a level (checks/quality.py)
     + wearable("Left")
     + wearable("Right")
     + f'<ItemContainer capacity="4" SpawnWithIdOnce="true" spawnwithid="{SPAWN}"/>'

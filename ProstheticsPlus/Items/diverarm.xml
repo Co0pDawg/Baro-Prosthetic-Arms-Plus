@@ -58,10 +58,18 @@
     the battery; the arm has no light of its own, and its other tools carry the arm light (a beam on the harpoon
     gun, a glow on the knife and the sonar) fed by that battery (Lua/armlight.lua). Unreleased, so no saved arm lacks the flashlight and no upgrade step adds it.
     No PreferredContainer has a spawnprobability or an amount, so the arm never spawns as loot.
+    Quality: the arm has a Quality component with no stats of its own (the fabricator gives a level only to an item
+    with one, Fabricator.cs:663) and its recipe a RequiredSkill, weapons 50 (the level comes only from the recipe's
+    RequiredSkills and the maker's talents, Fabricator.cs:660-735): a maker above weapons 60 has a chance of +1
+    (certain at 100), above 80 a further chance of +2, also certain at 100 (so a maker at 100 makes it excellent) (:618-619, :632-645, :681-717). With LuaCs, Lua/quality.lua
+    gives that level to the arm's tools (README.md, "Quality").
     Price: base price 1000 (the DLC arm's 900 + the diving knife's 29 + the handheld sonar's 150, rounded down),
     sold="false" and no store entry, so no store sells it (PriceInfo.cs:140, 174).
     Fabricate: at a regular fabricator from one Harpoon Gun Arm, one diving knife and one handheld sonar, no
-    requiresrecipe and no skill (the DLC arm's own recipe has none). A RequiredItem by identifier matches only that
+    requiresrecipe, with weapons 50 (the DLC arm's own recipe has no skill; this one has it for the quality level
+    above). Besides the level, the skill sets the time (20 s at 50, faster above, slower below, Fabricator.cs:861-880),
+    gives the maker weapons skill (:575-585) and colours the recipe by skill (client Fabricator.cs:1186-1206,
+    1351-1355); anyone can still make it. A RequiredItem by identifier matches only that
     identifier (ItemPrefab.cs:167-170), so the crude harpoon arms (prostheticharpoongun_crude and its mincer
     variant, other identifiers) cannot stand in for the DLC arm. Ingredients must be at full condition
     (ItemPrefab.cs:322-323). Deconstruct: one Harpoon Gun Arm (the knife and sonar are not returned).
@@ -73,6 +81,7 @@
     <Body width="180" height="20" density="15" />
     <Price baseprice="1000" sold="false"/>
     <Fabricate suitablefabricators="fabricator" requiredtime="20">
+      <RequiredSkill identifier="weapons" level="50"/>
       <RequiredItem identifier="prostheticharpoongun" />
       <RequiredItem identifier="divingknife" />
       <RequiredItem identifier="handheldsonar" />
@@ -80,6 +89,7 @@
     <Deconstruct time="15">
       <Item identifier="prostheticharpoongun" />
     </Deconstruct>
+    <Quality/>
     <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
       <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54"/>
       <!-- the arm blade's bare hand, shown in modes 0, 2, 3 and 4 -->
@@ -140,6 +150,27 @@
     the DLC arm's gun does. Differences from the DLC gun: no nameidentifier (it has its own name), and the house
     Remove effect (delay="1", as every tool of this mod), and the arm light's beam in the Holdable. The harpoon
     gun's Body has no radius to zero.
+    Quality: unlike the DLC gun, the harpoon gun's Quality (FirepowerMultiplier 0.1 per level) is kept, not cleared;
+    with LuaCs its level is the arm's, or the stored gun's (below).
+    The gun slot: a third slot (index 2, after the spears and the flashlight), a second SubContainer that takes only a
+    real harpoongun or harpooncoilrifle (allowvariants="false", RelatedItem.cs:172-194), hidden like the spears. Its
+    Containable also excludes both guns, and an exclusion wins over the list (RelatedItem.MatchesItem checks
+    ExcludedIdentifiers first), so without LuaCs the slot takes nothing; Lua/quality.lua lifts the exclusion at run
+    time (RelatedItem.JoinedExcludedIdentifiers, public, never saved: each item builds its own RelatedItem from this
+    XML, ItemContainer.cs:358-392). The spear and flashlight slots are untouched. A tool saved before the slot existed
+    loads with it empty (ItemContainer.Load restores saved slots by index, ItemContainer.cs:1317-1333). With LuaCs the
+    stored gun's quality and, for the coil-rifle while the arm's flashlight battery has charge (each coil shot takes
+    the coil-rifle's own battery cost), its firing values go to this gun (Lua/quality.lua); spear capacity
+    and the shot sound stay this gun's. A stored gun's own spears are fired after this gun's (RangedWeapon.cs:353-379
+    reads contained items' contents too); nothing moves them.
+    Look with a coil-rifle stored: two DecorativeSprites drawn only while the RangedWeapon's HoldTrigger is true, which
+    only Lua/quality.lua sets (the coil-rifle's holdtrigger; the harpoon gun has none): the gun's own sprite again,
+    multiplied by a dark grey (0.42,0.42,0.46) and drawn just in front of it, and one block of the coil-rifle's
+    orange and green slats (vanilla weapons_new.png 267,389,25,10) on the gun's thick middle, centred on sprite point
+    (96, 12.5) of the 182x27 sprite (offset 5,1 from its centre, y up). A decorative sprite is tinted by its own colour
+    times the item's SpriteColor (client Item.cs:675-679), so the overlay darkens the gun and the slats keep their
+    colours. Both follow the held gun's rotation and flip as its sprite does (client Item.cs:550, 686-718). Read from
+    the source, not seen in game.
   -->
   <Item identifier="diverarm_harpoongun" variantof="harpoongun" hideinmenus="true">
     <ClearAll>
@@ -147,7 +178,6 @@
       <Deconstruct/>
       <Fabricate/>
       <Price/>
-      <Quality/>
       <Upgrade/>
       <SkillRequirementHint />
     </ClearAll>
@@ -166,7 +196,18 @@
       <SubContainer>
         <Containable itempos="18,0" />
       </SubContainer>
+      <!-- the gun slot: closed until Lua/quality.lua lifts the exclusion -->
+      <SubContainer capacity="1" maxstacksize="1">
+        <Containable items="harpoongun,harpooncoilrifle" excludeditems="harpoongun,harpooncoilrifle" allowvariants="false" hide="true" />
+      </SubContainer>
     </ItemContainer>
+    <!-- the coil-rifle look, shown while HoldTrigger is true (a coil-rifle is stored, the arm's battery has charge and LuaCs runs) -->
+    <DecorativeSprite texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="64,360,182,27" origin="0.5,0.5" depth="0.5499997" color="0.42,0.42,0.46,1.0">
+      <Conditional HoldTrigger="true" targetitemcomponent="RangedWeapon" />
+    </DecorativeSprite>
+    <DecorativeSprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="267,389,25,10" origin="0.5,0.5" offset="5,1" depth="0.5499994">
+      <Conditional HoldTrigger="true" targetitemcomponent="RangedWeapon" />
+    </DecorativeSprite>
     <ItemComponent>
       <StatusEffect type="OnNotContained" targettype="This" delay="1">
         <Remove />
@@ -181,7 +222,8 @@
     A MeleeWeapon's handle is in drawn pixels (not scaled with the item, MeleeWeapon.cs:206-276), so keeping the
     scale and the handle together keeps the grip where vanilla has it: sprite point (13, 8) of the 66x16 knife.
     It hits with its Body (MeleeWeapon.cs:38, 140-144): the knife's own 65x15 box, the size of the blade sprite.
-    Only the slots change: "Any,RightHand,LeftHand" loses Any. The knife's Body has no radius to zero.
+    Only the slots change: "Any,RightHand,LeftHand" loses Any. The knife's Body has no radius to zero. It keeps the
+    knife's Quality (StrikingPowerMultiplier 0.1 per level); with LuaCs its level is the arm's.
   -->
   <Item identifier="diverarm_knife" variantof="divingknife" hideinmenus="true">
     <ClearAll>
@@ -189,7 +231,6 @@
       <Deconstruct/>
       <Fabricate/>
       <Price/>
-      <Quality/>
       <Upgrade/>
     </ClearAll>
     <MeleeWeapon slots="RightHand,LeftHand">

@@ -10,13 +10,18 @@
     4 flashlight.
     No PreferredContainer has a spawnprobability, so the arm never spawns as loot.
     No requiresrecipe: unlocking it through the DLC's research would need a second TechnologyRecipeUnlock for a
-    DLC technology, which could replace the DLC's own unlocks and cannot be checked offline. Anyone can make it: RequiredSkill only sets the speed (20 s at medical 50, slower below).
+    DLC technology, which could replace the DLC's own unlocks and cannot be checked offline. Anyone can make it: RequiredSkill sets the speed (20 s at medical 50, slower below) and the chance of a quality level (Quality, below).
     Mode 4 is the arm flashlight (armflashlight, Items/armlight.xml), shared by every arm of the package and
     always the last tool: it holds the battery. The arm carries no light of its own; each other tool carries the
     arm light (a beam on the syringe guns, a glow on the saw and the pouch), fed by that flashlight's battery and
     switched from the tool wheel (Lua/armlight.lua).
     The medic arms were never released, so no upgrade step adds the flashlight: a Medic Arm from a test save made
     before the flashlight (three tools) gets no flashlight and no upgrade, and a new arm is needed.
+    Quality: a Quality component with no stats (the fabricator gives a level only to an item with one,
+    Fabricator.cs:663); the level comes from the recipe's RequiredSkill, medical 50, and the maker's talents
+    (Fabricator.cs:660-735): above medical 60 a chance of +1 (certain at 100), above 80 a further chance of +2, also certain at 100 (so a maker at 100 makes it excellent). None
+    of its tools has quality stats (the vanilla bone saw, syringe guns and flashlight have none, and the pouch has no
+    vanilla counterpart), so the level changes no tool; Lua/quality.lua still hands it down.
   -->
   <Item identifier="medicarmprosthetic" category="Equipment,Medical" tags="smallitem,prosthetic,multimodeprosthetic" scale="0.55" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light" InventoryIconColor="185,225,195,255" SpriteColor="185,225,195,255">
     <PreferredContainer primary="medcab" secondary="medcontainer,engcab,outpostcrewcabinet" />
@@ -38,6 +43,7 @@
       <Item identifier="titaniumaluminiumalloy" amount="2" />
       <Item identifier="plastic" />
     </Deconstruct>
+    <Quality/>
     <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
       <Sprite name="Medic Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
       <!-- the arm blade's bare hand ("Armblade Hand Extended"), shown in mode 0 on both sides -->
@@ -131,6 +137,7 @@
     <Deconstruct time="15">
       <Item identifier="medicarmprosthetic" />
     </Deconstruct>
+    <Quality/>
     <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
       <Sprite name="Medic Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
       <Sprite name="Medic Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">

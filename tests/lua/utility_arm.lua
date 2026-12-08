@@ -587,7 +587,8 @@ local stub_globals = {
 -- The weapon mount's patches on a method named alone (Lua/mount.lua: the only methods of their names).
 local BY_NAME_PATCHES = {
     ["ProstheticsPlus.mountSellable"] = true, ["ProstheticsPlus.mountListBefore"] = true,
-    ["ProstheticsPlus.mountListAfter"] = true,
+    ["ProstheticsPlus.mountListAfter"] = true, ["ProstheticsPlus.qualitySellable"] = true,
+    ["ProstheticsPlus.qualitySaveAndQuit"] = true, -- arm quality's Save & Quit restore (Lua/quality.lua)
     ["ProstheticsPlus.takeItem"] = true, -- auto hand's Patch C on TryPutItemWithAutoEquipCheck
 }
 
@@ -672,6 +673,9 @@ local function install_stubs(opts)
         end,
         MakeMethodAccessible = function(descriptor, method)
             world.accessible[descriptor.name .. "." .. method] = true
+        end,
+        MakePropertyAccessible = function(descriptor, property)
+            world.accessible[descriptor.name .. "." .. property] = true
         end,
     }
     print = function(...)
@@ -1028,14 +1032,17 @@ scenario("the field is made accessible before it is written", function()
 end)
 
 -- The registered patches as "identifier=class.method:kind(params)", without the weapon mount's
--- (Lua/mount.lua) and the arm in front's (Lua/armdepth.lua), whose registrations per game mode
--- tests/lua/bundle.lua pins.
+-- (Lua/mount.lua), arm quality's (Lua/quality.lua) and the arm in front's (Lua/armdepth.lua), whose
+-- registrations per game mode tests/lua/bundle.lua pins.
 local MOUNT_PATCHES = {
     ["ProstheticsPlus.mountCanPut"] = true, ["ProstheticsPlus.mountSellable"] = true,
     ["ProstheticsPlus.mountContained"] = true, ["ProstheticsPlus.mountRemoved"] = true, ["ProstheticsPlus.mountSetModeBefore"] = true,
     ["ProstheticsPlus.mountSetModeAfter"] = true, ["ProstheticsPlus.mountListBefore"] = true,
     ["ProstheticsPlus.mountListAfter"] = true, ["ProstheticsPlus.mountSlots"] = true,
     ["ProstheticsPlus.armDepthHeld"] = true,
+    ["ProstheticsPlus.qualityCanPut"] = true, ["ProstheticsPlus.qualitySellable"] = true,
+    ["ProstheticsPlus.qualityContained"] = true, ["ProstheticsPlus.qualityRemoved"] = true,
+    ["ProstheticsPlus.qualitySaveAndQuit"] = true, ["ProstheticsPlus.qualityUse"] = true,
 }
 -- The arm in front's client hooks (Lua/armdepth.lua), left out of the counts below.
 local DEPTH_HOOKS = {
@@ -1062,19 +1069,23 @@ scenario("the multiplayer-client guard queues nothing and registers only the inv
     -- of the upgrade or auto hand.
     local others = 0
     for name in pairs(world.hooks.think or {}) do
-        if name ~= "ProstheticsPlus.sawThink" and not DEPTH_HOOKS[name] then others = others + 1 end
+        if name ~= "ProstheticsPlus.sawThink" and name ~= "ProstheticsPlus.qualityThink" and not DEPTH_HOOKS[name] then
+            others = others + 1
+        end
     end
-    eq("no think hook but the saw's and the arm in front's", others, 0)
+    eq("no think hook but the saw's, arm quality's and the arm in front's", others, 0)
     local created = {}
     for name in pairs(world.hooks["item.created"] or {}) do
-        if name ~= "ProstheticsPlus.mountItemCreated" then created[#created + 1] = name end
+        if name ~= "ProstheticsPlus.mountItemCreated" and name ~= "ProstheticsPlus.qualityItemCreated" then
+            created[#created + 1] = name
+        end
     end
-    eq("no item.created hook but the mount's", table.concat(created, ","), "")
+    eq("no item.created hook but the mount's and arm quality's", table.concat(created, ","), "")
     local round_end = {}
     for name in pairs(world.hooks.roundEnd or {}) do
-        if not DEPTH_HOOKS[name] then round_end[#round_end + 1] = name end
+        if not DEPTH_HOOKS[name] and name ~= "ProstheticsPlus.qualityRoundEnd" then round_end[#round_end + 1] = name end
     end
-    eq("no roundEnd hook but the arm in front's", table.concat(round_end, ","), "")
+    eq("no roundEnd hook but the arm in front's and arm quality's", table.concat(round_end, ","), "")
     check("client load line", printed("multiplayer client): the server upgrades the arms."))
     check("auto hand line", printed("[ProstheticsPlus] auto hand on (multiplayer client: the server handles pickups)"))
     eq("only the inventory-move patches B and C", patches_but_mount(), PATCHES_B_C)

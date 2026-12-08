@@ -76,6 +76,45 @@ function UAP.is_tool(item)
     return identifier ~= nil and UAP.TOOL_SLOT[identifier] ~= nil
 end
 
+-- Shared by the weapon mount's and the arm quality's sale and deconstructor refusals (Lua/mount.lua,
+-- Lua/quality.lua): public reads only, and each raises on an engine error (the callers decide).
+
+-- True when the item has a component of that name (components come from the prefab).
+function UAP.has_component(item, name)
+    for _, component in ipairs(UAP.to_array(item.Components)) do
+        if tostring(component.Name) == name then return true end
+    end
+    return false
+end
+
+-- Item identifier -> whether that item has a Deconstructor component, read once per identifier.
+local deconstructor_ids = {}
+
+-- True when `owner` (an Item) is a deconstructor. Reads one identifier (or takes `id`, the caller's read of
+-- it), and that kind's components once.
+function UAP.is_deconstructor(owner, id)
+    id = id or tostring(owner.Prefab.Identifier)
+    local deconstructor = deconstructor_ids[id]
+    if deconstructor == nil then
+        deconstructor = UAP.has_component(owner, "Deconstructor")
+        deconstructor_ids[id] = deconstructor
+    end
+    return deconstructor
+end
+
+-- The item in the hand a worn prosthetic arm works, or nil (an arm in a crate has no IsInLimbSlot: it
+-- raises, and gives nil here).
+function UAP.hand_item(arm)
+    local inventory = arm.ParentInventory
+    if inventory == nil then return nil end
+    for _, side in ipairs(UAP.SIDES) do
+        local read, worn = pcall(function() return inventory.IsInLimbSlot(arm, InvSlotType[side.prosthetic]) end)
+        if not read then return nil end
+        if worn == true then return inventory.GetItemInLimbSlot(InvSlotType[side.hand]) end
+    end
+    return nil
+end
+
 -- Wraps a hook callback so an error is logged instead of breaking the hook.
 function UAP.guarded(name, fn)
     return function(...)

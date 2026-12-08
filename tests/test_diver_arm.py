@@ -495,7 +495,7 @@ class ArmRuleTest(unittest.TestCase):
         assert has(self.broken(lambda a: None, divingknife=129), "baseprice 1100")
 
     def test_recipe(self) -> None:
-        """Regular fabricator, no recipe unlock, no skill, the three ingredients."""
+        """Regular fabricator, no recipe unlock, weapons 50, the three ingredients."""
         def at(fabricator: str) -> Callable[[ET.Element], None]:
             return lambda a: a.find("Fabricate").set("suitablefabricators", fabricator)
 
@@ -505,10 +505,14 @@ class ArmRuleTest(unittest.TestCase):
         )
         assert has(problems, "requiresrecipe is true")
 
-        def skilled(arm: ET.Element) -> None:
-            ET.SubElement(arm.find("Fabricate"), "RequiredSkill", identifier="weapons")
+        def unskilled(arm: ET.Element) -> None:
+            arm.find("Fabricate").remove(arm.find("Fabricate/RequiredSkill"))
 
-        assert has(self.broken(skilled), "has a RequiredSkill")
+        assert has(self.broken(unskilled), "RequiredSkill is [], want [('weapons', '50')]")
+        problems = self.broken(
+            lambda a: a.find("Fabricate/RequiredSkill").set("level", "30")
+        )
+        assert has(problems, "RequiredSkill is [('weapons', '30')]")
         problems = self.broken(
             lambda a: a.find("Fabricate").remove(a.find("Fabricate/RequiredItem[3]"))
         )
@@ -614,7 +618,7 @@ class ToolRuleTest(unittest.TestCase):
         )
         assert has(problems, "<Holdable> differs from prostheticharpoongun_harpoongun")
         problems = self.broken(
-            GUN, lambda t: t.find("ClearAll").remove(t.find("ClearAll/Quality"))
+            GUN, lambda t: t.find("ClearAll").remove(t.find("ClearAll/Upgrade"))
         )
         assert has(problems, "<ClearAll> differs from prostheticharpoongun_harpoongun")
 

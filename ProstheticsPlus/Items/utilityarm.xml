@@ -2,13 +2,22 @@
 <Items>
   <!--
     Utility Arm Plus. The override is a copy of the Home & Harbor DLC's utilityarmprosthetic
-    (DLC Content/Items/Prosthetics/Prosthetics.xml, lines 311-368 in DLC 1.28.1.0) with three changes only:
+    (DLC Content/Items/Prosthetics/Prosthetics.xml, lines 311-368 in DLC 1.28.1.0) with five changes only:
       1. DLC file paths use %ModDir:Home &amp; Harbor Expansion% (inside this mod %ModDir% would mean this mod).
       2. The ItemContainer holds 6 tools; the three new ones come last, so modes 1-3 keep their order:
          4 plasma cutter, 5 crowbar, 6 the arm flashlight (armflashlight, Items/armlight.xml).
       3. Each Wearable has a mode 4 sprite (a copy of its mode 3 welding tool sprite), and mode 5 and mode 6
          sprites (copies of its mode 0 hand sprite: the crowbar and the flashlight are held in the arm's hand,
          which stays visible).
+      4. A Quality component with no stats after Deconstruct: the fabricator gives a level only to an item with a
+         Quality child (Fabricator.cs:663); with LuaCs, Lua/quality.lua gives that level to the arm's tools. The
+         damaged variant inherits it.
+      5. A RequiredSkill (mechanical 50) first in Fabricate, which the DLC recipe lacks: the fabricator's level
+         comes only from the recipe's RequiredSkills and the maker's talents (Fabricator.cs:660-735), so without
+         one the arm would almost never get a level. A maker above mechanical 60 has a chance of +1 (certain at
+         100), above 80 a further chance of +2, also certain at 100 (so a maker at 100 makes it excellent) (:618-619, :632-645, :681-717). It also sets the time (20 s at 50,
+         faster above, slower below, :861-880), gives the maker mechanical skill (:575-585) and colours the recipe
+         by skill in the fabricator (client Fabricator.cs:1186-1206, 1351-1355); anyone can still make it.
     The arm carries no light of its own: the flashlight mode is the arm's light, and every other tool but the
     screwdriver and the wrench carries a beam (the crowbar a glow) fed by that flashlight's battery (Items/armlight.xml,
     Lua/armlight.lua).
@@ -33,6 +42,7 @@
         </Price>
       </Price>
       <Fabricate suitablefabricators="descendantfabricator" requiredtime="20" requiresrecipe="true">
+        <RequiredSkill identifier="mechanical" level="50"/>
         <RequiredItem identifier="titaniumaluminiumalloy" amount="3" />
         <RequiredItem identifier="steel" />
         <RequiredItem identifier="rubber" amount="2" />
@@ -41,6 +51,7 @@
         <Item identifier="titaniumaluminiumalloy" amount="2" />
         <Item identifier="rubber" />
       </Deconstruct>
+      <Quality/>
       <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
         <Sprite name="Utility Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="144,1,19,47" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.5,0.44"/>
         <Sprite name="Utility Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="146,48,19,25" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.42,0.3" depthlimb="LeftForearm">
@@ -108,12 +119,16 @@
   <!--
     Mode 3: the DLC's own welding tool, overridden only to carry the arm light's beam (Items/armlight.xml). The
     override is the installed DLC's utilityarm_weldingtool (DLC Prosthetics.xml:447-465 in DLC 1.28.1.0) with
-    two changes only: DLC file paths use %ModDir:Home &amp; Harbor Expansion%, and the Holdable holds the beam.
+    three changes only: DLC file paths use %ModDir:Home &amp; Harbor Expansion%, the Holdable holds the beam, and
+    <Quality/> is no longer in ClearAll, so it keeps the welding tool's Quality (RepairToolStructureRepairMultiplier
+    0.1 per level; with LuaCs its level is the arm's, Lua/quality.lua).
     tests/check_xml.py fails when the installed DLC welder no longer equals this copy with those changes undone.
     The DLC screwdriver and wrench (modes 1 and 2) get no beam and are not overridden: the DLC clears their Body
     (<Body/> in their ClearAll, DLC Prosthetics.xml:416, 434), and a light on an item without a body is never
     lit while held (LightComponent.cs:445-451) and has no aim to follow (Holdable.Update returns without a
-    body, Holdable.cs:1686).
+    body, Holdable.cs:1686). They get no quality either: the DLC clears their Quality too, and the vanilla
+    screwdriver's and wrench's one stat, RepairSpeed, is read from the device being repaired, not from the tool
+    (Repairable.cs:583).
   -->
   <Override>
     <Item identifier="utilityarm_weldingtool" variantof="weldingtool" hideinmenus="true">
@@ -122,7 +137,6 @@
         <Deconstruct/>
         <Fabricate/>
         <Price/>
-        <Quality/>
         <Upgrade/>
       </ClearAll>
       <Body width="1" height="1"/>
@@ -154,6 +168,8 @@
     Needs an oxygen tank inside, like the vanilla plasma cutter. Never a welding fuel tank: the vanilla
     plasma cutter makes a welding fuel tank explode on use (Content/Items/Tools/tools.xml, the OnUse effect on
     weldingfueltank), and this cutter inherits that.
+    It keeps the plasma cutter's Quality (RepairToolStructureDamageMultiplier and RepairToolDeattachTimeMultiplier,
+    0.1 per level each); with LuaCs its level is the arm's (Lua/quality.lua).
   -->
   <Item identifier="utilityarm_plasmacutter" variantof="plasmacutter" hideinmenus="true">
     <ClearAll>
@@ -161,7 +177,6 @@
       <Deconstruct/>
       <Fabricate/>
       <Price/>
-      <Quality/>
       <Upgrade/>
     </ClearAll>
     <Body width="1" height="1" radius="0"/>
@@ -193,6 +208,8 @@
     the fist on the shaft near its straight end, so it looks held in the hand. The tuning values all sit on the
     item line and the Holdable line below; check them in game (TESTING.md row U5). The Holdable holds the arm
     light's glow (Items/armlight.xml).
+    It keeps the crowbar's Quality (StrikingPowerMultiplier 0.1 per level; with LuaCs its level is the arm's), which
+    changes nothing here: only a MeleeWeapon reads it (MeleeWeapon.cs:443), and this crowbar has none.
   -->
   <Item identifier="utilityarm_crowbar" variantof="crowbar" hideinmenus="true" scale="0.35">
     <ClearAll>
@@ -201,7 +218,6 @@
       <Deconstruct/>
       <Fabricate/>
       <Price/>
-      <Quality/>
       <Upgrade/>
     </ClearAll>
     <Body width="1" height="1"/>

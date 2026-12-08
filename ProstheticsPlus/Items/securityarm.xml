@@ -21,6 +21,10 @@
     By the game's own rules, deconstructing the arm destroys a mounted weapon (removecontaineditemsondeconstruct,
     Deconstructor.cs:353-355), and so does selling it (CargoManager.cs:544). While the mount is on, Lua/mount.lua
     refuses both for an arm that holds a weapon; with LuaCs off nothing guards them (README.md).
+    Quality: a Quality component with no stats (the fabricator gives a level only to an item with one,
+    Fabricator.cs:663); the level comes from the recipe's RequiredSkill, weapons 50, and the maker's talents
+    (Fabricator.cs:660-735): above weapons 60 a chance of +1 (certain at 100), above 80 a further chance of +2, also certain at 100 (so a maker at 100 makes it excellent). With
+    LuaCs, Lua/quality.lua gives that level to the stun baton and the flashlight, never to a mounted weapon.
   -->
   <Item identifier="securityarmprosthetic" category="Equipment,Weapon" tags="smallitem,prosthetic,multimodeprosthetic" scale="0.55" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light" InventoryIconColor="235,195,190,255" SpriteColor="235,195,190,255">
     <PreferredContainer primary="secarmcab" secondary="armcab,outpostcrewcabinet" />
@@ -38,6 +42,7 @@
       <Item identifier="titaniumaluminiumalloy" amount="2" />
       <Item identifier="steel" />
     </Deconstruct>
+    <Quality/>
     <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
       <Sprite name="Security Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
       <!-- the arm blade's bare hand ("Armblade Hand Extended"), shown in every mode: modes 1 to 3 are copies of mode 0 -->
@@ -88,7 +93,8 @@
     its MeleeWeapon with the Attack and every OnUse effect, held as vanilla holds it, and its one-slot ItemContainer
     that takes a mobilebattery (the shock needs a battery inside, as on the vanilla baton). A battery goes in by drag
     onto the held baton, as onto the arm's held flashlight. Only the MeleeWeapon's slots change: the vanilla
-    "Any,RightHand,LeftHand" loses Any. It carries the arm light's glow (it swings; Items/armlight.xml).
+    "Any,RightHand,LeftHand" loses Any. It carries the arm light's glow (it swings; Items/armlight.xml). It keeps the
+    baton's Quality (StrikingPowerMultiplier 0.25 per level); with LuaCs its level is the arm's.
   -->
   <Item identifier="securityarm_stunbaton" variantof="stunbaton" hideinmenus="true">
     <ClearAll>
@@ -96,7 +102,6 @@
       <Deconstruct/>
       <Fabricate/>
       <Price/>
-      <Quality/>
       <Upgrade/>
     </ClearAll>
     <MeleeWeapon slots="RightHand,LeftHand">

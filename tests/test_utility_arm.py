@@ -63,12 +63,19 @@ def arm(
     extras: tuple[str, str] = ("", ""),
     light: str = "",
     interface: str = "",
+    quality: str = "",
+    skill: str = "",
 ) -> str:
-    """Return a fixture utilityarmprosthetic (``light`` in each forearm sprite)."""
+    """Return a fixture utilityarmprosthetic (``light`` in each forearm sprite).
+
+    ``quality`` is the mod arm's Quality component and ``skill`` its recipe's added
+    RequiredSkill (the DLC arm has neither).
+    """
     return (
         '<Item identifier="utilityarmprosthetic" tags="prosthetic">'
         f'<Sprite texture="{tex}" sourcerect="0,0,16,16"/>'
-        '<Fabricate><RequiredItem identifier="steel"/></Fabricate>'
+        f'<Fabricate>{skill}<RequiredItem identifier="steel"/></Fabricate>'
+        + quality
         + wearable("Left", tex, extras[0], light)
         + wearable("Right", tex, extras[1], light)
         + f'<ItemContainer capacity="{capacity}" SpawnWithIdOnce="true" '
@@ -97,6 +104,7 @@ def mode_sprite(side: str, mode: int) -> str:
     )
 
 
+SKILL = '<RequiredSkill identifier="mechanical" level="50"/>'
 ORIGINAL = "utilityarm_screwdriver,utilityarm_wrench,utilityarm_weldingtool"
 FIVE = ORIGINAL + ",utilityarm_plasmacutter,utilityarm_crowbar"
 SIX = FIVE + ",armflashlight"
@@ -108,6 +116,8 @@ MOD_ARM = arm(
         mode_sprite("Left", 4) + mode_sprite("Left", 5) + mode_sprite("Left", 6),
         mode_sprite("Right", 4) + mode_sprite("Right", 5) + mode_sprite("Right", 6),
     ),
+    quality="<Quality/>",
+    skill=SKILL,
 )
 
 WELDER_PARTS = (
@@ -131,6 +141,7 @@ VANILLA_ITEMS = """<Items>
   <Item identifier="weldingtool"><Sprite texture="Content/v.png"/>
     <RepairTool barrelpos="35,12"><ParticleEmitter particle="weld"/></RepairTool></Item>
   <Item identifier="plasmacutter" Scale="0.5"><Price baseprice="1"/>
+    <Quality><QualityStat stattype="RepairToolStructureDamageMultiplier" value="0.1"/></Quality>
     <Sprite texture="Content/v.png" sourcerect="0,0,16,8"/>
     <Body radius="40" width="60"/>
     <Holdable slots="Any,RightHand+LeftHand" handle1="-60,-21"/>
@@ -142,7 +153,8 @@ VANILLA_ITEMS = """<Items>
     <ItemContainer capacity="1"><Containable items="weldingtoolfuel,oxygensource"/>
     </ItemContainer></Item>
   <Item identifier="crowbar" Scale="0.5"><Sprite texture="Content/v.png" sourcerect="0,0,16,4"/>
-    <Body width="120" height="20"/><MeleeWeapon slots="RightHand+LeftHand,Any"/></Item>
+    <Body width="120" height="20"/><MeleeWeapon slots="RightHand+LeftHand,Any"/>
+    <Quality><QualityStat stattype="StrikingPowerMultiplier" value="0.1"/></Quality></Item>
   <Item identifier="flashlight"><Sprite texture="Content/v.png"/></Item>
 </Items>"""
 
@@ -425,8 +437,8 @@ class RegistrationTest(unittest.TestCase):
         """Deconstruct output ids must exist."""
         deconstruct = '<Deconstruct><Item identifier="nosuchmetal"/></Deconstruct>'
         bad = MOD_ITEMS.replace(
-            '<Fabricate><RequiredItem identifier="steel"/></Fabricate>',
-            '<Fabricate><RequiredItem identifier="steel"/></Fabricate>' + deconstruct,
+            f'<Fabricate>{SKILL}<RequiredItem identifier="steel"/></Fabricate>',
+            f'<Fabricate>{SKILL}<RequiredItem identifier="steel"/></Fabricate>' + deconstruct,
             1,
         )
         problems = problems_for(bad)
@@ -662,6 +674,16 @@ class IntendedChangesTest(unittest.TestCase):
         """Capacity 6, three added ids and three mode sprites equal the DLC arm."""
         assert self.drift(MOD_ARM) == []
 
+    def test_the_recipe_skill_must_be_mechanical_50_first(self) -> None:
+        """The added RequiredSkill (the quality level's source) is required as written."""
+        want = 'Fabricate must start with <RequiredSkill identifier="mechanical" level="50"/>'
+        for bad in (
+            MOD_ARM.replace(SKILL, ""),
+            MOD_ARM.replace(SKILL, SKILL.replace('"50"', '"30"')),
+            MOD_ARM.replace(SKILL, SKILL.replace("mechanical", "medical")),
+        ):
+            assert any(want in p for p in self.drift(bad)), self.drift(bad)
+
     def test_the_mode_6_sprite_must_be_the_hand_copy(self) -> None:
         """Mode 6 (the flashlight) copies the Wearable's mode 0 hand sprite."""
         left = mode_sprite("Left", 6)
@@ -697,6 +719,7 @@ class IntendedChangesTest(unittest.TestCase):
                 mode_sprite("Right", 4) + mode_sprite("Right", 5) + mode_sprite("Right", 6),
             ),
             light,
+            skill=SKILL,
         )
         problems = self.drift(lit)
         assert len(problems) == 1 and "drifted" in problems[0], problems
