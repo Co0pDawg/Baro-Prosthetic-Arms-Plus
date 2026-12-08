@@ -14,8 +14,8 @@
 --     an arm's mode key to pick a mode;
 --   * the arm light (Lua/armlight.lua): the wheel's light slice switches the beam on the arm's tool in
 --     hand, fed by the battery in the arm's flashlight;
---   * the arm in front (Lua/armdepth.lua): a character wearing an arm prosthetic has the arm on the
---     viewer's side drawn in front of the body whichever way it faces, held items with it.
+--   * the arm in front (Lua/armdepth.lua): a character wearing an arm prosthetic has its left arm drawn
+--     in front of the body while it faces right and its right arm while it faces left, held items with it.
 --
 -- Lua/Autorun (STANDARDS.md): runs only while the mod is enabled. CLIENT is true in single player and
 -- on a multiplayer client, false on a dedicated server; a hosted game is a multiplayer client of its

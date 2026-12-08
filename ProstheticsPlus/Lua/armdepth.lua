@@ -1,5 +1,6 @@
--- Prosthetics Plus arm in front: a character wearing an arm prosthetic has the arm on the viewer's side
--- drawn in front of the body whichever way it faces. Loaded by Lua/Autorun/init.lua after Lua/core.lua
+-- Prosthetics Plus arm in front: a character wearing an arm prosthetic has its left arm drawn in front of
+-- the body while it faces right, and its right arm while it faces left. Loaded by Lua/Autorun/init.lua
+-- after Lua/core.lua
 -- (it uses UAP.SIDES and UAP.to_array); its state is ProstheticsPlus.ArmDepth. Client only: draw depth
 -- is drawing state, nothing is sent or synced, and each player sees it only with the mod and LuaCs on
 -- their own game.
@@ -7,21 +8,23 @@
 -- Why: the game gives the right arm's limbs (arm, forearm, hand) draw depths in front of the torso and
 -- head and the left arm's behind them (Content/Characters/Human/Ragdolls/HumanDefaultRagdoll.xml; a
 -- lower depth is drawn in front, the characters being drawn BackToFront, GameScreen.cs:459-463). A turn
--- (Ragdoll.Flip, shared Ragdoll.cs:1104-1119) mirrors the sprites and leaves the depths alone, so facing
--- left the far arm, the right one, is in front, and a left prosthetic is behind the body.
+-- (Ragdoll.Flip, shared Ragdoll.cs:1104-1119) mirrors the sprites and leaves the depths alone, so the
+-- right arm is in front and a left prosthetic behind the body whichever way the character faces.
 --
 -- What it does, for human characters wearing anything in a hand-prosthetic slot (any prosthetic: this
 -- package's, the DLC's, another mod's), each frame on the think hook:
---   * facing left (AnimController.Dir -1): each pair LeftArm/RightArm, LeftForearm/RightForearm,
---     LeftHand/RightHand has its two depths exchanged, so the left arm takes the right arm's depths and
---     the near arm is in front; facing right, the game's own depths. Values are only ever exchanged,
---     never written as numbers: the game sets them per character (client Ragdoll.cs:446-485, 0.1 plus
---     0.001 per other character, plus the limb's rank times 0.00001), and an exchange back gives them
---     back exactly. A limb's base sprite and each of its exclusive conditional sprites are written
---     together, the set SetupDrawOrder writes (:461-469; Limb.ActiveSprite returns an active exclusive
---     conditional sprite, client Limb.cs:163-186). Each limb owns its sprites (Limb.cs:301): the shared
---     ragdoll parameters are not touched. Wearables that inherit their limb's depth (every arm sprite of
---     this package) and limb lights (Limb.cs:706-710) follow by themselves.
+--   * facing right (AnimController.Dir equal to SWAP_DIR, 1): each pair LeftArm/RightArm,
+--     LeftForearm/RightForearm, LeftHand/RightHand has its two depths exchanged, so the left arm takes the
+--     right arm's depths and is in front; facing left, the game's own depths, the right arm in front.
+--     The owner ran the opposite direction in game (2026-12-07) and chose this one; SWAP_DIR = -1 turns
+--     it back. Values are only ever exchanged, never written as numbers: the game sets them per
+--     character (client Ragdoll.cs:446-485, 0.1 plus 0.001 per other character, plus the limb's rank
+--     times 0.00001), and an exchange back gives them back exactly. A limb's base sprite and each of
+--     its exclusive conditional sprites are written together, the set SetupDrawOrder writes (:461-469;
+--     Limb.ActiveSprite returns an active exclusive conditional sprite, client Limb.cs:163-186). Each
+--     limb owns its sprites (Limb.cs:301): the shared ragdoll parameters are not touched. Wearables
+--     that inherit their limb's depth (every arm sprite of this package) and limb lights
+--     (Limb.cs:706-710) follow by themselves.
 --   * Whether a pair is exchanged is read from the game itself, never remembered: the game ranks every
 --     limb by its Limb.DefaultSpriteDepth (set once from the ragdoll XML, Limb.cs:411) and gives the
 --     lower one the lower depth, so a pair whose depths are in the opposite order to its defaults is
@@ -35,11 +38,13 @@
 --   * Held items: the game draws a held item against the arm of its hand slot and then against the head
 --     (client Item.cs:492-541, the local function GetHeldItemDepth): a right-hand item always in front
 --     of the head, a left-hand item always behind it. With the arms exchanged that puts a tool in the
---     near (left) hand behind its own arm and one in the far (right) hand in front of the body. An
---     After-patch on that function, which is compiled as Item.<Draw>g__GetHeldItemDepth|50_3 (static,
---     parameters limb, holdable, depth, read from the game's Barotrauma.dll), gives an item of a
---     character whose arms are exchanged the near hand's rule when it is in the near hand (both hands:
---     the near one) and the far hand's rule otherwise, with the same steps as the game. For anyone else
+--     left hand, now the front arm's, behind its own arm, and one in the right hand, now the back arm's,
+--     in front of the body. An After-patch on that function, which is compiled as
+--     Item.<Draw>g__GetHeldItemDepth|50_3 (static, parameters limb, holdable, depth, read from the game's
+--     Barotrauma.dll), gives an item of a character whose arms are exchanged the game's right-hand rule
+--     when it is in the front arm's hand (both hands: the front one) and its left-hand rule otherwise,
+--     with the same steps as the game. The front arm is read from the depths, not from the facing. For
+--     anyone else
 --     it returns nothing, so the game's value stands. A game update renames that function: the patch
 --     then fails to register and the feature turns off with its line.
 -- Cost: think scans the character list every SCAN_INTERVAL seconds for new wearers; each frame it reads
@@ -60,6 +65,9 @@ AD.PAIRS = {
     { left = "LeftForearm", right = "RightForearm" },
     { left = "LeftHand", right = "RightHand" },
 }
+-- The facing (AnimController.Dir) in which the arms are exchanged: 1 facing right (the left arm in front),
+-- -1 facing left (the right arm stays in front facing right). The one place the direction is set.
+AD.SWAP_DIR = 1
 AD.SCAN_INTERVAL = 0.5 -- seconds between looks at the character list for new wearers
 AD.LIMB_STEP = 0.000001 -- the game's limbDepthOffset for held items (client Item.cs:505)
 AD.HELD_CLASS = "Barotrauma.Item"
@@ -174,12 +182,12 @@ function AD.restore_all()
     end
 end
 
--- One frame for one tracked wearer. Facing right and already in the game's order: nothing read; facing
--- left and already exchanged: the upper-arm pair is read to catch a rewrite by the game, and all three
--- pairs are set only when it shows one (a rewrite always writes every limb).
+-- One frame for one tracked wearer. Facing away from SWAP_DIR and already in the game's order: nothing
+-- read; facing SWAP_DIR and already exchanged: the upper-arm pair is read to catch a rewrite by the game,
+-- and all three pairs are set only when it shows one (a rewrite always writes every limb).
 local function follow(rec)
     local character = rec.character
-    local want = character.AnimController.Dir < 0 and "swapped" or "game"
+    local want = character.AnimController.Dir * AD.SWAP_DIR > 0 and "swapped" or "game"
     if want == rec.want then
         if want == "game" then return end
         local upper = pair_limbs(character.AnimController, AD.PAIRS[1])
@@ -240,25 +248,26 @@ local function same(a, b)
     return a ~= nil and b ~= nil and a.ID == b.ID
 end
 
--- The depth the game would give an item held against `arm` if `arm` were the near arm (`near`) or the
--- far one, step by step as client Item.cs:503-540 does: the arm's depth and the ladder offset, nudged
--- behind the near arm or in front of the far one; kept behind (near) or in front of (far) everything
--- worn on that arm; then kept in front of (near) or behind (far) the head.
-function AD.held_depth(anim, arm, near)
+-- The depth the game would give an item held against `arm` if `arm` were the front arm (`front`, the
+-- game's right-hand rule) or the back one (its left-hand rule), step by step as client Item.cs:503-540
+-- does: the arm's depth and the ladder offset, nudged behind the front arm or in front of the back one;
+-- kept behind (front) or in front of (back) everything worn on that arm; then kept in front of (front)
+-- or behind (back) the head.
+function AD.held_depth(anim, arm, front)
     local step_size = AD.LIMB_STEP
     local offset = anim.GetDepthOffset()
     local base = arm.ActiveSprite.Depth
-    local depth = base + offset + step_size * 2 * (near and 1 or -1)
+    local depth = base + offset + step_size * 2 * (front and 1 or -1)
     for _, wearable in ipairs(UAP.to_array(arm.WearingItems)) do
         if wearable.IsActive == true and wearable.Sprite ~= nil then
             local worn = wearable.InheritLimbDepth == true and (base + wearable.RelativeDepth) or wearable.Sprite.Depth
-            if near then depth = math.max(worn + step_size, depth) else depth = math.min(worn - step_size, depth) end
+            if front then depth = math.max(worn + step_size, depth) else depth = math.min(worn - step_size, depth) end
         end
     end
     local head = anim.GetLimb(LimbType.Head)
     if head ~= nil and head.Sprite ~= nil then
         local head_depth = head.Sprite.Depth + offset
-        if near then depth = math.min(head_depth - step_size, depth) else depth = math.max(head_depth + step_size, depth) end
+        if front then depth = math.min(head_depth - step_size, depth) else depth = math.max(head_depth + step_size, depth) end
     end
     return depth
 end
@@ -272,19 +281,19 @@ local function held(ptable)
     local left, right = anim.GetLimb(LimbType.LeftArm), anim.GetLimb(LimbType.RightArm)
     if left == nil or right == nil or left.ActiveSprite == nil or right.ActiveSprite == nil then return nil end
     if AD.pair_state({ left = left, right = right }) ~= "swapped" then return nil end
-    local near_left = left.Sprite.Depth < right.Sprite.Depth
+    local front_left = left.Sprite.Depth < right.Sprite.Depth
     local item, inventory = holdable.Item, picker.Inventory
     local in_left = same(inventory.GetItemInLimbSlot(InvSlotType.LeftHand), item)
     local in_right = same(inventory.GetItemInLimbSlot(InvSlotType.RightHand), item)
     local use_left
     if in_left and in_right then
-        use_left = near_left -- two-handed: held by the near hand, between the arms
+        use_left = front_left -- two-handed: held by the front arm's hand, between the arms
     elseif in_left or in_right then
         use_left = in_left
     else
         return nil
     end
-    return AD.held_depth(anim, use_left and left or right, use_left == near_left)
+    return AD.held_depth(anim, use_left and left or right, use_left == front_left)
 end
 
 -- After-patch on Item.GetHeldItemDepth(LimbType limb, Holdable holdable, float depth). Returns the new

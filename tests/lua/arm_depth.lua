@@ -42,6 +42,11 @@ end
 
 -- Stub world ----------------------------------------------------------------------------------------
 
+-- The facing in which the arms are exchanged (AD.SWAP_DIR: facing right, the left arm in front) and the
+-- one in which the game's order stays (facing left, the right arm in front). A character starts facing
+-- GAME. The test "the exchange direction" pins both with literal values.
+local SWAP, GAME = 1, -1
+
 local SLOT = { None = 0, RightHand = 2, LeftHand = 4, RightHandProsthetic = 1024, LeftHandProsthetic = 2048 }
 -- The human ragdoll's limbs in the XML's order (limb IDs 0-14) and their sprite depths
 -- (Content/Characters/Human/Ragdolls/HumanDefaultRagdoll.xml).
@@ -127,7 +132,7 @@ local function new_character(opts)
     end
     local slots = {}
     local anim = strict({
-        Dir = opts.dir or 1,
+        Dir = opts.dir or GAME,
         GetLimb = function(limb_type, exclude_severed)
             local limb = by_type[limb_type]
             if limb == nil then return nil end
@@ -365,7 +370,7 @@ test("a refused patch (a renamed function after a game update) turns it off with
     eq("no on line", logs_matching("arm depth on"), 0)
     local c = people(1)[1]
     put_on(c, "Left")
-    c.AnimController.Dir = -1
+    c.AnimController.Dir = SWAP
     local before = snapshot(c)
     think(3)
     check_depths("untouched", c, before, false)
@@ -373,24 +378,43 @@ end)
 
 -- The swap ----------------------------------------------------------------------------------------------
 
-test("facing left with an arm prosthetic each arm pair is exchanged; facing right the game's", function()
+test("facing right with an arm prosthetic each arm pair is exchanged; facing left the game's", function()
     install_stubs()
     load_depth()
     local c = people(1)[1]
     local game = snapshot(c)
     put_on(c, "Left")
     think()
-    check_depths("facing right", c, game, false)
-    eq("no write facing right", world.writes, 0)
-    c.AnimController.Dir = -1
+    check_depths("facing left", c, game, false)
+    eq("no write facing left", world.writes, 0)
+    c.AnimController.Dir = SWAP
     think()
-    check_depths("facing left", c, game, true)
+    check_depths("facing right", c, game, true)
     check("the left upper arm is in front of the torso", depth(c, "LeftArm") < depth(c, "Torso"))
     check("the left forearm and hand too", depth(c, "LeftForearm") < depth(c, "Head") and depth(c, "LeftHand") < depth(c, "Head"))
     check("the right arm behind the torso", depth(c, "RightArm") > depth(c, "Torso"))
+    c.AnimController.Dir = GAME
+    think()
+    check_depths("facing left again", c, game, false)
+end)
+
+test("the exchange direction: facing right (Dir 1) the left arm in front, facing left (Dir -1) the right", function()
+    install_stubs()
+    local AD = load_depth()
+    eq("AD.SWAP_DIR", AD.SWAP_DIR, 1)
+    local c = people(1)[1]
+    local game = snapshot(c)
+    put_on(c, "Left")
     c.AnimController.Dir = 1
     think()
-    check_depths("facing right again", c, game, false)
+    check_depths("facing right: exchanged", c, game, true)
+    check("facing right: the left arm in front of the torso", depth(c, "LeftArm") < depth(c, "Torso"))
+    check("facing right: the right arm behind it", depth(c, "RightArm") > depth(c, "Torso"))
+    c.AnimController.Dir = -1
+    think()
+    check_depths("facing left: the game's", c, game, false)
+    check("facing left: the right arm in front of the torso", depth(c, "RightArm") < depth(c, "Torso"))
+    check("facing left: the left arm behind it", depth(c, "LeftArm") > depth(c, "Torso"))
 end)
 
 test("the right arm prosthetic too, and both", function()
@@ -400,7 +424,7 @@ test("the right arm prosthetic too, and both", function()
         local c = people(1)[1]
         local game = snapshot(c)
         for _, side in ipairs(sides) do put_on(c, side) end
-        c.AnimController.Dir = -1
+        c.AnimController.Dir = SWAP
         think()
         check_depths(table.concat(sides, "+"), c, game, true)
     end
@@ -413,7 +437,7 @@ test("no arm prosthetic, or not human: never touched", function()
     setup_draw_order(creature)
     put_on(creature, "Left")
     local bare_game, creature_game = snapshot(bare), snapshot(creature)
-    bare.AnimController.Dir, creature.AnimController.Dir = -1, -1
+    bare.AnimController.Dir, creature.AnimController.Dir = SWAP, SWAP
     think(3)
     check_depths("no prosthetic", bare, bare_game, false)
     check_depths("not human", creature, creature_game, false)
@@ -428,7 +452,7 @@ test("values are exchanged, not written: each character keeps its own start dept
     setup_draw_order(late) -- 0.103
     for _, c in ipairs({ cs[1], late }) do
         put_on(c, "Left")
-        c.AnimController.Dir = -1
+        c.AnimController.Dir = SWAP
     end
     local game_first, game_late = snapshot(cs[1]), snapshot(late)
     check("different starts", game_first.Torso ~= game_late.Torso)
@@ -461,7 +485,7 @@ test("exclusive conditional sprites are exchanged with the base sprite; others a
     setup_draw_order(c)
     local game = snapshot(c)
     put_on(c, "Left")
-    c.AnimController.Dir = -1
+    c.AnimController.Dir = SWAP
     think()
     eq("base", depth(c, "LeftArm"), game.RightArm)
     eq("active exclusive", active.ActiveSprite.Depth, game.RightArm)
@@ -469,7 +493,7 @@ test("exclusive conditional sprites are exchanged with the base sprite; others a
     eq("non-exclusive untouched", extra.ActiveSprite.Depth, 0.3)
     eq("ActiveSprite reads the exchanged depth", limb(c, "LeftArm").ActiveSprite.Depth, game.RightArm)
     eq("the right arm's conditional", right_cs.ActiveSprite.Depth, game.LeftArm)
-    c.AnimController.Dir = 1
+    c.AnimController.Dir = GAME
     think()
     eq("back: base", depth(c, "LeftArm"), game.LeftArm)
     eq("back: active exclusive", active.ActiveSprite.Depth, game.LeftArm)
@@ -482,7 +506,7 @@ test("idempotent across frames: exchanged once, then left alone", function()
     local c = people(1)[1]
     local game = snapshot(c)
     put_on(c, "Left")
-    c.AnimController.Dir = -1
+    c.AnimController.Dir = SWAP
     think()
     local writes = world.writes
     eq("six sprites written once", writes, 6)
@@ -494,7 +518,7 @@ test("idempotent across frames: exchanged once, then left alone", function()
     think(5)
     check_depths("after a reload", c, game, true)
     eq("no write after the reload", world.writes, writes)
-    c.AnimController.Dir = 1
+    c.AnimController.Dir = GAME
     think()
     check_depths("the reloaded copy gives the game's back", c, game, false)
 end)
@@ -504,7 +528,7 @@ test("a rewrite by the game is found and exchanged again, once, with the new val
     load_depth()
     local c = people(1)[1]
     put_on(c, "Left")
-    c.AnimController.Dir = -1
+    c.AnimController.Dir = SWAP
     think()
     people(1) -- another character arrives; then the game rewrites this one's depths (a limb re-added)
     setup_draw_order(c)
@@ -527,13 +551,13 @@ test("a rewrite by the game is found and exchanged again, once, with the new val
     for _, name in ipairs(ARM_LIMBS) do eq("drift kept: " .. name, depth(c, name), drifted[name]) end
 end)
 
-test("taking the prosthetic off gives the game's depths back; putting it on while facing left exchanges", function()
+test("taking the prosthetic off gives the game's depths back; putting it on while facing right exchanges", function()
     install_stubs()
     load_depth()
     local c = people(1)[1]
     local game = snapshot(c)
     put_on(c, "Right")
-    c.AnimController.Dir = -1
+    c.AnimController.Dir = SWAP
     think()
     check_depths("on", c, game, true)
     take_off(c, "Right")
@@ -556,16 +580,16 @@ test("two characters are independent", function()
     local game_a, game_b = snapshot(a), snapshot(b)
     put_on(a, "Left")
     put_on(b, "Right")
-    a.AnimController.Dir = -1
+    a.AnimController.Dir = SWAP
     think()
     check_depths("a left", a, game_a, true)
     check_depths("b right", b, game_b, false)
-    a.AnimController.Dir, b.AnimController.Dir = 1, -1
+    a.AnimController.Dir, b.AnimController.Dir = GAME, SWAP
     think()
     check_depths("a right", a, game_a, false)
     check_depths("b left", b, game_b, true)
     take_off(a, "Left")
-    a.AnimController.Dir = -1
+    a.AnimController.Dir = SWAP
     think()
     check_depths("a off", a, game_a, false)
     check_depths("b still left", b, game_b, true)
@@ -579,7 +603,7 @@ test("a removed character is forgotten without a write; round end and a Lua stop
     local game_b = snapshot(b)
     for _, c in ipairs(list) do
         put_on(c, "Left")
-        c.AnimController.Dir = -1
+        c.AnimController.Dir = SWAP
     end
     think()
     rawset(a, "Removed", true)
@@ -599,13 +623,34 @@ test("a removed character is forgotten without a write; round end and a Lua stop
     eq("round start forgets", next(AD.records), nil)
 end)
 
+test("restoring a removed character writes nothing: direct, and at round end", function()
+    install_stubs()
+    local AD = load_depth()
+    local list = people(2)
+    local a, b = list[1], list[2]
+    local game_a, game_b = snapshot(a), snapshot(b)
+    for _, c in ipairs(list) do
+        put_on(c, "Left")
+        c.AnimController.Dir = SWAP
+    end
+    think()
+    rawset(a, "Removed", true) -- removed after this frame's think, before the next
+    local writes = world.writes
+    eq("restore returns no pair", AD.restore(a), 0)
+    eq("no write", world.writes, writes)
+    fire("roundEnd")
+    eq("round end writes only b's six sprites", world.writes, writes + 6)
+    check_depths("a left as it was", a, game_a, true)
+    check_depths("b given back", b, game_b, false)
+end)
+
 test("a load gives the game's order back to a human left exchanged by an earlier copy", function()
     install_stubs()
     load_depth()
     local c = people(1)[1]
     local game = snapshot(c)
     put_on(c, "Left")
-    c.AnimController.Dir = -1
+    c.AnimController.Dir = SWAP
     think()
     check_depths("exchanged", c, game, true)
     take_off(c, "Left") -- taken off while no copy of the script ran (between a stop and a reload)
@@ -621,7 +666,7 @@ test("a failing engine call turns it off once and gives every tracked character 
     local game_a, game_b = snapshot(a), snapshot(b)
     for _, c in ipairs({ a, b }) do
         put_on(c, "Left")
-        c.AnimController.Dir = -1
+        c.AnimController.Dir = SWAP
     end
     think()
     check_depths("a exchanged", a, game_a, true)
@@ -635,7 +680,7 @@ test("a failing engine call turns it off once and gives every tracked character 
     check_depths("a restored", a, game_a, false)
     check_depths("b restored", b, game_b, false)
     local writes = world.writes
-    a.AnimController.Dir = -1
+    a.AnimController.Dir = SWAP
     think(3)
     eq("nothing after", world.writes, writes)
     eq("still one line", logs_matching("arm depth off"), 1)
@@ -645,14 +690,14 @@ end)
 
 -- Held items ------------------------------------------------------------------------------------------
 
--- One wearer of a left prosthetic facing `dir` (default left), its arms set by a think, with an item in
+-- One wearer of a left prosthetic facing `dir` (default SWAP, right), its arms set by a think, with an item in
 -- each of `slots` ("LeftHand", "RightHand").
 local function holding(slots, dir)
     install_stubs()
     load_depth()
     local c = people(1)[1]
     put_on(c, "Left")
-    c.AnimController.Dir = dir or -1
+    c.AnimController.Dir = dir or SWAP
     local holdable, item = new_holdable(c)
     for _, slot in ipairs(slots) do hold(c, item, slot) end
     think()
@@ -668,45 +713,45 @@ test("held items: the game's value stands for a holder whose arms are not exchan
     eq("nobody tracked", patched_depth(holdable, "RightHand"), 0)
     put_on(c, "Left")
     think()
-    eq("tracked, facing right", patched_depth(holdable, "RightHand"), 0)
+    eq("tracked, facing left", patched_depth(holdable, "RightHand"), 0)
     local other = people(1)[1]
     local other_holdable, other_item = new_holdable(other)
     hold(other, other_item, "LeftHand")
-    other.AnimController.Dir = -1
-    c.AnimController.Dir = -1
+    other.AnimController.Dir = SWAP
+    c.AnimController.Dir = SWAP
     think()
-    eq("a holder without a prosthetic, facing left", patched_depth(other_holdable, "LeftHand"), 0)
+    eq("a holder without a prosthetic, facing right", patched_depth(other_holdable, "LeftHand"), 0)
 end)
 
-test("held items: in the near (left) hand in front of the body, behind its own upper arm", function()
+test("held items: in the front arm's (left) hand in front of the body, behind its own upper arm", function()
     local c, holdable = holding({ "LeftHand" })
     local n, d = patched_depth(holdable, "LeftHand")
     eq("one value", n, 1)
-    near("the near hand's rule on the left arm", d, depth(c, "LeftArm") + 2e-6)
+    near("the game's right-hand rule on the left arm", d, depth(c, "LeftArm") + 2e-6)
     check("in front of the head and torso", d < depth(c, "Head") and d < depth(c, "Torso"))
     check("behind the upper arm, its forearm and hand", d > depth(c, "LeftArm") and d > depth(c, "LeftForearm")
         and d > depth(c, "LeftHand"))
     check("the game's own would be behind the head", game_held(c, "LeftHand") > depth(c, "Head"))
 end)
 
-test("held items: in the far (right) hand behind the body, in front of its own upper arm", function()
+test("held items: in the back arm's (right) hand behind the body, in front of its own upper arm", function()
     local c, holdable = holding({ "RightHand" })
     local n, d = patched_depth(holdable, "RightHand")
     eq("one value", n, 1)
-    near("the far hand's rule on the right arm", d, depth(c, "RightArm") - 2e-6)
+    near("the game's left-hand rule on the right arm", d, depth(c, "RightArm") - 2e-6)
     check("behind the head and torso", d > depth(c, "Head") and d > depth(c, "Torso"))
     check("in front of the upper arm", d < depth(c, "RightArm"))
     check("the game's own would be in front of the head", game_held(c, "RightHand") < depth(c, "Head"))
 end)
 
-test("held items: two-handed (both slots) is held by the near hand, between the arms", function()
+test("held items: two-handed (both slots) is held by the front arm's hand, between the arms", function()
     local c, holdable = holding({ "LeftHand", "RightHand" })
     local n, d = patched_depth(holdable, "RightHand")
     eq("one value", n, 1)
-    near("near rule on the left arm", d, depth(c, "LeftArm") + 2e-6)
+    near("the right-hand rule on the left arm", d, depth(c, "LeftArm") + 2e-6)
     check("in front of the body", d < depth(c, "Torso"))
-    check("behind the near arm", d > depth(c, "LeftArm"))
-    check("in front of the far arm", d < depth(c, "RightArm"))
+    check("behind the front arm", d > depth(c, "LeftArm"))
+    check("in front of the back arm", d < depth(c, "RightArm"))
 end)
 
 -- A worn sprite inheriting the arm's depth, and one switched off (IsActive false) that must be skipped.
@@ -727,7 +772,7 @@ test("held items: each rule is the game's own on the mirrored arm, worn sprites 
             limb_fields(limb(c, case.arm)).WearingItems = worn_sprites()
             world.depth_offset = offset
             local _, d = patched_depth(holdable, case.slot)
-            -- The mirror image: a character facing right (not tracked) holding in the other hand, as the
+            -- The mirror image: a character with no prosthetic (not tracked) holding in the other hand, as the
             -- game draws it. Both are measured from their own torso, which a swap leaves alone.
             local mirror = people(1)[1]
             limb_fields(limb(mirror, case.mirror_arm)).WearingItems = worn_sprites()
