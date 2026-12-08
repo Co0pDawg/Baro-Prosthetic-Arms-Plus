@@ -19,11 +19,13 @@ beams) is checked by ``checks/arm_light.py``:
   the installed DLC arm's forearm sprite, centred (``ICON_ORIGIN``), with no sheet
   index;
 * each Wearable has one wrist sonar sprite (a sprite on its own forearm limb with a
-  mode), shown only in the sonar's mode (``SONAR_MODE``, through the
-  SwappableProsthetic), after the forearm sprite (so drawn in front of it), not hidden
-  by it (``canbehiddenbyotherwearables="false"``) and hiding nothing, with the forearm
-  sprite's scale and depth attributes, cut from the installed ``handheldsonar``'s
-  sprite and no wider than the forearm; the two sides' are alike but for the limb;
+  vanilla ``Content/`` texture, ``VANILLA_TEXTURE``; the forearm sprite is on the DLC
+  atlas), with no Conditional, so it is drawn in every mode (the sonar is used in its
+  own mode, the arm's third tool), after the forearm sprite (so drawn in front of it),
+  not hidden by it (``canbehiddenbyotherwearables="false"``) and hiding nothing, with
+  the forearm sprite's scale and depth attributes, cut from the installed
+  ``handheldsonar``'s sprite and no wider than the forearm; the two sides' are alike
+  but for the limb;
 * each forearm sprite is cut at the wrist: its source rectangle is ``FOREARM_RECT``
   and its origin ``FOREARM_ORIGIN`` on both sides, and the installed DLC forearm
   sprite is still the one the cut was made from (``DLC_FOREARM_RECT``, origin
@@ -73,13 +75,11 @@ from checks.engine import (
     diff_elements,
     is_true,
     merge_variant,
-    mode_conditional,
     parse_float,
     parse_ints,
     parse_vector,
     resolve_item,
     sprite_frame,
-    sprite_mode,
     split_list,
     store_ids,
 )
@@ -130,8 +130,9 @@ FOREARM_CUT = ("sourcerect", "origin")
 # fit (client Inventory.cs:1996-2034); the whole 73-row forearm reads thinner.
 ICON_RECT = FOREARM_RECT
 ICON_ORIGIN = "0.5,0.5"
-# The arm's mode with the sonar out (its third tool), where the wrist sonar shows.
-SONAR_MODE = 3
+# The wrist sonar is cut from a vanilla atlas, whose path starts here; the arm's forearm
+# sprite is on the DLC atlas (a %ModDir path), so the two tell apart by texture alone.
+VANILLA_TEXTURE = "content/"
 # The wrist sonar shares the forearm sprite's scale and depth attributes, so it is drawn
 # at its own scale times the forearm's multipliers, at the forearm's depth.
 MOUNT_SHARED = ("inheritlimbdepth", "inheritscale", "ignorelimbscale")
@@ -197,7 +198,7 @@ def check_look(arm: ET.Element, dlc_arm: ET.Element, label: str) -> Iterator[str
     yield from check_arm_icon(mine, atlas_sprites, label)
     for position, wearable in enumerate(children(mine, "Wearable")):
         limb = (attr(wearable, "limbtype") or "").lower()
-        ours, dlc = forearm_sprites(wearable), dlc_forearms.get(limb, [])
+        ours, dlc = arm_forearms(wearable), dlc_forearms.get(limb, [])
         if len(ours) != 1 or len(dlc) != 1:
             yield (
                 f"{label}: Wearable[{position}] cannot compare its forearm sprite with "
@@ -294,21 +295,34 @@ def check_arm_icon(
 
 
 def mount_sprites(wearable: ET.Element) -> list[ET.Element]:
-    """Return a Wearable's wrist sonar sprites: on its own forearm limb, with a mode."""
+    """Return a Wearable's wrist sonar sprites.
+
+    They are its sprites on its own forearm limb with a vanilla texture
+    (``VANILLA_TEXTURE``), with or without a Conditional.
+    """
     limb = (attr(wearable, "limbtype") or "").lower()
     return [
         sprite
         for sprite in children(wearable, "Sprite")
-        if sprite_mode(sprite) is not None
-        and (attr(sprite, "limb") or "").lower() == limb
+        if (attr(sprite, "limb") or "").lower() == limb
+        and (attr(sprite, "texture") or "").replace("\\", "/").lower().startswith(
+            VANILLA_TEXTURE
+        )
     ]
+
+
+def arm_forearms(wearable: ET.Element) -> list[ET.Element]:
+    """Return a Wearable's forearm sprites (shown in every mode), its wrist sonar aside."""
+    mounts = mount_sprites(wearable)
+    return [sprite for sprite in forearm_sprites(wearable) if sprite not in mounts]
 
 
 def without_mounts(arm: ET.Element) -> ET.Element:
     """Return a copy of the arm without its wrist sonar sprites (see ``mount_sprites``).
 
-    The medic arms' arm check wants every mode sprite on the hand; the wrist sonar is a
-    second mode 3 sprite, on the forearm, checked by ``check_mount`` instead.
+    The medic arms' arm check wants one forearm sprite and every mode sprite on the
+    hand; the wrist sonar is a second sprite on the forearm, checked by ``check_mount``
+    instead.
     """
     out = copy.deepcopy(arm)
     for wearable in children(out, "Wearable"):
@@ -320,7 +334,7 @@ def without_mounts(arm: ET.Element) -> ET.Element:
 def check_mount(
     arm: ET.Element, sonar: ET.Element | None, label: str
 ) -> Iterator[str]:
-    """Yield problems unless each Wearable draws the wrist sonar in the sonar's mode.
+    """Yield problems unless each Wearable draws the wrist sonar in every mode.
 
     Args:
         arm: The mod's ``diverarmprosthetic``.
@@ -343,22 +357,18 @@ def check_mount(
         if len(mounts) != 1:
             yield (
                 f"{where} has {len(mounts)} wrist sonar sprite(s) (a sprite on its "
-                "forearm limb with a mode), want 1"
+                "forearm limb with a vanilla Content/ texture), want 1"
             )
             continue
         mount = mounts[0]
         found.append(mount)
-        mode = sprite_mode(mount)
-        conditional = mode_conditional(mount)
-        target = None
-        if conditional is not None:
-            target = attr(conditional, "targetitemcomponent")
-        if mode != SONAR_MODE or (target or "").lower() != "swappableprosthetic":
+        conditionals = children(mount, "Conditional")
+        if conditionals:
             yield (
-                f"{where} wrist sonar is shown in mode {mode} of {target}; want mode "
-                f"{SONAR_MODE} of the SwappableProsthetic (the sonar's mode only)"
+                f"{where} wrist sonar has {len(conditionals)} Conditional(s); want "
+                "none, so it is drawn on the wrist in every mode"
             )
-        forearms = forearm_sprites(wearable)
+        forearms = arm_forearms(wearable)
         siblings = children(wearable, "Sprite")
         if len(forearms) == 1 and siblings.index(mount) < siblings.index(forearms[0]):
             yield (

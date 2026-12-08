@@ -26,9 +26,23 @@
     metal, and of the DLC's two hand sprites this grey one matches it (the other, 124,147, belongs to the rusty
     crude forearm). The hand is drawn on the hand limb, so it sits where the medic arms' hand sits (TESTING.md).
     Mode 1 hides the hand as the DLC harpoon arm does (the 1x1 sprite); the gun is mounted the DLC arm's way.
-    Mode 3 is a wrist-mounted sonar: the bare hand shows, and a small copy of the handheld sonar's sprite (vanilla
-    Content/Items/Tools/tools.png 227,163,48,24) is drawn lengthwise along the wrist by a third sprite on each forearm
-    limb, shown only in mode 3, as the DLC arm blade draws its retracted blade on the forearm in its mode 0 (DLC
+    Wrist sonar: the device is always on the wrist, and the sonar is used by switching to mode 3, like looking at
+    your wrist (the owner's choice of 2026-12-08). A small copy of the handheld sonar's sprite (vanilla
+    Content/Items/Tools/tools.png 227,163,48,24) is drawn lengthwise along the wrist by a sprite on each forearm limb
+    with no Conditional, so it is part of the arm's look in every mode (0-4), as the forearm sprite is. Only mode 3
+    makes it work: the sonar item (diverarm_sonar below) is the arm's third tool, and its display shows while it is
+    equipped; in mode 3 the bare hand shows as in modes 0, 2 and 4.
+    Mode 1 (read from the game source, not seen in game): the held harpoon gun reaches 23 px back from the hand
+    (its 182 px sprite at the harpoon gun's Scale 0.5 with handle1 -45,0, Holdable.cs:1721), so depending on the
+    arm's pose it may overlap the wrist device. Which is in front depends on the side, as for any held item
+    (characters and held items share one BackToFront batch, client GameScreen.cs:459-462, so a smaller depth is in
+    front): a held item's depth is taken from the upper arm, not the forearm (client Item.cs:501-540). On the right
+    arm the gun is at about 0.02 (RightArm) and the forearm with the device at about 0.01 (RightForearm, the
+    device inheriting the forearm's depth, client Limb.cs:1264-1266; Content/Characters/Human/Ragdolls/
+    HumanDefaultRagdoll.xml:28, 114), so the device is drawn in front of the gun. On the left arm the gun is at
+    about 0.14 (LeftArm) and the forearm with the device at 0.15 (LeftForearm, :42, 107), so the gun is drawn in
+    front of the device.
+    The wrist sonar is drawn as the DLC arm blade draws its retracted blade on the forearm in its mode 0 (DLC
     :254). Being a sprite of the arm on the forearm limb, it moves and turns with the forearm at every angle, and
     facing left the game flips it and mirrors its origin as it does the forearm's (client Limb.cs
     CalculateDrawParameters). It takes the forearm sprite's scale attributes (inheritscale, ignorelimbscale) at
@@ -85,10 +99,8 @@
       <Sprite name="Diver's Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
         <Conditional mode="4" targetitemcomponent="SwappableProsthetic"/>
       </Sprite>
-      <!-- the wrist sonar on the forearm, shown in mode 3 -->
-      <Sprite name="Diver's Arm Wrist Sonar" texture="Content/Items/Tools/tools.png" sourcerect="227,163,48,24" limb="LeftForearm" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.4" rotation="90" origin="1.12,0.5" canbehiddenbyotherwearables="false">
-        <Conditional mode="3" targetitemcomponent="SwappableProsthetic"/>
-      </Sprite>
+      <!-- the wrist sonar on the forearm, shown in every mode -->
+      <Sprite name="Diver's Arm Wrist Sonar" texture="Content/Items/Tools/tools.png" sourcerect="227,163,48,24" limb="LeftForearm" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.4" rotation="90" origin="1.12,0.5" canbehiddenbyotherwearables="false"/>
       <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
     </Wearable>
     <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
@@ -108,9 +120,7 @@
       <Sprite name="Diver's Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
         <Conditional mode="4" targetitemcomponent="SwappableProsthetic"/>
       </Sprite>
-      <Sprite name="Diver's Arm Wrist Sonar" texture="Content/Items/Tools/tools.png" sourcerect="227,163,48,24" limb="RightForearm" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.4" rotation="90" origin="1.12,0.5" canbehiddenbyotherwearables="false">
-        <Conditional mode="3" targetitemcomponent="SwappableProsthetic"/>
-      </Sprite>
+      <Sprite name="Diver's Arm Wrist Sonar" texture="Content/Items/Tools/tools.png" sourcerect="227,163,48,24" limb="RightForearm" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.4" rotation="90" origin="1.12,0.5" canbehiddenbyotherwearables="false"/>
       <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
     </Wearable>
     <!-- The only ItemContainer: the arm treats every contained item as a switchable tool. -->
@@ -202,7 +212,7 @@
     It has no CustomInterface and is not selectable (characterusable="false"), so it never takes the arm's mode keys
     (client SwappableProsthetic.cs:78-86 yields them only to a selected item's CustomInterface with a fire-mode key).
     A variant inherits the active handheldsonar, so with Mining Sonar Plus on it gets that mod's sonar (README.md).
-    Wrist-mounted: the sonar is drawn on the arm's forearm (the arm's mode 3 sprite above), so this item draws
+    Wrist-mounted: the sonar is drawn on the arm's forearm (the arm's wrist sonar sprite above), so this item draws
     nothing: its Sprite is the DLC's 1x1 transparent sprite, as the DLC hides its screwdriver and wrench (DLC :419,
     438). Its InventoryIcon stays the handheld sonar's, so the hand slot and the tool wheel show the sonar. It keeps
     its Body: a held item without one is not placed in the hand (Holdable.cs:723-731), and the arm light's glow

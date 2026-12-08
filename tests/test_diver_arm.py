@@ -378,30 +378,36 @@ class ArmRuleTest(unittest.TestCase):
         """Return one Wearable's wrist sonar sprite."""
         return diver_arm.mount_sprites(arm.findall("Wearable")[side])[0]
 
-    def test_wrist_sonar_only_in_sonar_mode(self) -> None:
-        """Shown in mode 3 of the SwappableProsthetic only, on both sides."""
+    def test_wrist_sonar_in_every_mode(self) -> None:
+        """No Conditional of any kind, on both sides; the hand sprites keep theirs."""
         for side in (0, 1):
-            def every_mode(arm: ET.Element, s: int = side) -> None:
-                sprite = self.mount(arm, s)
-                sprite.remove(sprite.find("Conditional"))
+            for conditional in (
+                {"mode": "3", "targetitemcomponent": "SwappableProsthetic"},
+                {"mode": "0", "targetitemcomponent": "SwappableProsthetic"},
+                {"IsActive": "true"},
+            ):
+                def conditioned(
+                    arm: ET.Element, s: int = side, c: dict[str, str] = conditional
+                ) -> None:
+                    ET.SubElement(self.mount(arm, s), "Conditional", c)
 
-            problems = self.broken(every_mode)
-            assert has(problems, f"Wearable[{side}] has 2 forearm sprites"), problems
-            assert has(problems, f"Wearable[{side}] has 0 wrist sonar"), problems
+                problems = self.broken(conditioned)
+                want = f"Wearable[{side}] wrist sonar has 1 Conditional(s); want none"
+                assert has(problems, want), (side, conditional, problems)
+                assert len(problems) == 1, (side, conditional, problems)
+        for wearable in item(diver_arm.ARM_ID).findall("Wearable"):
+            mounts = diver_arm.mount_sprites(wearable)
+            assert len(mounts) == 1 and mounts[0].find("Conditional") is None
+            assert mounts[0].get("name") == "Diver's Arm Wrist Sonar"
 
-            def other_mode(arm: ET.Element, s: int = side) -> None:
-                self.mount(arm, s).find("Conditional").set("mode", "2")
+    def test_wrist_sonar_found_by_its_texture(self) -> None:
+        """A forearm sprite off the vanilla atlas is no wrist sonar."""
+        def moved(arm: ET.Element) -> None:
+            self.mount(arm, 0).set("texture", f"{DLC}/Items/Tools/tools.png")
 
-            want = f"Wearable[{side}] wrist sonar is shown in mode 2 of Swappable"
-            assert has(self.broken(other_mode), want), side
-
-            def other_target(arm: ET.Element, s: int = side) -> None:
-                self.mount(arm, s).find("Conditional").set(
-                    "targetitemcomponent", "Holdable"
-                )
-
-            want = f"Wearable[{side}] wrist sonar is shown in mode 3 of Holdable"
-            assert has(self.broken(other_target), want), side
+        problems = self.broken(moved)
+        assert has(problems, "Wearable[0] has 0 wrist sonar sprite(s)"), problems
+        assert has(problems, "Wearable[0] has 2 forearm sprites"), problems
 
     def test_wrist_sonar_missing_or_doubled(self) -> None:
         """One wrist sonar per Wearable."""
@@ -752,10 +758,14 @@ class InstalledGameTest(unittest.TestCase):
         defined = self.defined()
         arm = defined[diver_arm.ARM_ID][1]
         mount = diver_arm.mount_sprites(arm.find("Wearable"))[0]
-        diver_arm.mode_conditional(mount).set("mode", "2")
+        ET.SubElement(
+            mount,
+            "Conditional",
+            {"mode": "3", "targetitemcomponent": "SwappableProsthetic"},
+        )
         ET.SubElement(defined[SONAR][1], "InventoryIcon", {"sheetindex": "0,0"})
         problems = self.run_part(defined)
-        assert has(problems, "wrist sonar is shown in mode 2")
+        assert has(problems, "wrist sonar has 1 Conditional(s); want none")
         assert has(problems, "InventoryIcon")
 
     def test_wrong_variant_base(self) -> None:
