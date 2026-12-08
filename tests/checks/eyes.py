@@ -13,7 +13,7 @@ DLC update that changes one fails the check:
 * ``medicscannereyes`` has the item Sprite, InventoryIcon, Body and Wearable of
   ``thermaleyes`` (no ``AllowUseWhenWorn``), no Holdable and no light outside its
   Wearable, and the vanilla ``healthscanner``'s StatusHUD (no thermal view); it is made
-  at the medical fabricator (``MEDIC_RECIPE``), deconstructs into ``MEDIC_DECONSTRUCT``
+  at the medical or the Descendant fabricator (``MEDIC_RECIPE``), deconstructs into ``MEDIC_DECONSTRUCT``
   and costs the health scanner's base price plus ``MEDIC_PRICE_EXTRA``;
 * each item's root ``ROOT_ATTRIBUTES`` (tags, scale, category, cargo container, impact
   sound) and its Deconstruct time equal those of the item it was copied from
@@ -79,7 +79,7 @@ MEDIC_PARTS = (
     ("StatusHUD", HEALTH_SCANNER),
 )
 THERMAL_LIGHT_INGREDIENTS = [(FLASHLIGHT_EYES, 1), (THERMAL_EYES, 1)]
-MEDIC_FABRICATOR = "medicalfabricator"
+MEDIC_FABRICATORS = ["medicalfabricator", "descendantfabricator"]
 MEDIC_TIME = 20.0
 MEDIC_SKILLS = [("medical", 40.0)]
 MEDIC_INGREDIENTS = [(HEALTH_SCANNER, 1), ("fpgacircuit", 1), ("plastic", 2)]
@@ -450,7 +450,7 @@ def check_medic(item: ET.Element, index: GameIndex, label: str) -> Iterator[str]
     yield from check_price(
         item, None if price is None else price + MEDIC_PRICE_EXTRA, label
     )
-    want = Recipe([MEDIC_FABRICATOR], MEDIC_TIME, MEDIC_SKILLS, MEDIC_INGREDIENTS)
+    want = Recipe(MEDIC_FABRICATORS, MEDIC_TIME, MEDIC_SKILLS, MEDIC_INGREDIENTS)
     yield from check_recipe(item, want, index, label)
     yield from check_deconstruct(
         item, MEDIC_DECONSTRUCT, MEDIC_INGREDIENTS, index, label

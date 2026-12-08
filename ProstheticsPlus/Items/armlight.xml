@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Items>
   <!--
-    The arm light, shared by every arm of the package (Items/utilityarm.xml, medicarm.xml, diverarm.xml).
+    The arm light, shared by every arm of the package (Items/utilityarm.xml, medicarm.xml, diverarm.xml, securityarm.xml).
 
-    The flashlight mode: armflashlight below is the last tool of every arm (utility arm mode 6, the medic arms'
-    and the Diver's Arm's mode 4). It is the vanilla flashlight (Content/Items/Tools/tools.xml, flashlight)
+    The flashlight mode: armflashlight below is the last own tool of every arm (utility arm mode 6, the medic arms'
+    and the Diver's Arm's mode 4, the Security Arm's mode 2; a weapon in the Security Arm's mount comes after
+    it, as mode 3, and carries no light). It is the vanilla flashlight (Content/Items/Tools/tools.xml, flashlight)
     held in the arm's hand: a variant keeps the flashlight's Holdable with its two LightComponents (lit only
     while the Holdable is active, i.e. held, and switched by the battery's condition through their IsActive
     conditionals), the Holdable's OnActive drain of 0.2 condition per second from the contained mobilebattery
@@ -20,7 +21,7 @@
 
     The tool light: every other tool of every arm, except the DLC's screwdriver and wrench, carries one
     LightComponent with identifier="armlightbeam" nested in its holdable-type component (Holdable, or MeleeWeapon
-    for the bone saw and the diving knife). It is a beam on the aimed tools (welding tool, plasma cutter, both
+    for the bone saw, the diving knife and the Security Arm's stun baton). It is a beam on the aimed tools (welding tool, plasma cutter, both
     syringe guns, harpoon gun):
       <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true"
                       IsOn="false" InheritParentIsActive="false">
@@ -28,7 +29,7 @@
       </LightComponent>
     the flashlight's main beam (same colour, cone texture and directional cone) at 480 of its 800 range (60%),
     so the flashlight mode stays the full-strength light. It is a glow on the tools that swing or hang (crowbar,
-    bone saw, medicine pouch, diving knife, handheld sonar), because a beam points wherever the tool does: run in
+    bone saw, medicine pouch, diving knife, handheld sonar, stun baton), because a beam points wherever the tool does: run in
     game once, the beam on those flailed around with the tool and pointed at the floor while the tool hung:
       <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false"
                       IsOn="false" InheritParentIsActive="false"/>

@@ -572,6 +572,23 @@ test("taking the prosthetic off gives the game's depths back; putting it on whil
     check_depths("found within one scan", c, game, true)
 end)
 
+test("taking the prosthetic off with that side's forearm and hand severed gives every pair the game's order", function()
+    install_stubs()
+    load_depth()
+    local c = people(1)[1]
+    local game = snapshot(c)
+    put_on(c, "Left")
+    c.AnimController.Dir = SWAP
+    think()
+    check_depths("on", c, game, true)
+    limb_fields(limb(c, "LeftForearm")).IsSevered = true
+    limb_fields(limb(c, "LeftHand")).IsSevered = true
+    eq("the game's GetLimb leaves out a severed limb", c.AnimController.GetLimb("LeftHand"), nil)
+    take_off(c, "Left")
+    think(1, 0.01)
+    check_depths("off: the severed forearm and hand given back too", c, game, false)
+end)
+
 test("two characters are independent", function()
     install_stubs()
     load_depth()
@@ -688,6 +705,30 @@ test("a failing engine call turns it off once and gives every tracked character 
     eq("the patch returns nothing when off", select("#", held_patch().fn(nil, { holdable = holdable })), 0)
 end)
 
+test("a restore that raises at round end: the others given back, all forgotten, off with one line", function()
+    install_stubs()
+    local AD = load_depth()
+    local list = people(3)
+    local games = {}
+    for i, c in ipairs(list) do
+        games[i] = snapshot(c)
+        put_on(c, "Left")
+        c.AnimController.Dir = SWAP
+    end
+    think()
+    for i, c in ipairs(list) do check_depths("exchanged " .. i, c, games[i], true) end
+    -- The second character's controller loses GetLimb: its restore raises.
+    local broken = list[2]
+    rawset(broken, "AnimController", strict({ Dir = SWAP, GetDepthOffset = broken.AnimController.GetDepthOffset },
+        "AnimController"))
+    fire("roundEnd")
+    check_depths("the first given back", list[1], games[1], false)
+    check_depths("the third given back", list[3], games[3], false)
+    eq("all forgotten", next(AD.records), nil)
+    eq("off", AD.enabled, false)
+    eq("one off line", logs_matching("[ProstheticsPlus] arm depth off: "), 1)
+end)
+
 -- Held items ------------------------------------------------------------------------------------------
 
 -- One wearer of a left prosthetic facing `dir` (default SWAP, right), its arms set by a think, with an item in
@@ -786,6 +827,17 @@ test("held items: each rule is the game's own on the mirrored arm, worn sprites 
     limb_fields(limb(c, "LeftArm")).WearingItems = worn_sprites()
     local _, d = patched_depth(holdable, "LeftHand")
     near("behind the worn sprite (the switched-off one skipped)", d, depth(c, "LeftArm") + 0.000005 + 1e-6)
+end)
+
+test("held items: a held-item read that raises turns it off with one line and returns nothing", function()
+    local c = holding({ "LeftHand" })
+    local AD = ProstheticsPlus.ArmDepth
+    check("tracked", AD.records[c.ID] ~= nil)
+    local broken = strict({}, "Holdable") -- reading Picker raises
+    local ptable = { limb = "LeftHand", holdable = broken, depth = 0.5, OriginalReturnValue = 0.5 }
+    eq("nothing returned", select("#", held_patch().fn(nil, ptable)), 0)
+    eq("off", AD.enabled, false)
+    eq("one off line", logs_matching("[ProstheticsPlus] arm depth off: "), 1)
 end)
 
 test("held items: a rewrite before the next think leaves the game's value (state read at draw)", function()

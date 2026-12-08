@@ -24,7 +24,10 @@
 --     interfaces), so it is ambiguous by name. The patch returns on its first reads for any other put.
 --   * No selling (every process): an After-patch on CargoManager.IsItemSellable (the only method of that
 --     name, CargoManager.cs:507) refuses a Security Arm that holds a weapon; the game would sell it, as
---     the weapon is marked DisallowSelling (:544), and the sale removes the weapon with the arm.
+--     the weapon is marked DisallowSelling (:544), and the sale removes the weapon with the arm. It also
+--     refuses any item inside a Security Arm, at any depth (its Item.Container chain): the game refuses
+--     items in a container whose DrawInventory is false (:528-538), and the open arm would otherwise let
+--     the batteries in its built-in tools, the mounted weapon and its ammo be sold.
 --   * Mount (single player and server): an After-patch on ItemContainer.OnItemContained (called by every
 --     put into an ItemInventory, ItemInventory.cs:92-121) sees a weapon go into a Security Arm. If the arm
 --     does not list it yet, its tool list (SwappableProsthetic.linkedItems) is cleared, as UAP.refresh does,
@@ -36,9 +39,10 @@
 --   * Unmount (single player and server): an After-patch on ItemContainer.OnItemRemoved
 --     (ItemInventory.cs:169-173) sees a weapon leave a Security Arm. In the same call, before the arm's next
 --     Update can pull a listed weapon back (it does every tick on an unworn arm, :141-160, 413-443, or
---     re-lists a held one with an index, :209-217): its allowed slots are restored
---     (RestrictLinkedItemHandSlots(None) while it is still listed), ProstheticSwappableIndex = -1,
---     CanBeUnheld = true, DisallowSelling = false, and then the list is cleared.
+--     re-lists a held one with an index, :209-217): ProstheticSwappableIndex = -1, CanBeUnheld = true and
+--     DisallowSelling = false first (public writes, so a failure after them leaves a plain weapon), then
+--     its allowed slots are restored (RestrictLinkedItemHandSlots(None) while it is still listed), and
+--     then the list is cleared.
 --   * The arm's own moves are not unmounts: a mode switch takes the weapon out of the container into the
 --     hand (SetMode, :355-407). Before- and After-patches on SwappableProsthetic.SetMode mark the arm as
 --     moving, and auto hand's switch-back marks its put with Mount.arm_move; a removal while the arm is
@@ -47,8 +51,22 @@
 --     CanBeUnheld false and DisallowSelling on every listed item (client SwappableProsthetic.cs:166-180);
 --     Before- and After-patches on it clear those marks on a weapon that left the list and restore its
 --     allowed slots, so a client does not keep an unmounted weapon stuck in a hand.
+-- The private members this file uses (SwappableProsthetic.linkedItems, lastSlotType and
+-- RestrictLinkedItemHandSlots) are made reachable at install, before any patch is registered, so a missing
+-- one turns the mount off at load: no mounting patch or hook (OnItemContained, OnItemRemoved, SetMode,
+-- ClientEventRead, CreateSlots, think, item.created, roundStart) is registered and no container is opened.
+-- The two refusal patches (CanBePutInSlot, IsItemSellable), which read public members only, are still
+-- registered then, for a weapon mounted in an earlier session.
 -- Every patch, hook and engine call is wrapped: a failure logs "mount off: <reason>" once, closes every
--- Security Arm's container again and stops; no item is moved. A weapon already mounted stays a mode.
+-- Security Arm's container again and stops the mount; the mount moves no item. A weapon already mounted
+-- stays a mode. What stays on is the sale and deconstructor refusals, on public reads only (an arm's
+-- container contents, the hand the worn arm works, Item.Container, ProstheticSwappableIndex): a mounted
+-- weapon is marked DisallowSelling, so without them the game would sell or deconstruct its arm with it.
+-- A refusal check that raises while it looks at a Security Arm or a deconstructor put refuses.
+-- Known gap: when the first failure happens during an unmount from an unworn arm, the weapon's marks are
+-- cleared but the arm's list is not, so the game's ResetMode (SwappableProsthetic.cs:413-428) pulls the
+-- weapon back into the closed arm (the one-weapon rule that could refuse it is off with the mount). It
+-- stays listed, a mode once the arm is worn, and cannot be sold or deconstructed.
 
 local UAP = ProstheticsPlus
 local M = UAP.Mount or {}
@@ -65,7 +83,8 @@ function M.reset()
 end
 
 -- Turns the mount off for the session, logging the reason once. Every Security Arm's container is closed
--- again, best effort, one arm at a time; nothing is moved, so a mounted weapon stays a mode.
+-- again, best effort, one arm at a time; nothing is moved, so a mounted weapon stays a mode. The sale and
+-- deconstructor refusals stay on (M.on_can_put, M.on_sellable).
 function M.fail(err)
     if M.enabled == false then return end
     M.enabled = false
@@ -101,18 +120,18 @@ local function is_weapon(arm, item)
     return item ~= nil and not UAP.AutoHand.is_own_tool(arm, item)
 end
 
--- The arm's SwappableProsthetic with its private members this file uses made reachable, the first time
--- (as UAP.swappable_of does for linkedItems): the field lastSlotType and the method
--- RestrictLinkedItemHandSlots (LuaUserData.MakeFieldAccessible / MakeMethodAccessible). Raises when
--- something is missing.
+-- Makes the private members this file uses reachable: the fields linkedItems and lastSlotType and the
+-- method RestrictLinkedItemHandSlots (LuaUserData.MakeFieldAccessible / MakeMethodAccessible). Raises
+-- when one is missing (LuaUserDataService.cs:206-208). Called once, by M.install.
+local function make_accessible()
+    local descriptor = LuaUserData.RegisterType("Barotrauma.SwappableProsthetic")
+    LuaUserData.MakeFieldAccessible(descriptor, "linkedItems")
+    LuaUserData.MakeFieldAccessible(descriptor, "lastSlotType")
+    LuaUserData.MakeMethodAccessible(descriptor, "RestrictLinkedItemHandSlots")
+end
+
+-- The arm's SwappableProsthetic, its private members reachable since M.install.
 function M.swappable_of(arm)
-    if not M.accessible then
-        local descriptor = LuaUserData.RegisterType("Barotrauma.SwappableProsthetic")
-        LuaUserData.MakeFieldAccessible(descriptor, "linkedItems")
-        LuaUserData.MakeFieldAccessible(descriptor, "lastSlotType")
-        LuaUserData.MakeMethodAccessible(descriptor, "RestrictLinkedItemHandSlots")
-        M.accessible = true
-    end
     return UAP.swappable_of(arm)
 end
 
@@ -131,11 +150,16 @@ local function listed(list, item)
 end
 
 -- True when `item` is the weapon mounted on `arm` (listed as one of its tools). False while the mount is
--- off, so the other modules then treat the weapon as a foreign item.
+-- off, so the other modules then treat the weapon as a foreign item; a list that cannot be read turns the
+-- mount off and gives false.
 function M.is_mounted(arm, item)
     if M.enabled ~= true or not M.is_security_arm(arm) or not is_weapon(arm, item) then return false end
     local ok, list = pcall(M.linked, arm)
-    return ok and listed(list, item)
+    if not ok then
+        M.fail(list)
+        return false
+    end
+    return listed(list, item)
 end
 
 -- The item in the hand the worn arm works, or nil (an arm in a crate has no IsInLimbSlot: it raises).
@@ -150,13 +174,19 @@ local function hand_item(arm)
     return nil
 end
 
+-- True when the hand the worn arm works holds a weapon of the arm's other than `item`, marked with a tool
+-- index (public reads only).
+local function held_weapon(arm, item)
+    local held = hand_item(arm)
+    return held ~= nil and held.ID ~= item.ID and is_weapon(arm, held) and held.ProstheticSwappableIndex >= 0
+end
+
 -- True when a weapon of `arm` other than `item` is out of the arm (in its hand as the current mode).
 function M.weapon_out(arm, item)
     local list = M.linked(arm)
     if list == nil then
         -- Not built yet (after a load): the game will list a held tool from its saved index (:209-217).
-        local held = hand_item(arm)
-        return held ~= nil and held.ID ~= item.ID and is_weapon(arm, held) and held.ProstheticSwappableIndex >= 0
+        return held_weapon(arm, item)
     end
     local inventory = arm.OwnInventory
     for i = 1, #list do
@@ -169,17 +199,30 @@ function M.weapon_out(arm, item)
 end
 
 -- True when a Security Arm holds a weapon: one in its container (listed yet or not) or out in its hand.
+-- The hand is judged by the arm's list while the mount is on, and by the marked weapon in the hand the
+-- worn arm works (public reads only) once it is off.
 function M.holds_weapon(arm)
     local inventory = arm.OwnInventory
     for i = 0, inventory.Capacity - 1 do
         if is_weapon(arm, inventory.GetItemAt(i)) then return true end
     end
+    if M.enabled ~= true then return held_weapon(arm, arm) end
     return M.weapon_out(arm, arm)
 end
 
 local function in_deconstructor(item)
     local parent = item.Container
     return parent ~= nil and has_component(parent, "Deconstructor")
+end
+
+-- True when `item` is inside a Security Arm, at any depth (its Item.Container chain).
+local function in_security_arm(item)
+    local parent = item.Container
+    while parent ~= nil do
+        if is_arm_item(parent) then return true end
+        parent = parent.Container
+    end
+    return false
 end
 
 -- Writing -------------------------------------------------------------------------------------------
@@ -208,17 +251,21 @@ function M.mount(arm, weapon)
 end
 
 -- A weapon left a Security Arm by the player's hand (not by the arm): every mark the arm put on it is
--- cleared before the list is, so a rebuilt list cannot take it back.
+-- cleared before the list is, so a rebuilt list cannot take it back. A marked weapon's marks are cleared
+-- first, before anything that can raise, so a failure after them leaves a plain weapon.
 function M.unmount(arm, weapon)
+    local marked = weapon.ProstheticSwappableIndex >= 0
+    if marked then clear_marks(weapon) end
     local swappable = M.swappable_of(arm)
     local list = M.linked(arm)
-    if not listed(list, weapon) and weapon.ProstheticSwappableIndex < 0 then return end
-    if listed(list, weapon) then
+    local is_listed = listed(list, weapon)
+    if not is_listed and not marked then return end
+    if is_listed then
         -- Restores every listed tool's own slots, the weapon's too; the built-in tools are restricted again
         -- once the list is rebuilt (M.update).
         swappable.RestrictLinkedItemHandSlots(InvSlotType.None)
+        if not marked then clear_marks(weapon) end
     end
-    clear_marks(weapon)
     swappable.linkedItems = nil
     M.restrict[arm.ID] = arm
 end
@@ -267,69 +314,92 @@ end
 -- Item identifier -> whether that item has a Deconstructor component (components come from the prefab).
 local deconstructor_ids = {}
 
--- Returns false to refuse the put, nothing otherwise. Reads one identifier, the owner's, for a put into
--- anything but a Security Arm or a deconstructor.
-local function can_put(instance, ptable)
+-- What a put goes into: "arm" (a Security Arm), "deconstructor", or nil for anything else. Reads one
+-- identifier, the owner's, and that kind's components once.
+local function put_target(instance)
     local owner = instance.Owner -- an ItemInventory's owner is always an Item
     local id = tostring(owner.Prefab.Identifier)
-    if id == M.ARM_ID then
-        local item = ptable["item"]
-        if not is_weapon(owner, item) then return end
-        if M.weapon_out(owner, item) or in_deconstructor(owner) then return false end
-        return
-    end
+    if id == M.ARM_ID then return "arm", owner end
     local deconstructor = deconstructor_ids[id]
     if deconstructor == nil then
         deconstructor = has_component(owner, "Deconstructor")
         deconstructor_ids[id] = deconstructor
     end
-    if not deconstructor then return end
-    local item = ptable["item"]
-    if is_arm_item(item) and M.holds_weapon(item) then return false end
+    if deconstructor then return "deconstructor", owner end
+    return nil
 end
 
-local function sellable(ptable)
-    local item = ptable["item"]
-    if is_arm_item(item) and M.holds_weapon(item) then return false end
-end
-
--- Runs a patch body: an error turns the mount off. Returns false only when the body refuses, else nothing.
-local function refuse(ok, result)
-    if not ok then
-        M.fail(result)
-    elseif result == false then
-        return false
+-- Returns false to refuse the put, nothing otherwise. The deconstructor rules read public members only and
+-- hold while the mount is off; the one-weapon rule reads the arm's list and is off with the mount.
+local function can_put(target, owner, item)
+    if target == "deconstructor" then
+        if is_arm_item(item) and M.holds_weapon(item) then return false end
+        return
     end
+    if not is_weapon(owner, item) then return end
+    if in_deconstructor(owner) then return false end
+    if M.enabled == true and M.weapon_out(owner, item) then return false end
 end
 
 -- After-patch on ItemContainer.OnItemContained(Item, bool). Returns nothing.
 function M.on_contained(instance, ptable)
-    if M.enabled ~= true then return end
-    local ok, err = pcall(contained, instance, ptable)
-    if not ok then M.fail(err) end
+    guarded(contained, instance, ptable)
 end
 
 -- After-patch on ItemContainer.OnItemRemoved(Item). Returns nothing.
 function M.on_removed(instance, ptable)
-    if M.enabled ~= true then return end
-    local ok, err = pcall(removed, instance, ptable)
-    if not ok then M.fail(err) end
+    guarded(removed, instance, ptable)
 end
 
 -- After-patch on ItemInventory.CanBePutInSlot(Item, int, bool, bool), called for every slot check of
 -- every container (bots scanning containers too), so it returns at once unless the game would allow the
--- put, then on the owner's and the item's identifiers. Returns false only to refuse, else nothing: any
--- returned value, nil included, replaces the result (LuaPatcherService.cs:550-580).
+-- put, then on the owner's identifier. Runs while the mount is off too (its deconstructor rules). An error
+-- turns the mount off; one raised by a check of a put into a Security Arm or a deconstructor refuses that
+-- put. Returns false only to refuse, else nothing: any returned value, nil included, replaces the result
+-- (LuaPatcherService.cs:550-580).
 function M.on_can_put(instance, ptable)
-    if M.enabled ~= true or ptable.OriginalReturnValue ~= true then return end
-    if refuse(pcall(can_put, instance, ptable)) == false then return false end
+    if ptable.OriginalReturnValue ~= true then return end
+    local known, target, owner = pcall(put_target, instance)
+    if not known then
+        M.fail(target)
+        return
+    end
+    if target == nil then return end
+    local ok, result = pcall(can_put, target, owner, ptable["item"])
+    if not ok then
+        M.fail(result)
+        return false
+    end
+    if result == false then return false end
 end
 
 -- After-patch on CargoManager.IsItemSellable(Item, IEnumerable<SoldEntity>): returns false only to keep a
--- Security Arm that holds a weapon off the sell list, else nothing.
+-- Security Arm that holds a weapon, or any item inside a Security Arm, off the sell list, else nothing.
+-- Runs while the mount is off too, on public reads only. An error turns the mount off; one raised while
+-- checking a Security Arm refuses its sale.
 function M.on_sellable(_, ptable)
-    if M.enabled ~= true or ptable.OriginalReturnValue ~= true then return end
-    if refuse(pcall(sellable, ptable)) == false then return false end
+    local item = ptable["item"]
+    if ptable.OriginalReturnValue ~= true or item == nil then return end
+    local known, is_arm = pcall(is_arm_item, item)
+    if not known then
+        M.fail(is_arm)
+        return
+    end
+    if is_arm then
+        local ok, holds = pcall(M.holds_weapon, item)
+        if not ok then
+            M.fail(holds)
+            return false
+        end
+        if holds then return false end
+        return
+    end
+    local ok, inside = pcall(in_security_arm, item)
+    if not ok then
+        M.fail(inside)
+        return
+    end
+    if inside then return false end
 end
 
 -- Before- and After-patches on SwappableProsthetic.SetMode(Character, int, bool). Return nothing.
@@ -421,21 +491,35 @@ end
 
 -- Install --------------------------------------------------------------------------------------------
 
--- Registers the patches and hooks: the logic where the game is authoritative (single player, a server
--- process), the slot hiding on a client, the list patch on a multiplayer client, and the opening, the
--- put rules and the sale rule everywhere. CargoManager.IsItemSellable and ClientEventRead are the only
--- methods of their names, so they are named without parameter types (ClientEventRead's IReadMessage is an
--- interface, which LuaCs cannot resolve as a parameter type).
+-- Makes the private members reachable, then registers the patches and hooks: the put rules and the sale
+-- rule everywhere, the logic where the game is authoritative (single player, a server process), the slot
+-- hiding on a client, the list patch on a multiplayer client, and the opening everywhere. A missing private
+-- member turns the mount off before any patch is registered: none of the mounting patches and hooks is
+-- registered and no container is opened, but the two refusal patches (CanBePutInSlot, IsItemSellable),
+-- which read public members only, still are, so their refusals hold for a weapon mounted in an earlier
+-- session. CargoManager.IsItemSellable and ClientEventRead are the only methods of their names, so they are
+-- named without parameter types (ClientEventRead's IReadMessage is an interface, which LuaCs cannot
+-- resolve as a parameter type).
 function M.install(authoritative, client)
     M.reset()
     M.enabled = true
+    local reachable, missing = pcall(make_accessible)
+    if not reachable then M.fail(missing) end
     local ok, err = pcall(function()
-        local after, before = Hook.HookMethodType.After, Hook.HookMethodType.Before
-        local container = "Barotrauma.Items.Components.ItemContainer"
-        local swappable = "Barotrauma.SwappableProsthetic"
+        local after = Hook.HookMethodType.After
         Hook.Patch("ProstheticsPlus.mountCanPut", "Barotrauma.ItemInventory", "CanBePutInSlot", M.SLOT_TYPES,
             M.on_can_put, after)
         Hook.Patch("ProstheticsPlus.mountSellable", "Barotrauma.CargoManager", "IsItemSellable", M.on_sellable, after)
+    end)
+    if not ok then
+        M.fail(err)
+        return
+    end
+    if M.enabled ~= true then return end
+    ok, err = pcall(function()
+        local after, before = Hook.HookMethodType.After, Hook.HookMethodType.Before
+        local container = "Barotrauma.Items.Components.ItemContainer"
+        local swappable = "Barotrauma.SwappableProsthetic"
         if authoritative then
             Hook.Patch("ProstheticsPlus.mountContained", container, "OnItemContained",
                 { "Barotrauma.Item", "System.Boolean" }, M.on_contained, after)

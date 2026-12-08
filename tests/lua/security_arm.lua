@@ -24,7 +24,11 @@
 --     set_mode is SetMode inside its Before- and After-patches. An item's Container is the item it is in.
 --   * A patch on a method that returns a value (CanBePutInSlot, IsItemSellable) is modelled as LuaCs runs
 --     it (LuaPatcherService.cs:550-580): no returned value keeps the result; a returned value replaces it,
---     and an explicit nil fails a check (LuaCs would convert it to the bool result).
+--     and an explicit nil fails a check (LuaCs would convert it to the bool result). IsItemSellable's own
+--     result follows CargoManager.cs:507-551 (game_sellable): DisallowSelling, a container with
+--     DrawInventory false up the item's Container chain, and a container item's contents.
+--   * LuaUserData.MakeFieldAccessible / MakeMethodAccessible raise on a member named in world.missing,
+--     as LuaCs does on one that does not exist.
 --   * A character's inventory has IsInLimbSlot, GetItemInLimbSlot, FindLimbSlot and TryPutItem by
 --     InvSlotType number; a crate's inventory has no IsInLimbSlot (reading it raises).
 
@@ -248,7 +252,9 @@ local function new_arm(label)
     for i, tool in ipairs({ baton, flashlight }) do
         r.OwnInventory.slots[i] = tool
         raw(tool).ParentInventory = r.OwnInventory
+        raw(tool).Container = arm
     end
+    r.remove_contained = true -- removecontaineditemsondeconstruct (Items/securityarm.xml)
     r.baton, r.flashlight = baton, flashlight
     return arm
 end
@@ -325,10 +331,56 @@ local function can_put(arm, item, slot)
     return can_put_in(inventory, item, slot, original)
 end
 
--- CargoManager.IsItemSellable as the game says (an item not marked DisallowSelling), then its After-patch.
+-- CargoManager.IsItemSellable as the game says (CargoManager.cs:507-551, the rules these items reach): not
+-- removed or marked DisallowSelling; no container up its Item.Container chain with DrawInventory false; and
+-- for an item with an ItemContainer, no contents, or contents all DisallowSelling with
+-- RemoveContainedItemsOnDeconstruct, or contents all among the confirmed items (none here).
+local function game_sellable(item)
+    local r = raw(item)
+    if r.Removed or r.DisallowSelling then return false end
+    local parent = r.Container
+    while parent ~= nil do
+        local container = rawget(raw(parent).OwnInventory or {}, "Container")
+        if container ~= nil and container.DrawInventory == false then return false end
+        parent = raw(parent).Container
+    end
+    local inventory = r.OwnInventory
+    if inventory == nil or rawget(inventory, "Container") == nil then return true end
+    local any, all_marked = false, true
+    for i = 1, inventory.Capacity do
+        local contained = inventory.slots[i]
+        if contained ~= nil then
+            any = true
+            if raw(contained).DisallowSelling ~= true then all_marked = false end
+        end
+    end
+    if not any then return true end
+    return r.remove_contained == true and all_marked
+end
+
+-- The same, then its After-patch.
 local function sellable(item)
     return bool_patch("Barotrauma.CargoManager.IsItemSellable", { Name = "CargoManager" },
-        { item = item, confirmedItems = {}, OriginalReturnValue = raw(item).DisallowSelling ~= true })
+        { item = item, confirmedItems = {}, OriginalReturnValue = game_sellable(item) })
+end
+
+-- An item with an open ItemContainer of `capacity` slots (a tool's battery slot, a weapon's magazine).
+local function give_container(item, capacity)
+    raw(item).OwnInventory = new_item_inventory(capacity, item, { Container = { DrawInventory = true } })
+end
+
+-- Puts `inner` straight into `item`'s container (the game's own put; no patch fires).
+local function place(item, inner)
+    local inventory = raw(item).OwnInventory
+    for i = 1, inventory.Capacity do
+        if inventory.slots[i] == nil then
+            inventory.slots[i] = inner
+            raw(inner).ParentInventory = inventory
+            raw(inner).Container = item
+            return
+        end
+    end
+    error("no free slot")
 end
 
 -- ItemInventory.TryPutItem into `arm` (slot 1-based, or the first slot that takes it).
@@ -574,13 +626,24 @@ local function install_stubs()
             world.patch_ids[#world.patch_ids + 1] = id
         end,
     }
+    -- A member named in world.missing does not exist: LuaCs throws (LuaUserDataService.cs:206-208, 274-277).
     LuaUserData = {
         RegisterType = function(name)
             if world.userdata_throws then error("no such type") end
             return { name = name }
         end,
-        MakeFieldAccessible = function(_, name) world.accessible[name] = true end,
-        MakeMethodAccessible = function(_, name) world.accessible[name] = true end,
+        MakeFieldAccessible = function(_, name)
+            if world.missing == name then
+                error("tried to make field '" .. name .. "' accessible, but the field doesn't exist.", 0)
+            end
+            world.accessible[name] = true
+        end,
+        MakeMethodAccessible = function(_, name)
+            if world.missing == name then
+                error("tried to make method '" .. name .. "' accessible, but the method doesn't exist.", 0)
+            end
+            world.accessible[name] = true
+        end,
     }
     Item = setmetatable({}, { __index = function(_, key) if key == "ItemList" then return copy(world.items) end end })
     InvSlotType = {}
@@ -676,7 +739,8 @@ test("install: one line, the patches for each process, every arm opened", functi
     local sell_patch = world.patches.server["Barotrauma.CargoManager.IsItemSellable"].After
     eq("IsItemSellable by name only (the only method of that name)", sell_patch.params, nil)
     eq("its id", sell_patch.id, "ProstheticsPlus.mountSellable")
-    eq("nothing private touched at load", next(world.accessible), nil)
+    check("the private members made reachable at load", world.accessible.linkedItems
+        and world.accessible.lastSlotType and world.accessible.RestrictLinkedItemHandSlots)
 
     install_stubs()
     load_mount("server")
@@ -772,14 +836,32 @@ test("mount, unworn (in a crate): listed, kept in the arm, no hand restriction",
     eq("stays in the arm", raw(arm).OwnInventory.slots[3], weapon)
 end)
 
+test("an arm removed before its list is rebuilt is dropped from the think's work, with no failure", function()
+    install_stubs()
+    local M = load_mount("sp")
+    local crate = new_crate()
+    local arm = new_arm()
+    to_crate(crate, arm)
+    tick({ arm })
+    check("the revolver goes in", put(arm, new_weapon("revolver", "W"), 3))
+    check("waiting for the rebuilt list", M.restrict[arm.ID] == arm)
+    raw(arm).Removed = true
+    world.ops = {}
+    tick({}) -- the removed arm has no Update; only the think runs
+    eq("forgotten", next(M.restrict), nil)
+    eq("no restriction applied", ops(), "")
+    eq("no off line", logs_matching("mount off: "), 0)
+    eq("still on", M.enabled, true)
+end)
+
 -- Unmount ----------------------------------------------------------------------------------------------
 
 test("unmount, worn: the weapon is a plain weapon again, in the order that keeps it out", function()
     local M, UAP, arm, player, weapon = mounted_world()
     local crate = new_crate()
     to_crate(crate, weapon)
-    eq("restore slots, clear the marks, then clear the list", ops(),
-        "restrict arm=None; index W=-1; unheld W=true; selling W=false; linked arm=nil")
+    eq("clear the marks, restore slots, then clear the list", ops(),
+        "index W=-1; unheld W=true; selling W=false; restrict arm=None; linked arm=nil")
     eq("own slots back", raw(weapon).allowed, nil)
     world.ops = {}
     tick({ arm }, 5)
@@ -798,7 +880,7 @@ end)
 test("unmount, worn, straight into the arm's own free hand: held as a plain weapon", function()
     local _, _, arm, player, weapon = mounted_world()
     to_hand(player, "LeftHand", weapon)
-    eq("unmounted", ops(), "restrict arm=None; index W=-1; unheld W=true; selling W=false; linked arm=nil")
+    eq("unmounted", ops(), "index W=-1; unheld W=true; selling W=false; restrict arm=None; linked arm=nil")
     tick({ arm }, 3)
     eq("not re-listed from the hand", listed(arm), "arm.baton,arm.flashlight")
     eq("still in the hand", player.Inventory.limbs.LeftHand, weapon)
@@ -819,7 +901,7 @@ test("unmount, unworn: the arm does not pull the weapon back", function()
     world.ops = {}
     local player = new_character()
     to_hand(player, "RightHand", weapon)
-    eq("unmounted at once", ops(), "restrict arm=None; index P=-1; unheld P=true; selling P=false; linked arm=nil")
+    eq("unmounted at once", ops(), "index P=-1; unheld P=true; selling P=false; restrict arm=None; linked arm=nil")
     tick({ arm }, 20)
     eq("the weapon stays in the player's hand", player.Inventory.limbs.RightHand, weapon)
     eq("never put back", raw(arm).OwnInventory.slots[3], nil)
@@ -898,16 +980,18 @@ test("the arm taken off with the weapon out: the weapon goes back into its arm, 
     eq("a mode on the other side too", player.Inventory.limbs.RightHand, weapon)
 end)
 
-test("auto hand forgets a weapon still in the arm once it is no longer mounted (the mount turned off)", function()
+test("auto hand switches a stowed mounted weapon back while the mount is off: still a mode", function()
     local M, UAP, arm, player, weapon = mounted_world()
     set_mode(arm, player, 3)
     local AH = UAP.AutoHand
     local stowed = AH.stow(player, new_item("handcuffs"), function() return true end)
     eq("stowed into the mount", raw(arm).OwnInventory.slots[3], weapon)
     M.fail("test")
-    eq("forgotten, not put in the hand as a foreign item", AH.try_switch_back(stowed[1]), "forget")
-    eq("still in the arm", raw(arm).OwnInventory.slots[3], weapon)
-    eq("the hand stays free", player.Inventory.limbs.LeftHand, nil)
+    eq("kept and switched back", AH.try_switch_back(stowed[1]), "done")
+    eq("in the arm's hand again", player.Inventory.limbs.LeftHand, weapon)
+    eq("still listed by the game", listed(arm), "arm.baton,arm.flashlight,W")
+    eq("nothing written", ops(), "")
+    eq("one off line", logs_matching("mount off: "), 1)
 end)
 
 test("auto hand forgets a stowed built-in tool once the mounted weapon is the arm's mode", function()
@@ -939,7 +1023,7 @@ test("a SetMode that raised leaves no move marked past the next think: a later r
     tick({ arm })
     eq("forgotten by the think", next(M.moving), nil)
     to_crate(new_crate(), weapon)
-    eq("unmounted", ops(), "restrict arm=None; index W=-1; unheld W=true; selling W=false; linked arm=nil")
+    eq("unmounted", ops(), "index W=-1; unheld W=true; selling W=false; restrict arm=None; linked arm=nil")
 end)
 
 test("the mounted weapon is not mounted while the mount is off", function()
@@ -975,8 +1059,10 @@ test("selling: an arm holding a weapon is not sellable, listed yet or not; an em
     eq("unmounted: sells again", sellable(arm), true)
     eq("the weapon sells too", sellable(weapon), true)
     put(arm, weapon, 3)
+    tick({ arm })
     M.fail("test")
-    eq("mount off: the game decides", sellable(arm), true)
+    eq("the game alone would sell it, the weapon marked DisallowSelling", game_sellable(arm), true)
+    eq("mount off: still refused", sellable(arm), false)
 end)
 
 test("selling: a worn arm with its weapon out is not sellable", function()
@@ -1032,6 +1118,105 @@ test("deconstructing: a worn arm with its weapon out is refused", function()
     eq("refused", put_in(new_deconstructor(), arm), false)
     eq("still worn", player.Inventory.limbs.LeftHandProsthetic, arm)
     eq("the weapon still out", player.Inventory.limbs.LeftHand, weapon)
+end)
+
+test("mount off: the sale and deconstructor refusals hold, on public reads only", function()
+    install_stubs()
+    local M = load_mount("sp")
+    local crate, deconstructor = new_crate(), new_deconstructor()
+    local stored = new_arm("stored")
+    to_crate(crate, stored)
+    local empty = new_arm("empty")
+    to_crate(crate, empty)
+    tick({ stored, empty })
+    local weapon = new_weapon("revolver", "W")
+    check("mounted", put(stored, weapon, 3))
+    tick({ stored, empty })
+    check("the empty arm goes into the deconstructor while on", put_in(deconstructor, empty))
+    M.fail("test")
+    world.swappable_throws = true -- the arm's list and other private members now raise
+    eq("the game alone would sell the stored arm", game_sellable(stored), true)
+    eq("the stored arm's sale refused", sellable(stored), false)
+    eq("the stored arm refused by the deconstructor", put_in(deconstructor, stored), false)
+    eq("the stored arm stays in the crate", raw(stored).ParentInventory, raw(crate).OwnInventory)
+    eq("a weapon refused by an arm in a deconstructor", put(empty, new_weapon("stungun", "S"), 3), false)
+    check("other items still go into the deconstructor", put_in(deconstructor, new_item("handcuffs")))
+    eq("an empty arm still sells", sellable(empty), true)
+    eq("one off line", logs_matching("mount off: "), 1)
+
+    -- A worn arm with its weapon out as the current mode.
+    local M2, _, arm, player, out = mounted_world()
+    set_mode(arm, player, 3)
+    M2.fail("test")
+    world.swappable_throws = true
+    eq("worn, weapon out: sale refused", sellable(arm), false)
+    eq("worn, weapon out: deconstructor refused", put_in(new_deconstructor(), arm), false)
+    eq("the weapon still out", player.Inventory.limbs.LeftHand, out)
+end)
+
+test("a refusal check that raises refuses: a sale, a deconstructor put, a put into an arm; elsewhere allows", function()
+    local M, _, arm, player = mounted_world()
+    set_mode(arm, player, 3)
+    world.swappable_throws = true -- the weapon is out: the check reads the arm's list, which raises
+    eq("the game alone would sell it", game_sellable(arm), true)
+    eq("the sale refused", sellable(arm), false)
+    eq("off with one line", logs_matching("mount off: "), 1)
+    eq("off", M.enabled, false)
+    world.swappable_throws = false
+
+    -- Once off, a check that raises still refuses, and logs nothing more.
+    local deconstructor = new_deconstructor()
+    local broken = new_arm("broken")
+    raw(broken).OwnInventory = nil -- reading its contents raises
+    eq("a sale of an arm whose contents cannot be read", sellable(broken), false)
+    eq("a deconstructor put of it", put_in(deconstructor, broken), false)
+    eq("still one off line", logs_matching("mount off: "), 1)
+
+    install_stubs()
+    load_mount("sp")
+    local hidden = new_crate()
+    raw(hidden).Prefab = nil -- a put into it cannot tell what it is
+    check("a put into an ordinary container that raises is allowed", put_in(hidden, new_item("handcuffs")))
+    eq("and turns the mount off", logs_matching("mount off: "), 1)
+end)
+
+test("an item inside a Security Arm is never sellable: batteries, the mounted weapon, its ammo; others are", function()
+    install_stubs()
+    local crate = new_crate()
+    local arm = new_arm()
+    to_crate(crate, arm)
+    local M = load_mount("sp") -- opens the arm
+    tick({ arm })
+    eq("the arm open", raw(arm).container.DrawInventory, true)
+    local baton = raw(arm).baton
+    give_container(baton, 1)
+    local battery = new_item("batterycell", "cell")
+    place(baton, battery)
+    eq("the game alone would sell the baton's battery", game_sellable(battery), true)
+    eq("the battery in the baton of an unworn arm refused", sellable(battery), false)
+    local weapon = new_weapon("revolver", "W")
+    give_container(weapon, 1)
+    check("mounted", put(arm, weapon, 3))
+    eq("the game alone would sell the empty weapon before the list is rebuilt", game_sellable(weapon), true)
+    eq("the mounted weapon refused", sellable(weapon), false)
+    local ammo = new_item("revolverround", "ammo")
+    place(weapon, ammo)
+    eq("the game alone would sell its ammo", game_sellable(ammo), true)
+    eq("the ammo in the mounted weapon refused", sellable(ammo), false)
+    local flashlight = new_item("flashlight", "torch")
+    give_container(flashlight, 1)
+    to_crate(crate, flashlight)
+    local other = new_item("batterycell", "other cell")
+    place(flashlight, other)
+    eq("a battery elsewhere sells", sellable(other), true)
+    eq("a flashlight elsewhere sells", sellable(new_item("flashlight")), true)
+
+    -- Mount off: the rule stays (here the arm stays open, as when closing it failed).
+    M.fail("test")
+    raw(arm).container.DrawInventory = true
+    eq("off: the battery refused", sellable(battery), false)
+    eq("off: the ammo refused", sellable(ammo), false)
+    eq("off: a battery elsewhere sells", sellable(other), true)
 end)
 
 -- Save and load ----------------------------------------------------------------------------------------
@@ -1106,7 +1291,7 @@ test("two arms: each its own weapon; one unmount leaves the other; a weapon move
     set_mode(right, player, 3)
     world.ops = {}
     to_crate(new_crate(), a)
-    eq("only the left arm touched", ops(), "restrict L=None; index A=-1; unheld A=true; selling A=false; linked L=nil")
+    eq("only the left arm touched", ops(), "index A=-1; unheld A=true; selling A=false; restrict L=None; linked L=nil")
     tick({ left, right }, 2)
     eq("right still lists its knife", listed(right), "R.baton,R.flashlight,B")
     eq("the knife still out", player.Inventory.limbs.RightHand, b)
@@ -1115,7 +1300,7 @@ test("two arms: each its own weapon; one unmount leaves the other; a weapon move
     world.ops = {}
     check("the knife moves straight from the right mount to the left", put(left, b, 3))
     eq("unmounted from the right, then mounted on the left", ops(),
-        "restrict R=None; index B=-1; unheld B=true; selling B=false; linked R=nil; linked L=nil")
+        "index B=-1; unheld B=true; selling B=false; restrict R=None; linked R=nil; linked L=nil")
     tick({ left, right }, 2)
     eq("left lists the knife", listed(left), "L.baton,L.flashlight,B")
     eq("right lists its tools only", listed(right), "R.baton,R.flashlight")
@@ -1133,7 +1318,7 @@ test("a failure in the game API: one line, every arm closed, nothing moved, patc
     to_crate(crate, weapon)
     eq("one off line", logs_matching("mount off: "), 1)
     eq("off", M.enabled, false)
-    eq("nothing written", ops(), "")
+    eq("only the weapon's marks cleared", ops(), "index W=-1; unheld W=true; selling W=false")
     eq("the weapon where the player put it", raw(weapon).ParentInventory, raw(crate).OwnInventory)
     eq("this arm closed", raw(arm).container.DrawInventory, false)
     eq("its drag and drop off", raw(arm).container.AllowDragAndDrop, false)
@@ -1156,16 +1341,99 @@ test("a failure in the game API: one line, every arm closed, nothing moved, patc
     check("a mounted weapon is foreign while off", not M.is_mounted(arm, second))
 end)
 
-test("a failure making the private members reachable turns the mount off on first use", function()
-    local M, _, arm = worn_world()
-    world.userdata_throws = true
-    ProstheticsPlus.linked_items_accessible = false
-    M.accessible = false
+test("a failure on the first put of a weapon refuses that put: the weapon stays in the hand", function()
+    local M, _, arm, player = worn_world()
     local weapon = new_weapon("revolver", "W")
-    put(arm, weapon, 3)
+    to_hand(player, "RightHand", weapon)
+    world.ops = {}
+    world.swappable_throws = true
+    eq("refused", put(arm, weapon, 3), false)
     eq("one off line", logs_matching("mount off: "), 1)
+    eq("off", M.enabled, false)
     eq("closed", raw(arm).container.DrawInventory, false)
     eq("nothing written", ops(), "")
+    eq("the weapon still in the hand", player.Inventory.limbs.RightHand, weapon)
+    eq("the mount slot empty", raw(arm).OwnInventory.slots[3], nil)
+    eq("never marked", raw(weapon).ProstheticSwappableIndex, -1)
+end)
+
+test("a first failure on an unmount: the weapon's marks are cleared first, and it stays a plain weapon", function()
+    local M, _, arm, player, weapon = mounted_world()
+    world.swappable_throws = true
+    local crate = new_crate()
+    to_crate(crate, weapon)
+    eq("one off line", logs_matching("mount off: "), 1)
+    eq("off", M.enabled, false)
+    eq("the marks cleared before the failure", ops(), "index W=-1; unheld W=true; selling W=false")
+    eq("index -1", raw(weapon).ProstheticSwappableIndex, -1)
+    check("can be unheld", unheld(weapon))
+    eq("sellable", raw(weapon).DisallowSelling, false)
+    world.swappable_throws = false
+    tick({ arm }, 3)
+    eq("the weapon stays in the crate", raw(weapon).ParentInventory, raw(crate).OwnInventory)
+    eq("the arm's hand stays free", player.Inventory.limbs.LeftHand, nil)
+    eq("the crate's weapon sells", sellable(weapon), true)
+end)
+
+test("known gap: a first failure on an unmount from an unworn arm; the game pulls the weapon back, kept safe", function()
+    install_stubs()
+    load_mount("sp")
+    local crate, deconstructor = new_crate(), new_deconstructor()
+    local arm = new_arm()
+    to_crate(crate, arm)
+    local weapon = new_weapon("machinepistol", "P")
+    check("mounted", put(arm, weapon, 3))
+    tick({ arm }, 2)
+    world.swappable_throws = true
+    local player = new_character()
+    to_hand(player, "RightHand", weapon)
+    eq("one off line", logs_matching("mount off: "), 1)
+    eq("the marks cleared", raw(weapon).ProstheticSwappableIndex, -1)
+    world.swappable_throws = false
+    tick({ arm }, 2)
+    eq("ResetMode put it back in the mount slot", raw(arm).OwnInventory.slots[3], weapon)
+    eq("out of the hand", player.Inventory.limbs.RightHand, nil)
+    eq("still listed by the game", listed(arm), "arm.baton,arm.flashlight,P")
+    eq("the arm stays closed", raw(arm).container.DrawInventory, false)
+    eq("its sale refused", sellable(arm), false)
+    eq("the deconstructor refuses it", put_in(deconstructor, arm), false)
+    eq("the weapon's own sale refused (inside the arm)", sellable(weapon), false)
+end)
+
+test("a list that cannot be read when asked whether a weapon is mounted turns the mount off: false", function()
+    local M, _, arm, _, weapon = mounted_world()
+    world.swappable_throws = true
+    eq("not mounted", M.is_mounted(arm, weapon), false)
+    eq("one off line", logs_matching("mount off: "), 1)
+    eq("off", M.enabled, false)
+end)
+
+test("a missing private member turns the mount off at load: no mount patch, no arm opened; the refusals hold", function()
+    for _, member in ipairs({ "linkedItems", "lastSlotType", "RestrictLinkedItemHandSlots" }) do
+        install_stubs()
+        world.missing = member
+        local crate, deconstructor = new_crate(), new_deconstructor()
+        local arm = new_arm()
+        to_crate(crate, arm)
+        -- A weapon mounted in an earlier session: in the container, listed by the game with no Lua step.
+        local weapon = new_weapon("revolver", "W")
+        raw(arm).OwnInventory.slots[3] = weapon
+        raw(weapon).ParentInventory, raw(weapon).Container = raw(arm).OwnInventory, arm
+        local M = load_mount("sp")
+        eq(member .. ": one off line with the reason", logs_matching("mount off: tried to make "), 1)
+        eq(member .. ": names the member", logs_matching("'" .. member .. "' accessible"), 1)
+        eq(member .. ": no on line", logs_matching("weapon mount on"), 0)
+        eq(member .. ": off", M.enabled, false)
+        eq(member .. ": only the refusal patches", table.concat(world.patch_ids, ","),
+            "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountSellable")
+        eq(member .. ": no hook", next(world.hooks), nil)
+        eq(member .. ": the arm stays closed", raw(arm).container.DrawInventory, false)
+        tick({ arm })
+        eq(member .. ": listed by the game", listed(arm), "arm.baton,arm.flashlight,W")
+        eq(member .. ": the game alone would sell the arm", game_sellable(arm), true)
+        eq(member .. ": its sale refused", sellable(arm), false)
+        eq(member .. ": the deconstructor refuses it", put_in(deconstructor, arm), false)
+    end
 end)
 
 test("install failure: one off line, no on line, nothing registered half-way is used", function()

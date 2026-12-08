@@ -33,12 +33,13 @@ UAP.AutoHand = AH
 -- Items/*.xml). Add an arm here to give it auto hand. The upgrade step in core.lua keeps its own,
 -- utility-arm-only list (UAP.ARM_IDS). An arm's tool in its hand is recognised by its identifier,
 -- not by the game's marks, which say that some prosthetic's tool is held but not whose:
--- Item.ProstheticSwappableIndex is set on every tool an arm links and never cleared
--- (SwappableProsthetic.cs:248-253, Item.cs:358), and IsStuckInHandSlot is any held item that cannot
--- be unheld (Item.cs:1312), an arm blade's blade too. The advanced arm's scanner is a component of
--- the arm, never in a hand, so it is no tool here. Every arm ends with the shared armflashlight
--- (Items/armlight.xml), so that identifier is a tool of each of them. A weapon mounted on a Security
--- Arm (Lua/mount.lua) is that arm's tool too, though not listed here: AH.is_arm_tool asks the mount.
+-- Item.ProstheticSwappableIndex is set on every tool an arm links and never cleared by the game
+-- (SwappableProsthetic.cs:248-253, Item.cs:358; Lua/mount.lua clears it on an unmounted weapon), and
+-- IsStuckInHandSlot is any held item that cannot be unheld (Item.cs:1312), an arm blade's blade too.
+-- The advanced arm's scanner is a component of the arm, never in a hand, so it is no tool here. Every
+-- arm ends with the shared armflashlight (Items/armlight.xml), so that identifier is a tool of each of
+-- them. A weapon mounted on a Security Arm (Lua/mount.lua) is that arm's tool too, though not listed
+-- here: AH.is_arm_tool asks the mount.
 AH.ARM_TOOLS = {
     utilityarmprosthetic = UAP.ALL_TOOLS,
     utilityarmprosthetic_damaged = UAP.ALL_TOOLS,
@@ -240,14 +241,18 @@ function AH.try_switch_back(entry)
     local in_hand = inventory.GetItemInLimbSlot(InvSlotType[entry.side.hand])
     if in_hand ~= nil and AH.is_arm_tool(arm, in_hand) then return "forget" end
     if not entry.arm.OwnInventory.Contains(entry.tool) then return "forget" end
-    if not AH.is_arm_tool(arm, entry.tool) then return "forget" end -- a weapon unmounted meanwhile
+    -- A weapon unmounted meanwhile is forgotten; while the mount is off, a weapon mounted on the arm is
+    -- still one of its modes (the game keeps it listed), so its entry is kept.
+    local mount = UAP.Mount
+    if not AH.is_arm_tool(arm, entry.tool) and not (mount ~= nil and mount.enabled == false) then
+        return "forget"
+    end
     if in_hand ~= nil then return "wait" end
     local index = inventory.FindLimbSlot(InvSlotType[entry.side.hand])
     local function put_back()
         return inventory.TryPutItem(entry.tool, index, false, false, character, true, false, true, false, false)
     end
     -- The arm's own move: taking a mounted weapon out of the arm this way is not an unmount.
-    local mount = UAP.Mount
     local put
     if mount ~= nil and mount.arm_move ~= nil then put = mount.arm_move(arm, put_back) else put = put_back() end
     if put == true then return "done" end

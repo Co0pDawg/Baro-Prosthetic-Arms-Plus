@@ -422,7 +422,7 @@ class MedicTest(unittest.TestCase):
         assert has(problems_of(MEDIC, game=dearer), "baseprice 300")
 
     def test_recipe(self) -> None:
-        """Medical fabricator, medical 40, 20 s, scanner, FPGA and two plastic."""
+        """Medical or Descendant fabricator, medical 40, 20 s, scanner, FPGA and two plastic."""
         problems = problems_of(
             MEDIC, lambda e: e.find("Fabricate/RequiredSkill").set("level", "50")
         )
@@ -434,7 +434,7 @@ class MedicTest(unittest.TestCase):
         problems = problems_of(
             MEDIC, lambda e: e.find("Fabricate").set("suitablefabricators", "fabricator")
         )
-        assert has(problems, "want ['medicalfabricator']")
+        assert has(problems, "want ['medicalfabricator', 'descendantfabricator']")
         problems = problems_of(
             MEDIC, lambda e: e.find("Fabricate").set("requiredtime", "10")
         )

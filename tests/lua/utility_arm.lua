@@ -25,6 +25,7 @@
 --     ItemSpawnInfo.Spawn -> Inventory.TryPutItem does (EntitySpawner.cs:68-100).
 --   * SwappableProsthetic.linkedItems is private: reading or writing it raises until
 --     LuaUserData.MakeFieldAccessible has been called for it. It is a table (a CLR list copy) or nil.
+--     MakeMethodAccessible is there too, as in LuaCs (the weapon mount's install calls it).
 --   * Hook.Patch: Before callbacks run before the original, After callbacks after it with
 --     ptable.OriginalReturnValue; a callback that returns any value (even nil) replaces the result,
 --     one that returns nothing does not (LuaPatcherService: DynValue.IsVoid check). Calling a patched
@@ -531,6 +532,9 @@ local function install_stubs(opts)
         end,
         MakeFieldAccessible = function(descriptor, field)
             world.accessible[descriptor.name .. "." .. field] = true
+        end,
+        MakeMethodAccessible = function(descriptor, method)
+            world.accessible[descriptor.name .. "." .. method] = true
         end,
     }
     print = function(...)

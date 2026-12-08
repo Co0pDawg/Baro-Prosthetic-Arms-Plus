@@ -415,8 +415,10 @@ test("load on a client registers one think and says it is on", function()
     check("named hook", world.hooks.think["ProstheticsPlus.sawThink"] ~= nil)
     check("wheel hook", world.hooks.think["ArmWheel.think"] ~= nil)
     eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.0): "), 1)
+    -- The weapon mount registers SwappableProsthetic at its install (Lua/mount.lua), before the wheel does.
     eq("types registered", table.concat(world.registered, " "),
-        "Barotrauma.Inventory+SlotReference Barotrauma.VisualSlot Barotrauma.SwappableProsthetic"
+        "Barotrauma.SwappableProsthetic Barotrauma.Inventory+SlotReference Barotrauma.VisualSlot"
+        .. " Barotrauma.SwappableProsthetic"
         .. " Barotrauma.ConversationAction")
     eq("one global table", type(ProstheticsPlus), "table")
 end)
@@ -651,7 +653,8 @@ test("a dedicated server registers nothing", function()
     reset_world({ client = false })
     load_mod()
     eq("no hooks", hook_count("think"), 0)
-    eq("no types registered", #world.registered, 0)
+    -- Only the weapon mount registers a type there: its private members, made reachable at install.
+    eq("no type but the weapon mount's", table.concat(world.registered, " "), "Barotrauma.SwappableProsthetic")
     eq("no on line", logs_matching("surgery on"), 0)
 end)
 
@@ -954,7 +957,9 @@ test("the tool wheel loads on a client: patches, think, opened members, on line"
         "Barotrauma.Camera,Microsoft.Xna.Framework.Graphics.SpriteBatch")
     eq("draw kind", draw.kind, "After")
     check("think", world.hooks.think["ArmWheel.think"] ~= nil)
-    eq("opened", table.concat(world.accessible, ","), "linkedItems,requestedMode,IsAnotherItemTakingFireModeInput")
+    -- The weapon mount's three members (opened at its install), then the wheel's.
+    eq("opened", table.concat(world.accessible, ","),
+        "linkedItems,lastSlotType,RestrictLinkedItemHandSlots,linkedItems,requestedMode,IsAnotherItemTakingFireModeInput")
     eq("active", ArmWheel.active, true)
     eq("version 3", ArmWheel.VERSION, 3)
     eq("on line", logs_matching("[ArmWheel] tool wheel on (v3): "), 1)
@@ -1939,7 +1944,7 @@ test("a dedicated server registers nothing for the wheel", function()
     load_wheel()
     eq("loaded directly: no patches", other_patch(), nil)
     eq("no hooks", hook_count("think"), 0)
-    eq("no types", #world.registered, 0)
+    eq("no type but the weapon mount's", table.concat(world.registered, " "), "Barotrauma.SwappableProsthetic")
     eq("inactive", ArmWheel.active, false)
     eq("request refused", ArmWheel.request_mode(new_item("x", false), 1), false)
 end)

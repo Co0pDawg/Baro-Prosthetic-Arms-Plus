@@ -31,7 +31,7 @@ update or retire.
 
 ### The old names (`altnames`)
 
-The repo's filelist has `altnames="Utility Arm Plus,Medic Arm"`: the game reads it as a comma-separated
+The repo's filelist has `altnames="Prosthetic Arms Plus,Utility Arm Plus,Medic Arm"`: the game reads it as a comma-separated
 list, trimmed (`ContentPackage.cs:444-445`, `Serialization/XMLExtensions.cs:316`), and a package answers to
 any of those names exactly (`ContentPackage.cs:546`), so a save or server list that names an old package
 finds this one.
@@ -41,8 +41,8 @@ finds this one.
 - **A Workshop install drops them.** When the game installs a Workshop item it removes every attribute of
   the copied filelist and writes its own: `name`, `steamworkshopid`, `corepackage`, `modversion`,
   `gameversion`, `installtime`, and `altnames` set to the package's folder or name only when that differs
-  from the item's title (`Steam/Workshop.cs:493-506`). So subscribers get no `Utility Arm Plus` or
-  `Medic Arm` alias; the old names only help local copies. That is why the page and the README tell
+  from the item's title (`Steam/Workshop.cs:493-506`). So subscribers get no `Prosthetic Arms Plus`,
+  `Utility Arm Plus` or `Medic Arm` alias; the old names only help local copies. That is why the page and the README tell
   players not to enable an old copy, and that the item ids are unchanged (saves keep their arms).
 
 ## 1. Publish as Hidden
@@ -85,7 +85,7 @@ Add the Workshop link to `README.md` in the same change.
 On the item's Steam page, use "Add/Remove Required Items" *(Steam)* to add
 [Lua For Barotrauma](https://steamcommunity.com/sharedfiles/filedetails/?id=2559634234) only if you want
 Steam to prompt subscribers for it. It is optional for this mod (new arms work without it), so leaving
-it off is also right; the description already explains it (everything but the five Lua features works
+it off is also right; the description already explains it (everything but the seven Lua features works
 without it). The DLC cannot be listed there; the
 description says it is required.
 
@@ -96,10 +96,11 @@ description says it is required.
    so it should already be listed. Subscribe on Steam only if it is missing (the owner can see Hidden
    items). Enable the Workshop copy.
 3. Start a round and check the console shows `[ProstheticsPlus] auto hand on`,
-   `[ProstheticsPlus] arm saw surgery on (v1.0.0): ...`, `[ArmWheel] tool wheel on (v3): ...` and
+   `[ProstheticsPlus] arm saw surgery on (v1.0.0): ...`, `[ProstheticsPlus] weapon mount on`,
+   `[ProstheticsPlus] arm depth on`, `[ArmWheel] tool wheel on (v3): ...` and
    `[ProstheticsPlus] loaded (v1.0.0)`, with no `arm light off` line; that a Utility Arm cycles through
-   seven modes and its description lists six tools, and that a Medic Arm and a Diver's Arm each cycle
-   through five. The mod list shows one entry, **Prosthetics Plus**.
+   seven modes and its description lists six tools, that a Medic Arm and a Diver's Arm each cycle
+   through five, and that a Security Arm with nothing mounted cycles through three. The mod list shows one entry, **Prosthetics Plus**.
 4. Disable the Workshop copy and enable the LocalMods copy again for development.
 
 ## 6. Switch to Public
