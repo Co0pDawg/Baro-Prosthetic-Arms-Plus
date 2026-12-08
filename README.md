@@ -350,7 +350,7 @@ Every player needs the mod.
 - Tests for the checker and the bundle: `python -m unittest discover -s tests -p "test_*.py"`. pytest works too.
 - Coding standards: [STANDARDS.md](STANDARDS.md). The Lua targets Lua 5.2 semantics (MoonSharp).
 - In-game test script: [TESTING.md](TESTING.md).
-- Steam Workshop: the page text, the preview image and the publishing steps are in [docs/workshop/](docs/workshop/PUBLISHING.md). `pwsh tools/make_preview.ps1` rebuilds the preview from your install. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+- Steam Workshop: [Prosthetics Plus](https://steamcommunity.com/sharedfiles/filedetails/?id=3853019943) (id 3853019943). The page text, the preview image and the publishing steps are in [docs/workshop/](docs/workshop/PUBLISHING.md). `pwsh tools/make_preview.ps1` rebuilds the preview from your install. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 - Repository: <https://github.com/Co0pDawg/Baro-Prosthetics-Plus>.
 
 ## License

@@ -70,6 +70,9 @@ Steam overlay (`PublishTab.cs:600-603`); accept it.
 
 ## 3. Copy the Workshop id back to the repo
 
+Done on 2026-12-08: the item is Workshop id `3853019943`, published as Hidden, and the repo filelist carries it.
+Later builds ship as updates to this item (section 8); keep the id in `LocalMods` on every copy.
+
 Open `<Barotrauma>/LocalMods/ProstheticsPlus/filelist.xml` and copy its `steamworkshopid="..."`
 attribute into `ProstheticsPlus/filelist.xml` in the repo, on the `<contentpackage>` element. Change
 nothing else in the repo copy. Commit it on a branch and open a draft PR, as for any change. Without the
