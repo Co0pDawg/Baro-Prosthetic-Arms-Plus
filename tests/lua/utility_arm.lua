@@ -19,7 +19,24 @@
 --     the 10-argument index overload of TryPutItem (CharacterInventory.cs:689), and
 --     AttemptToFreeHandsFor(item, force), which with force moves every worn arm's tool from its hand
 --     to the arm's first free slot (SwappableProsthetic.AttemptToFreeHands -> ResetMode), unless the
---     test marks that arm stuck.
+--     test marks that arm stuck. Both TryPutItem stand-ins run their patches (call_patched):
+--       - the index overload is a documented mirror of CharacterInventory.cs:689-739 for the hand
+--         slots: a stuck item (an arm's tool in a hand) is refused; a slot that holds an item is
+--         refused (base.TryPutItem's swap or combine is not mirrored: no test swaps or combines);
+--         otherwise every hand of the item's slot entries that name this hand must be free, and the
+--         item goes into those hands. An item without Pickables (an arm's tool) names just this hand.
+--       - TryPutItemWithAutoEquipCheck(item, user, allowedSlots[, createNetworkEvent]) is a documented
+--         mirror of CharacterInventory.cs:433-495 and 497-687 for the slots the tests use: a free Any
+--         slot first when both the list and the item allow Any; then each slot entry, entries whose
+--         hands are all free first, where a held item in a needed hand is moved to an Any slot when it
+--         is not stuck and the Any slots are not full (that happens even when another needed hand
+--         refuses, as in the game's loop, :595-619), else the entry is refused. `allowedSlots` that is
+--         not a table (Item.AllowedSlots, a HashSet) stands for the item's own slots. Not mirrored: the
+--         drop of an item that allows dropping on swap (:465-477; arm tools do not), the wearable check
+--         (:440-447) and the severed-hand skip (:583-594).
+--       - IsAnySlotAvailable(item) is true when the item has an Any slot entry and the character's Any
+--         slots are not full (CharacterInventory.CanBePutInSlot keeps other items out, :360-364).
+--     An item is interactable unless the test marks it, and an inventory is unlocked unless marked.
 --   * Entity.Spawner.AddItemToSpawnQueue records its calls and insists on all 8 arguments
 --     (EntitySpawner.cs:319); flush() then puts each tool in the first free slot, as
 --     ItemSpawnInfo.Spawn -> Inventory.TryPutItem does (EntitySpawner.cs:68-100).
@@ -55,6 +72,8 @@ for name, value in pairs(SLOT) do SLOT_NAME[value] = name end
 local HAND_INDEX = { RightHand = 5, LeftHand = 6 } -- what FindLimbSlot returns for the hands
 local PICKED = "Barotrauma.Items.Components.Pickable.OnPicked"
 local FREE_HANDS = "Barotrauma.CharacterInventory.AttemptToFreeHandsFor"
+local TAKE = "Barotrauma.CharacterInventory.TryPutItemWithAutoEquipCheck"
+local PUT = "Barotrauma.CharacterInventory.TryPutItem"
 
 local real_print = print
 local passed, failed = 0, 0
@@ -93,6 +112,10 @@ end
 local function new_item(identifier, tags)
     next_id = next_id + 1
     local item = { ID = next_id, Prefab = { Identifier = identifier }, Removed = false, Tags = tags or "" }
+    item.IsInteractable = function(character, hidden)
+        check("IsInteractable gets a character and allowHiddenItems", character ~= nil and hidden == false)
+        return item.not_interactable ~= true
+    end
     world.items[#world.items + 1] = item
     return item
 end
@@ -259,6 +282,31 @@ local function new_arm(identifier, tools, opts)
     return arm
 end
 
+-- The slot entries of an item's Pickable stand-ins (each component's AllowedSlots list).
+local function pickable_slots(item)
+    local out = {}
+    for _, component in ipairs(rawget(item, "Components") or {}) do
+        for _, slot in ipairs(component.AllowedSlots or {}) do out[#out + 1] = slot end
+    end
+    return out
+end
+
+local function has_slot(slots, wanted)
+    for _, slot in ipairs(slots) do
+        if slot == wanted then return true end
+    end
+    return false
+end
+
+-- The hands a slot entry names, right first.
+local function hands_of(slot)
+    local hands = {}
+    for _, hand in ipairs({ "RightHand", "LeftHand" }) do
+        if math.floor(slot / SLOT[hand]) % 2 == 1 then hands[#hands + 1] = hand end
+    end
+    return hands
+end
+
 -- A character with a CharacterInventory stand-in (see the header).
 local function new_character(opts)
     opts = opts or {}
@@ -274,22 +322,110 @@ local function new_character(opts)
     end
     inventory.GetItemInLimbSlot = function(slot) return limbs[SLOT_NAME[slot]] end
     inventory.FindLimbSlot = function(slot) return HAND_INDEX[SLOT_NAME[slot]] or -1 end
+    inventory.IsAnySlotAvailable = function(item)
+        return has_slot(pickable_slots(item), SLOT.Any) and not character.any_full
+    end
+    local function place(item, hands)
+        detach(item)
+        for _, hand in ipairs(hands) do limbs[hand] = item end
+        item.ParentInventory = inventory
+    end
+    local function to_any(item)
+        detach(item)
+        item.ParentInventory = inventory
+    end
+    -- The index overload (see the header). Outside a test's drag (world.dragging) only auto hand calls
+    -- it, to put a tool back or to retry a take: never swapping or combining, always for the wearer.
     inventory.TryPutItem = function(...)
         local n = select("#", ...)
         check("TryPutItem gets all 10 arguments", n == 10, "got " .. n)
-        local item, index, allow_swapping, allow_combine, user = ...
-        check("TryPutItem without swapping or combining", allow_swapping == false and allow_combine == false)
-        check("TryPutItem user is the wearer", user == character)
-        local hand = nil
-        for name, i in pairs(HAND_INDEX) do
-            if i == index then hand = name end
+        local item, index, allow_swapping, allow_combine, user, network, ignore_condition, trigger, ignore_stuck,
+            replace_limb = ...
+        if not world.dragging then
+            check("TryPutItem without swapping or combining", allow_swapping == false and allow_combine == false)
+            check("TryPutItem user is the wearer", user == character)
         end
-        world.put_backs = world.put_backs + 1
-        if world.put_fails or hand == nil or limbs[hand] ~= nil then return false end
-        detach(item)
-        limbs[hand] = item
-        item.ParentInventory = inventory
-        return true
+        local ptable = {
+            item = item, index = index, allowSwapping = allow_swapping, allowCombine = allow_combine, user = user,
+            createNetworkEvent = network, ignoreCondition = ignore_condition, triggerOnInsertedEffects = trigger,
+            ignoreStuckInHand = ignore_stuck, allowReplacingIntactLimb = replace_limb,
+        }
+        return call_patched(PUT, inventory, ptable, function()
+            world.put_backs = world.put_backs + 1
+            local hand = nil
+            for name, i in pairs(HAND_INDEX) do
+                if i == index then hand = name end
+            end
+            if world.put_fails or world.refused == item or hand == nil or limbs[hand] ~= nil then return false end
+            local slots = pickable_slots(item)
+            if #slots == 0 then
+                place(item, { hand })
+                return true
+            end
+            local target = nil
+            for _, slot in ipairs(slots) do
+                local hands = hands_of(slot)
+                if has_slot(hands, hand) then
+                    for _, other in ipairs(hands) do
+                        if limbs[other] ~= nil and limbs[other] ~= item then return false end
+                    end
+                    target = hands
+                end
+            end
+            if target == nil then return false end
+            place(item, target)
+            return true
+        end)
+    end
+    -- TryPutItemWithAutoEquipCheck (see the header).
+    inventory.TryPutItemWithAutoEquipCheck = function(...)
+        local n = select("#", ...)
+        check("TryPutItemWithAutoEquipCheck gets 3 or 4 arguments", n == 3 or n == 4, "got " .. n)
+        local item, user, allowed, network = ...
+        local ptable = { item = item, user = user, allowedSlots = allowed, createNetworkEvent = network ~= false }
+        return call_patched(TAKE, inventory, ptable, function()
+            world.take_calls = world.take_calls + 1
+            local slots = type(allowed) == "table" and allowed or pickable_slots(item)
+            if has_slot(slots, SLOT.Any) and has_slot(pickable_slots(item), SLOT.Any) and not character.any_full then
+                to_any(item)
+                return true
+            end
+            local function all_free(slot)
+                for _, hand in ipairs(hands_of(slot)) do
+                    if limbs[hand] ~= nil then return false end
+                end
+                return true
+            end
+            local ordered = {}
+            for _, slot in ipairs(slots) do
+                if slot ~= SLOT.Any and all_free(slot) then ordered[#ordered + 1] = slot end
+            end
+            for _, slot in ipairs(slots) do
+                if slot ~= SLOT.Any and not all_free(slot) then ordered[#ordered + 1] = slot end
+            end
+            for _, slot in ipairs(ordered) do
+                local hands = hands_of(slot)
+                if #hands == 0 then
+                    if limbs[SLOT_NAME[slot]] == nil then
+                        place(item, { SLOT_NAME[slot] })
+                        return true
+                    end
+                else
+                    local free = true
+                    for _, hand in ipairs(hands) do
+                        local held = limbs[hand]
+                        if held ~= nil and held ~= item then
+                            if is_stuck(held) or character.any_full then free = false else to_any(held) end
+                        end
+                    end
+                    if free then
+                        place(item, hands)
+                        return true
+                    end
+                end
+            end
+            return false
+        end)
     end
     inventory.AttemptToFreeHandsFor = function(...)
         local n = select("#", ...)
@@ -452,6 +588,7 @@ local stub_globals = {
 local BY_NAME_PATCHES = {
     ["ProstheticsPlus.mountSellable"] = true, ["ProstheticsPlus.mountListBefore"] = true,
     ["ProstheticsPlus.mountListAfter"] = true,
+    ["ProstheticsPlus.takeItem"] = true, -- auto hand's Patch C on TryPutItemWithAutoEquipCheck
 }
 
 local function install_stubs(opts)
@@ -461,7 +598,7 @@ local function install_stubs(opts)
         hooks = {}, printed = {}, items = {}, queue = {}, calls = {}, accessible = {}, registered = {},
         patches = {}, patch_ids = {}, round_started = opts.round_started ~= false,
         force_moves = 0, net_events = 0, put_backs = 0, free_hands_calls = 0, pick_calls = 0, replaced = 0,
-        stow_calls = 0,
+        stow_calls = 0, take_calls = 0, dragging = false, refused = nil,
         controlled = nil,
     }
     CLIENT = opts.client ~= false
@@ -905,6 +1042,12 @@ local DEPTH_HOOKS = {
     ["ProstheticsPlus.armDepthThink"] = true, ["ProstheticsPlus.armDepthRoundStart"] = true,
     ["ProstheticsPlus.armDepthRoundEnd"] = true, ["ProstheticsPlus.armDepthStop"] = true,
 }
+-- Patch B, then Patch C's two (the take by name only; the index TryPutItem by its ten parameter types).
+local PATCHES_B_C = "ProstheticsPlus.freeHands=" .. FREE_HANDS .. ":Before(Barotrauma.Item,System.Boolean);"
+    .. "ProstheticsPlus.takeItem=" .. TAKE .. ":After();"
+    .. "ProstheticsPlus.putItem=" .. PUT .. ":After(Barotrauma.Item,System.Int32,System.Boolean,System.Boolean,"
+    .. "Barotrauma.Character,System.Boolean,System.Boolean,System.Boolean,System.Boolean,System.Boolean)"
+
 local function patches_but_mount()
     local out = {}
     for _, entry in ipairs(world.patch_ids) do
@@ -934,8 +1077,7 @@ scenario("the multiplayer-client guard queues nothing and registers only the inv
     eq("no roundEnd hook but the arm in front's", table.concat(round_end, ","), "")
     check("client load line", printed("multiplayer client): the server upgrades the arms."))
     check("auto hand line", printed("[ProstheticsPlus] auto hand on (multiplayer client: the server handles pickups)"))
-    eq("only patch B", patches_but_mount(),
-        "ProstheticsPlus.freeHands=" .. FREE_HANDS .. ":Before(Barotrauma.Item,System.Boolean)")
+    eq("only the inventory-move patches B and C", patches_but_mount(), PATCHES_B_C)
     eq("nothing queued", #world.calls, 0)
 end)
 
@@ -946,13 +1088,12 @@ scenario("a dedicated server (SERVER, multiplayer) runs the upgrade", function()
     eq("queued on the server", #world.calls, 3)
 end)
 
-scenario("single player (CLIENT, not SERVER) runs the upgrade and registers both patches", function()
+scenario("single player (CLIENT, not SERVER) runs the upgrade and registers every patch", function()
     load_mod({ client = true, server = false, multiplayer = false,
         setup = function() new_arm("utilityarmprosthetic", ORIGINALS) end })
     tick(1.1)
     eq("queued in single player", #world.calls, 3)
-    eq("both patches", patches_but_mount(),
-        "ProstheticsPlus.freeHands=" .. FREE_HANDS .. ":Before(Barotrauma.Item,System.Boolean);"
+    eq("patches A, B and C", patches_but_mount(), PATCHES_B_C .. ";"
         .. "ProstheticsPlus.picked=" .. PICKED .. ":After(Barotrauma.Character,System.Boolean,System.Boolean)")
     check("auto hand on", printed("[ProstheticsPlus] auto hand on"))
 end)
@@ -2221,6 +2362,328 @@ scenario("slot_has_hand reads numbers and flag-name text", function()
     local function named(text) return setmetatable({}, { __tostring = function() return text end }) end
     check("text RightHand, LeftHand", has(named("RightHand, LeftHand"), "LeftHand"))
     check("text LeftHandProsthetic is not LeftHand", not has(named("LeftHandProsthetic"), "LeftHand"))
+end)
+
+-- Patch C: puts into the hands that never ask the arms ---------------------------------------------------
+-- The stand-ins' slots are the installed game's: metalcrate's Holdable slots="RightHand+LeftHand"
+-- (Content/Items/Containers/containers.xml:302, as the other crates :317-362), coilgunammobox's
+-- slots="RightHand,LeftHand" with no Any (Content/Items/Weapons/coilgun.xml:315; chaingun.xml:247 and
+-- railgun.xml:148 alike).
+
+local AMMO_BOX_SLOTS = { SLOT.RightHand, SLOT.LeftHand }
+local RIFLE_SLOTS = { SLOT.Any, SLOT.RightHand + SLOT.LeftHand } -- two-handed, and fits a pocket
+
+-- An item in a container (a deconstructor's output, an ammo shelf): its ParentInventory is the
+-- container's. Its Item.AllowedSlots is the game's HashSet, which does not reach Lua as a table.
+local function container_item(identifier, slots, tags)
+    local item = new_pickup(identifier, slots, tags)
+    item.AllowedSlots = function() end
+    next_id = next_id + 1
+    item.ParentInventory = { Owner = { ID = next_id }, Locked = false }
+    return item
+end
+
+-- Documented mirror of the quick-use take (a double-click on an item in a container, or in another
+-- character's inventory: client CharacterInventory.cs:1064-1090): an open equipped sub-inventory takes
+-- it first when it can (`sub`, a function), else TryPutItemWithAutoEquipCheck(item,
+-- Character.Controlled, item.AllowedSlots, true).
+local function quick_take(character, item, sub)
+    if sub ~= nil and sub(item) then return true end
+    return character.Inventory.TryPutItemWithAutoEquipCheck(item, character, item.AllowedSlots, true)
+end
+
+-- Documented mirror of a drop on a hand slot (client Inventory.cs:1476-1483): AttemptToFreeHandsFor(item)
+-- only when that slot holds a stuck item, then TryPutItem(item, slot, allowSwapping, allowCombine,
+-- Character.Controlled) with the other parameters at their defaults.
+local function drop_on_hand(character, item, hand)
+    local inventory = character.Inventory
+    world.dragging = true
+    if is_stuck(inventory.limbs[hand]) then inventory.AttemptToFreeHandsFor(item, false) end
+    local result = inventory.TryPutItem(item, HAND_INDEX[hand], true, true, character, true, false, true, false, false)
+    world.dragging = false
+    return result
+end
+
+local function holds_both(character, item)
+    return character.Inventory.limbs.RightHand == item and character.Inventory.limbs.LeftHand == item
+end
+
+-- A player wearing an upgraded arm on `side` with the tool in `slot` out, in single player.
+local function setup_side(side, slot, opts)
+    opts = opts or {}
+    load_mod(opts)
+    local wearer = new_character({ any_full = opts.any_full })
+    local arm = new_arm("utilityarmprosthetic", ALL_SIX, { linked = linked(6) })
+    wear(wearer, arm, side)
+    hold(wearer, arm, slot, side)
+    world.controlled = wearer
+    return wearer, arm
+end
+
+scenario("patch C: a crate taken from a container with a tool out: stowed, retried, and the tool returns", function()
+    local wearer, arm = setup_auto_hand(2)
+    local crate = container_item("metalcrate", CRATE_SLOTS)
+    eq("taken", quick_take(wearer, crate), true)
+    eq("one take, failed and replaced by the retry", world.take_calls .. "/" .. world.replaced, "1/1")
+    eq("stowed once", world.stow_calls, 1)
+    check("the crate is in both hands", holds_both(wearer, crate))
+    eq("the wrench is inside the arm", slot_ids(arm), SIX_IN_ORDER)
+    eq("one switch-back pending", pending_switch_backs(), 1)
+    tick(2)
+    eq("still carrying: no switch-back", in_hand(wearer, "Left"), "metalcrate")
+    put_down(crate)
+    tick(0.3)
+    eq("the wrench is back in the hand", in_hand(wearer, "Left"), ORIGINALS[2])
+    eq("nothing pending", pending_switch_backs(), 0)
+    eq("no auto hand failure", count_printed("auto hand off"), 0)
+end)
+
+scenario("patch C: the same from another character's inventory, and with the tool on the right arm", function()
+    local wearer = setup_side("Right", 4)
+    local crate = container_item("explosivecrate", CRATE_SLOTS)
+    crate.ParentInventory = new_character().Inventory -- TakeFromCharacter, client :1064-1070
+    eq("taken", quick_take(wearer, crate), true)
+    check("in both hands", holds_both(wearer, crate))
+    put_down(crate)
+    tick(0.3)
+    eq("the cutter is back", in_hand(wearer, "Right"), CUTTER)
+end)
+
+scenario("patch C: an ammo box with the other hand full takes the arm's hand; the other hand stays", function()
+    local wearer = setup_auto_hand(5, { any_full = true })
+    local held = new_item("flashlight")
+    wearer.Inventory.limbs.RightHand = held
+    held.ParentInventory = wearer.Inventory
+    local box = container_item("coilgunammobox", AMMO_BOX_SLOTS)
+    eq("taken", quick_take(wearer, box), true)
+    check("into the arm's hand", wearer.Inventory.limbs.LeftHand == box)
+    check("the flashlight stays in the other hand", wearer.Inventory.limbs.RightHand == held)
+    put_down(box)
+    tick(0.3)
+    eq("crowbar back", in_hand(wearer, "Left"), CROWBAR)
+end)
+
+scenario("patch C: an ammo box with the other hand free goes there, and nothing is stowed", function()
+    local wearer = setup_auto_hand(5, { any_full = true })
+    local box = container_item("coilgunammobox", AMMO_BOX_SLOTS)
+    eq("taken", quick_take(wearer, box), true)
+    check("into the free hand", wearer.Inventory.limbs.RightHand == box)
+    eq("no stow", world.stow_calls, 0)
+    eq("result not replaced", world.replaced, 0)
+    eq("tool still in hand", in_hand(wearer, "Left"), CROWBAR)
+end)
+
+scenario("patch C: two arms, an ammo box: exactly one arm stows, a crate stows both", function()
+    load_mod()
+    local wearer = new_character()
+    local left = new_arm("utilityarmprosthetic", ALL_SIX, { linked = linked(6) })
+    local right = new_arm("utilityarmprosthetic", ALL_SIX, { linked = linked(6) })
+    wear(wearer, left, "Left")
+    wear(wearer, right, "Right")
+    hold(wearer, left, 2, "Left")
+    hold(wearer, right, 3, "Right")
+    world.controlled = wearer
+    local box = container_item("coilgunammobox", AMMO_BOX_SLOTS)
+    eq("taken", quick_take(wearer, box), true)
+    eq("one arm asked", world.stow_calls, 1)
+    check("into the right hand (the box lists it first)", wearer.Inventory.limbs.RightHand == box)
+    eq("the left wrench stays out", in_hand(wearer, "Left"), ORIGINALS[2])
+    put_down(box)
+    tick(0.3)
+    eq("the right welder is back", in_hand(wearer, "Right"), ORIGINALS[3])
+    local crate = container_item("metalcrate", CRATE_SLOTS)
+    eq("crate taken", quick_take(wearer, crate), true)
+    check("in both hands", holds_both(wearer, crate))
+    eq("two pending", pending_switch_backs(), 2)
+    put_down(crate)
+    tick(0.3)
+    eq("both back", in_hand(wearer, "Left") .. "," .. in_hand(wearer, "Right"), ORIGINALS[2] .. "," .. ORIGINALS[3])
+end)
+
+for _, case in ipairs({
+    { side = "Left", drop = "RightHand", name = "the free right hand slot, tool in the left" },
+    { side = "Right", drop = "LeftHand", name = "the free left hand slot, tool in the right" },
+    { side = "Left", drop = "LeftHand", name = "the tool's own hand slot (patch B stows first)" },
+}) do
+    scenario("patch C: a crate dragged onto " .. case.name .. " goes into both hands", function()
+        local wearer, arm = setup_side(case.side, 2)
+        local crate = container_item("metalcrate", CRATE_SLOTS)
+        eq("dropped", drop_on_hand(wearer, crate, case.drop), true)
+        check("in both hands", holds_both(wearer, crate))
+        eq("stowed once", world.stow_calls, 1)
+        eq("the wrench is inside the arm", slot_ids(arm), SIX_IN_ORDER)
+        put_down(crate)
+        tick(0.3)
+        eq("the wrench is back", in_hand(wearer, case.side), ORIGINALS[2])
+    end)
+end
+
+scenario("patch C: an ammo box dragged onto the tool's hand slot with the other hand full goes there", function()
+    local wearer = setup_auto_hand(3, { any_full = true })
+    wearer.Inventory.limbs.RightHand = new_item("flashlight")
+    local box = container_item("coilgunammobox", AMMO_BOX_SLOTS)
+    eq("dropped", drop_on_hand(wearer, box, "LeftHand"), true)
+    check("in the arm's hand", wearer.Inventory.limbs.LeftHand == box)
+    put_down(box)
+    tick(0.3)
+    eq("welder back", in_hand(wearer, "Left"), ORIGINALS[3])
+end)
+
+scenario("patch C: an item that may go in a free Any slot is not stowed for; with the pockets full it is", function()
+    local wearer = setup_auto_hand(2)
+    local rifle = container_item("rifle", RIFLE_SLOTS)
+    eq("refused as in vanilla", drop_on_hand(wearer, rifle, "RightHand"), false)
+    eq("no stow", world.stow_calls, 0)
+    eq("tool still in hand", in_hand(wearer, "Left"), ORIGINALS[2])
+    wearer.any_full = true
+    eq("pockets full: dropped", drop_on_hand(wearer, rifle, "RightHand"), true)
+    check("in both hands", holds_both(wearer, rifle))
+    eq("stowed once", world.stow_calls, 1)
+end)
+
+scenario("patch C: an item the held tool takes is not stowed for", function()
+    local wearer = setup_auto_hand(4, { any_full = true })
+    give_container(wearer.Inventory.limbs.LeftHand, { "oxygentank" })
+    local tank = container_item("oxygentank", ONE_HANDED)
+    eq("refused (the combine is not mirrored)", drop_on_hand(wearer, tank, "LeftHand"), false)
+    eq("no stow", world.stow_calls, 0)
+    eq("the cutter stays out", in_hand(wearer, "Left"), CUTTER)
+end)
+
+scenario("patch C leaves handcuffs, bots, other characters and an arm blade's hand alone", function()
+    local wearer = setup_auto_hand(2, { any_full = true })
+    eq("handcuffs refused", quick_take(wearer, container_item("handcuffs", CRATE_SLOTS, "handlocker,smallitem")), false)
+    -- The local player is someone else, with a tool out too (the wearer is a bot or another player).
+    local other = new_character()
+    local other_arm = new_arm("utilityarmprosthetic", ALL_SIX, { linked = linked(6) })
+    wear(other, other_arm, "Left")
+    hold(other, other_arm, 1, "Left")
+    world.controlled = other
+    eq("not the local player's own character", quick_take(wearer, container_item("metalcrate", CRATE_SLOTS)), false)
+    eq("the drop neither", drop_on_hand(wearer, container_item("metalcrate", CRATE_SLOTS), "RightHand"), false)
+    eq("the local player's own tool is not touched", in_hand(other, "Left"), ORIGINALS[1])
+    world.controlled = nil
+    eq("no local player", quick_take(wearer, container_item("metalcrate", CRATE_SLOTS)), false)
+    eq("no stow", world.stow_calls, 0)
+    eq("tool still in hand", in_hand(wearer, "Left"), ORIGINALS[2])
+    world.controlled = wearer
+    wear_blade(wearer, "Right")
+    eq("an arm blade holds the other hand: refused", quick_take(wearer, container_item("metalcrate", CRATE_SLOTS)), false)
+    eq("still no stow", world.stow_calls, 0)
+    eq("the blade stays out", in_hand(wearer, "Right"), "armblade")
+    eq("nothing pending", pending_switch_backs(), 0)
+end)
+
+scenario("patch C leaves a put refused for another reason alone: locked inventories, an item not interactable", function()
+    local wearer = setup_auto_hand(2)
+    local crate = container_item("metalcrate", CRATE_SLOTS)
+    wearer.Inventory.Locked = true
+    eq("own inventory locked", quick_take(wearer, crate), false)
+    wearer.Inventory.Locked = false
+    crate.ParentInventory.Locked = true
+    eq("the container locked", quick_take(wearer, crate), false)
+    crate.ParentInventory.Locked = false
+    crate.not_interactable = true
+    eq("not interactable", quick_take(wearer, crate), false)
+    eq("no stow", world.stow_calls, 0)
+    eq("tool still in hand", in_hand(wearer, "Left"), ORIGINALS[2])
+    crate.not_interactable = false
+    eq("then taken", quick_take(wearer, crate), true)
+    eq("stowed once", world.stow_calls, 1)
+end)
+
+scenario("patch C: an open equipped sub-inventory takes the item first, and nothing is stowed", function()
+    local wearer = setup_auto_hand(2)
+    local box = container_item("coilgunammobox", AMMO_BOX_SLOTS)
+    local function backpack(item)
+        item.ParentInventory = { Owner = { ID = 1 } }
+        return true
+    end
+    eq("taken", quick_take(wearer, box, backpack), true)
+    eq("the character's inventory was not tried", world.take_calls, 0)
+    eq("no stow", world.stow_calls, 0)
+end)
+
+scenario("patch C: a retry that still fails puts the tool straight back", function()
+    local wearer = setup_auto_hand(4)
+    local crate = container_item("metalcrate", CRATE_SLOTS)
+    world.refused = crate
+    eq("fails", quick_take(wearer, crate), false)
+    eq("stowed once", world.stow_calls, 1)
+    eq("the cutter is back in the hand at once", in_hand(wearer, "Left"), CUTTER)
+    eq("nothing pending", pending_switch_backs(), 0)
+    eq("result not replaced", world.replaced, 0)
+    eq("a drag onto the free hand: refused too", drop_on_hand(wearer, crate, "RightHand"), false)
+    eq("stowed again", world.stow_calls, 2)
+    eq("the cutter is back again", in_hand(wearer, "Left"), CUTTER)
+    eq("still nothing pending", pending_switch_backs(), 0)
+    world.refused = nil
+    eq("then the drag works", drop_on_hand(wearer, crate, "RightHand"), true)
+    eq("pending once it worked", pending_switch_backs(), 1)
+end)
+
+scenario("patch C does not act while auto hand is busy (a retry runs it again)", function()
+    local wearer = setup_auto_hand(2)
+    ProstheticsPlus.AutoHand.busy = true
+    eq("take refused", quick_take(wearer, container_item("metalcrate", CRATE_SLOTS)), false)
+    eq("drop refused", drop_on_hand(wearer, container_item("metalcrate", CRATE_SLOTS), "RightHand"), false)
+    eq("no stow", world.stow_calls, 0)
+    eq("result not replaced", world.replaced, 0)
+    ProstheticsPlus.AutoHand.busy = false
+end)
+
+scenario("patch C on a multiplayer client is registered but does not stow", function()
+    load_mod({ client = true, multiplayer = true })
+    local wearer = new_character()
+    local arm = new_arm("utilityarmprosthetic", ALL_SIX, { linked = linked(6) })
+    wear(wearer, arm, "Left")
+    hold(wearer, arm, 2, "Left")
+    world.controlled = wearer
+    eq("take refused as in the DLC", quick_take(wearer, container_item("metalcrate", CRATE_SLOTS)), false)
+    eq("drop refused as in the DLC", drop_on_hand(wearer, container_item("metalcrate", CRATE_SLOTS), "RightHand"), false)
+    eq("no stow", world.stow_calls, 0)
+    eq("tool still in hand", in_hand(wearer, "Left"), ORIGINALS[2])
+end)
+
+scenario("patch C reads the take's own slot list when it reaches Lua as a table", function()
+    local wearer = setup_auto_hand(5, { any_full = true })
+    wearer.Inventory.limbs.RightHand = new_item("flashlight")
+    local box = container_item("coilgunammobox", AMMO_BOX_SLOTS)
+    -- Only the right hand, which the flashlight holds: no arm is in the way of that list.
+    eq("refused", wearer.Inventory.TryPutItemWithAutoEquipCheck(box, wearer, { SLOT.RightHand }, true), false)
+    eq("no stow", world.stow_calls, 0)
+    eq("the crowbar stays out", in_hand(wearer, "Left"), CROWBAR)
+    eq("the item's own slots then free the arm's hand", quick_take(wearer, box), true)
+    check("in the arm's hand", wearer.Inventory.limbs.LeftHand == box)
+end)
+
+scenario("patch C leaves a floor pickup to patch A: one stow, one retry", function()
+    local wearer = setup_auto_hand(2)
+    local crate, pickable = new_pickup("metalcrate", CRATE_SLOTS)
+    -- Pickable.OnPicked puts the item with TryPutItemWithAutoEquipCheck(item, picker, allowedSlots)
+    -- (Pickable.cs:174): the pickable's own list, a table.
+    pickable.OnPicked = function(picker, pick_stack, play_sound)
+        world.pick_calls = world.pick_calls + 1
+        return call_patched(PICKED, pickable, { picker = picker, pickDroppedStack = pick_stack, playSound = play_sound },
+            function() return picker.Inventory.TryPutItemWithAutoEquipCheck(crate, picker, CRATE_SLOTS) end)
+    end
+    eq("picked", pick(wearer, pickable), true)
+    eq("stowed once", world.stow_calls, 1)
+    eq("OnPicked twice (patch A's retry)", world.pick_calls, 2)
+    eq("the take twice", world.take_calls, 2)
+    eq("only patch A replaced a result", world.replaced, 1)
+    check("in both hands", holds_both(wearer, crate))
+end)
+
+scenario("a throwing engine call inside patch C turns auto hand off once; the put stays refused", function()
+    local wearer = setup_auto_hand(2)
+    world.free_hands_throws = true
+    eq("refused", quick_take(wearer, container_item("metalcrate", CRATE_SLOTS)), false)
+    eq("one off line", count_printed("[ProstheticsPlus] auto hand off: "), 1)
+    check("names the error", printed("free hands broke"))
+    world.free_hands_throws = false
+    eq("off for the session", quick_take(wearer, container_item("metalcrate", CRATE_SLOTS)), false)
+    eq("still one off line", count_printed("[ProstheticsPlus] auto hand off: "), 1)
 end)
 
 -- Auto hand on the medic arms -------------------------------------------------------------------------

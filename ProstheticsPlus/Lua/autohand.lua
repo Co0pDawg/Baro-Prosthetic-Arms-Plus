@@ -20,6 +20,17 @@
 -- Patch B (single player only; registered on a multiplayer client too, but it does nothing in
 --   multiplayer): before an unforced AttemptToFreeHandsFor for the local player's own character, the
 --   arms whose tool holds a hand the item needs stow it.
+-- Patch C (single player only; registered wherever Patch B is, and like it inert in multiplayer):
+--   a put into the local player's own hands that never asks the arms to let go: the quick-use take
+--   from a container or another character (double-click; client CharacterInventory.cs:1064-1090 ->
+--   TryPutItemWithAutoEquipCheck, shared :433), and a drop on a hand slot that does not hold the tool
+--   (client Inventory.cs:1476-1483 asks the arms only for the slot dropped on; the index TryPutItem,
+--   shared :689-739, then refuses while the other hand holds a stuck tool). After such a put fails
+--   only because arm tools hold the hands the item needs, those tools are stowed and the put is
+--   retried once, the way Patch A retries; a retry that still fails puts the tools straight back.
+--   Never when the item has a free Any slot it may go in, fits in the held tool, is a restraint or an
+--   arm's own tool, or for a bot or another character. A floor pickup stays Patch A's.
+-- These client-side patches act in single player only: see the comment above AH.force_free_hands.
 -- Switch back (single player and server): a throttled think puts each stowed tool back once its
 --   hand is free, unless the wearer chose a mode, took the arm off, died, or the round ended.
 -- Every patch registration and engine call is wrapped: a failure logs "auto hand off: <error>" once
@@ -394,9 +405,172 @@ function AH.on_free_hands(instance, ptable)
     if not ok then AH.fail(err) end
 end
 
+-- Patch C ------------------------------------------------------------------------------------------
+
+-- True when a slot list has an Any entry (InvSlotType.Any is 1, CharacterInventory.cs:15; as a
+-- number or as flag-name text, see AH.slot_has_hand).
+local function allows_any(slots)
+    for _, slot in ipairs(slots) do
+        if slot == 1 or tostring(slot) == "Any" then return true end
+    end
+    return false
+end
+
+-- The local player's own character when Patch C may act on its inventory `instance` for `item`, and
+-- the item's slots (item_slots); nil otherwise: in multiplayer (see AH.force_free_hands), for a bot or
+-- another character, a locked inventory on either side, an item that is stuck in a hand, a restraint,
+-- not interactable or one of the worn arms' own tools (the switch-back and the arm's own mode change
+-- put those), or an item that may go in an Any slot that is free (the game uses that first,
+-- CharacterInventory.cs:566-576; CanBePutInSlot keeps a crate out of it, :360-364).
+local function own_put(instance, item)
+    if Game.IsMultiplayer then return nil end
+    local controlled = Character.Controlled
+    local owner = instance.Owner
+    if controlled == nil or owner == nil or controlled.ID ~= owner.ID then return nil end
+    if item == nil or instance.Locked == true or item.IsStuckInHandSlot == true or is_hand_locker(item) then return nil end
+    local parent = item.ParentInventory
+    if parent ~= nil and parent.Locked == true then return nil end
+    if item.IsInteractable(controlled, false) ~= true then return nil end
+    for _, entry in ipairs(AH.worn_arms(controlled)) do
+        if AH.is_arm_tool(entry.arm, item) then return nil end
+    end
+    local slots = item_slots(item)
+    if allows_any(slots) and instance.IsAnySlotAvailable(item) == true then return nil end
+    return controlled, slots
+end
+
+-- The worn arms (AH.worn_arms entries) whose tools hold the hands a put of `item` needs, or nil when
+-- something else refused it. The hand sets of `slots` (hand_sets) are read in order, with `hand`
+-- given only those that include it (a drop on that hand's slot). A set qualifies when each of its
+-- hands is free or holds a tool of the arm worn on that side, one the item does not fit in
+-- (fits_in_tool), and at least one holds such a tool; the first that qualifies is returned. nil when
+-- none does, or when one set's hands are all free: the game would have used them, so the put failed
+-- for another reason (for a one-handed item, the other hand was free).
+local function arms_in_the_way(character, item, slots, hand)
+    local inventory = character.Inventory
+    local by_hand = {}
+    for _, entry in ipairs(AH.worn_arms(character)) do by_hand[entry.side.hand] = entry end
+    local found = nil
+    for _, hands in ipairs(hand_sets(slots)) do
+        if hand == nil or hands[hand] then
+            local tools, usable = {}, true
+            for _, side in ipairs(UAP.SIDES) do
+                local held = hands[side.hand] and inventory.GetItemInLimbSlot(InvSlotType[side.hand]) or nil
+                if held ~= nil then
+                    local entry = by_hand[side.hand]
+                    if entry == nil or entry.tool == nil or entry.tool.ID ~= held.ID or fits_in_tool(held, item) then
+                        usable = false
+                    else
+                        tools[#tools + 1] = entry
+                    end
+                end
+            end
+            if usable and #tools == 0 then return nil end
+            if usable and found == nil then found = tools end
+        end
+    end
+    return found
+end
+
+-- Stows the tools in the way of a failed put of `item` (arms_in_the_way) and runs `retry(stowed)` once,
+-- under AH.busy (the retry runs Patch C again). A retry that succeeds keeps each tool for the
+-- switch-back; one that fails or raises puts them straight back. Returns the retry's result, or nil
+-- when nothing was stowed.
+local function stow_and_retry(character, item, slots, hand, retry)
+    local tools = arms_in_the_way(character, item, slots, hand)
+    if tools == nil then return nil end
+    local wanted = {}
+    for _, entry in ipairs(tools) do wanted[entry.arm_id] = true end
+    local stowed = AH.stow(character, item, function(entry) return wanted[entry.arm_id] == true end)
+    if stowed == nil or #stowed == 0 then return nil end
+    for _, entry in ipairs(stowed) do entry.for_player = true end
+    AH.busy = true
+    local done, result = pcall(retry, stowed)
+    AH.busy = false
+    if done and result == true then
+        for _, entry in ipairs(stowed) do AH.remember(entry) end
+        return true
+    end
+    for _, entry in ipairs(stowed) do AH.switch_back(entry) end
+    if not done then error(result, 0) end
+    return false
+end
+
+-- A failed TryPutItemWithAutoEquipCheck(item, user, allowedSlots, createNetworkEvent): the quick-use
+-- take from a container or from another character. The retry puts the item into the stowed tool's
+-- hand with the index TryPutItem (no swap, no combine), which for a two-handed item fills both hands
+-- (CharacterInventory.cs:717-738); `allowedSlots` reaches Lua as a table only when it is a list (a
+-- Pickable's), else the item's own slots stand in (Item.AllowedSlots is their union, Item.cs:1113-1140).
+function AH.retry_take(instance, ptable)
+    local item = ptable["item"]
+    -- A floor pickup (Pickable.OnPicked, Pickable.cs:174) comes from no inventory: Patch A's.
+    if item == nil or item.ParentInventory == nil then return nil end
+    local character, item_slot_list = own_put(instance, item)
+    if character == nil then return nil end
+    local read, slots = pcall(function() return ptable["allowedSlots"] end)
+    slots = (read and type(slots) == "table") and UAP.to_array(slots) or item_slot_list
+    local user = ptable["user"] or character
+    local network = ptable["createNetworkEvent"] ~= false
+    return stow_and_retry(character, item, slots, nil, function(stowed)
+        local index = instance.FindLimbSlot(InvSlotType[stowed[1].side.hand])
+        return instance.TryPutItem(item, index, false, false, user, network, false, true, false, false)
+    end)
+end
+
+-- A failed TryPutItem(item, index, ...) into one of the hand slots: a drag dropped there, or the
+-- quick-use equip's first loop (client CharacterInventory.cs:1006-1014). The retry repeats the call.
+function AH.retry_put(instance, ptable)
+    local item = ptable["item"]
+    local character, slots = own_put(instance, item)
+    if character == nil then return nil end
+    local index = ptable["index"]
+    local hand = nil
+    for _, side in ipairs(UAP.SIDES) do
+        if instance.FindLimbSlot(InvSlotType[side.hand]) == index then hand = side.hand end
+    end
+    if hand == nil then return nil end
+    return stow_and_retry(character, item, slots, hand, function()
+        return instance.TryPutItem(item, index, ptable["allowSwapping"] == true, ptable["allowCombine"] == true,
+            ptable["user"] or character, ptable["createNetworkEvent"] ~= false, ptable["ignoreCondition"] == true,
+            ptable["triggerOnInsertedEffects"] ~= false, ptable["ignoreStuckInHand"] == true,
+            ptable["allowReplacingIntactLimb"] == true)
+    end)
+end
+
+-- Runs a Patch C body after a failed put, and only then: these puts run very often (every drag, the
+-- quick-use equip loop, bots). True when its retry succeeded.
+local function after_put(body, instance, ptable)
+    if ptable.OriginalReturnValue ~= false or AH.enabled ~= true or AH.busy then return false end
+    local ok, result = pcall(body, instance, ptable)
+    if not ok then
+        AH.fail(result)
+        return false
+    end
+    return result == true
+end
+
+-- After-patch on CharacterInventory.TryPutItemWithAutoEquipCheck, by name (the only method of that
+-- name; its IEnumerable<InvSlotType> parameter cannot be named to LuaCs). It returns a value only when
+-- its retry succeeded: any returned value, even nil, replaces the original result
+-- (LuaPatcherService.cs:550-580).
+function AH.on_take(instance, ptable)
+    if after_put(AH.retry_take, instance, ptable) then return true end
+end
+
+-- After-patch on the index overload CharacterInventory.TryPutItem(Item, int, bool, bool, Character,
+-- bool, bool, bool, bool, bool). Returns a value as AH.on_take does.
+function AH.on_put(instance, ptable)
+    if after_put(AH.retry_put, instance, ptable) then return true end
+end
+
+AH.PUT_PARAMS = {
+    "Barotrauma.Item", "System.Int32", "System.Boolean", "System.Boolean", "Barotrauma.Character",
+    "System.Boolean", "System.Boolean", "System.Boolean", "System.Boolean", "System.Boolean",
+}
+
 -- Install ------------------------------------------------------------------------------------------
 
--- Registers the patches and hooks. Patch B is registered everywhere (it acts only in single player),
+-- Registers the patches and hooks. Patches B and C are registered everywhere (they act only in single player),
 -- Patch A and the switch-back think only where the game is authoritative (not on a multiplayer
 -- client: there Holdable.OnPicked returns before the pickup, Holdable.cs:1057-1072, and the server
 -- moves the items).
@@ -409,6 +583,10 @@ function AH.install(is_mp_client)
         local hook_type = Hook.HookMethodType
         Hook.Patch("ProstheticsPlus.freeHands", "Barotrauma.CharacterInventory", "AttemptToFreeHandsFor",
             { "Barotrauma.Item", "System.Boolean" }, AH.on_free_hands, hook_type.Before)
+        Hook.Patch("ProstheticsPlus.takeItem", "Barotrauma.CharacterInventory", "TryPutItemWithAutoEquipCheck",
+            AH.on_take, hook_type.After)
+        Hook.Patch("ProstheticsPlus.putItem", "Barotrauma.CharacterInventory", "TryPutItem", AH.PUT_PARAMS,
+            AH.on_put, hook_type.After)
         if is_mp_client then return end
         Hook.Patch("ProstheticsPlus.picked", "Barotrauma.Items.Components.Pickable", "OnPicked",
             { "Barotrauma.Character", "System.Boolean", "System.Boolean" }, AH.on_picked, hook_type.After)

@@ -3,7 +3,8 @@
 -- no item ids and no fixed mode counts: the modes are the bare hand (0) plus one per tool in the
 -- arm's own tool list. A tap of the arm's mode key cycles as vanilla does (on release); holding the
 -- key opens a wheel around the cursor, and releasing it picks the highlighted mode (nothing when the
--- cursor is back in the centre). Client-side only.
+-- cursor is back in the centre); the key hit while Shift is held puts the arm's tool away (the bare
+-- hand, mode 0) at once. Client-side only.
 --
 -- This file is shared: each mod that wants the wheel ships an unchanged copy and runs it on clients
 -- with dofile. Contract for those mods (kept by newer copies):
@@ -54,6 +55,10 @@
 --   armwheel.light.off (from version 2) label the light slice. Without them the hub names a slice
 --   after the tool, "Hand", "Light: on" or "Light: off". A slice shows only an icon; its name appears
 --   in the hub while it is highlighted.
+--
+-- Version 4: Shift + an arm's mode key asks for the bare hand (mode 0, as request_mode) on the frame the
+-- key is hit, with no tap and no wheel; without Shift the keys work as in version 3. Everything in the
+-- version-3 contract is unchanged.
 --
 -- Version 3: light providers (ArmWheel.add_light_provider above), so a mod whose arms have no
 -- LightComponents of their own, or that switches its light through its own server code, gets the
@@ -114,6 +119,10 @@
 --   * A Before-patch skips that method only on the frame this arm's key is hit and vanilla would
 --     cycle; on every other frame vanilla runs. Skipping one frame only delays its tooltip refresh
 --     (:105-122) by a frame, since the flag stays set.
+--   * Shift is the game's own shift state, PlayerInput.IsShiftDown() (client PlayerInput.cs:462-465:
+--     either Shift key held, read from the keyboard, not from a binding). The game binds Run to left
+--     Shift by default (GameSettings.cs:326), so the mode key hit while running also asks for the bare
+--     hand.
 --   * Single player: the public CurrentMode setter calls SetMode (shared SwappableProsthetic.cs:37-47),
 --     as vanilla does (:133). Multiplayer: vanilla sets the private requestedMode and raises the
 --     component's client event (:126-130, written by ClientEventWrite :153-162). Item.CreateClientEvent
@@ -128,7 +137,7 @@
 -- Every registration and engine call is wrapped: an error logs "[ArmWheel] tool wheel off: <error>"
 -- once and the wheel stops acting for the session, so vanilla cycling is back.
 
-local VERSION = 3
+local VERSION = 4
 
 if type(ArmWheel) == "table" and type(ArmWheel.VERSION) == "number" and ArmWheel.VERSION >= VERSION then
     return
@@ -405,6 +414,12 @@ function AW.take_key(component, ptable)
     if not AW.can_act(wearer) or not AW.vanilla_gates(component) then return end
     -- Skip vanilla's cycle on this one frame: the press becomes a tap or a wheel in AW.update.
     ptable.PreventExecution = true
+    -- With Shift: the bare hand now (nothing when already there) and no press, so the release neither
+    -- cycles nor opens the wheel.
+    if PlayerInput.IsShiftDown() == true then
+        AW.request_mode(component.Item, 0, component)
+        return
+    end
     AW.press = {
         arm = component.Item,
         component = component,
@@ -918,7 +933,8 @@ function AW.install()
         return
     end
     AW.active = true
-    AW.log("tool wheel on (v" .. AW.VERSION .. "): tap a prosthetic arm's mode key to cycle, hold it for a wheel")
+    AW.log("tool wheel on (v" .. AW.VERSION .. "): tap a prosthetic arm's mode key to cycle, hold it for a wheel,"
+        .. " Shift + the key for the bare hand")
 end
 
 AW.install()

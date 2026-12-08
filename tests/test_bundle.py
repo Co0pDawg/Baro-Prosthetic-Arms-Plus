@@ -23,12 +23,14 @@ import check_xml  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 PACKAGE = REPO / "ProstheticsPlus"
 # armwheel.lua is shared unchanged with other arm mods (its global ArmWheel is a public
-# contract): the SHA-256 of version 3 (light providers; version 2, the game-art look, is
+# contract): the SHA-256 of version 4 (Shift + a mode key for the bare hand; version 3, light
+# providers, is tests/lua/armwheel_v3.lua; version 2, the game-art look, is
 # tests/lua/armwheel_v2.lua; version 1 was the copy from the Medic Arm repo at commit
 # 610f8b6). A change to the file is a new shared version, made on purpose in every mod that
 # ships it.
-ARMWHEEL_SHA256 = "95ea51c44875dad336efff3ff47b8a4cee4285c6d929cd87066ee67b15e29b37"
-# The previous version, kept byte for byte for the load-order tests (tests/lua/medic_arm.lua).
+ARMWHEEL_SHA256 = "8350e177f1d3f15cb61daee68816f9e2934e465f15cc8f249d006d295e279a96"
+# The previous versions, kept byte for byte for the load-order tests (tests/lua/medic_arm.lua).
+ARMWHEEL_V3_SHA256 = "95ea51c44875dad336efff3ff47b8a4cee4285c6d929cd87066ee67b15e29b37"
 ARMWHEEL_V2_SHA256 = "e2506db8099205e42754181777ded8d32218fa4b84fc4f01f40692151ed5718f"
 GAME_DIR = Path(os.environ.get("BAROTRAUMA_DIR", check_xml.DEFAULT_GAME_DIR))
 # The compiled name of Item.Draw's local function GetHeldItemDepth (client Item.cs:501), which
@@ -65,6 +67,11 @@ class ArmWheelTest(unittest.TestCase):
         """Its bytes hash to the recorded SHA-256."""
         data = (PACKAGE / "Lua" / "armwheel.lua").read_bytes()
         assert hashlib.sha256(data).hexdigest() == ARMWHEEL_SHA256
+
+    def test_previous_version_fixture_is_version_3(self) -> None:
+        """The load-order tests' version 3 is the shipped version 3, byte for byte."""
+        data = (REPO / "tests" / "lua" / "armwheel_v3.lua").read_bytes()
+        assert hashlib.sha256(data).hexdigest() == ARMWHEEL_V3_SHA256
 
     def test_previous_version_fixture_is_version_2(self) -> None:
         """The load-order tests' version 2 is the shipped version 2, byte for byte."""

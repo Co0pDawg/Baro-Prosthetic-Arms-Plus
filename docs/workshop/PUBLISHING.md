@@ -97,7 +97,7 @@ description says it is required.
    items). Enable the Workshop copy.
 3. Start a round and check the console shows `[ProstheticsPlus] auto hand on`,
    `[ProstheticsPlus] arm saw surgery on (v1.0.0): ...`, `[ProstheticsPlus] weapon mount on`,
-   `[ProstheticsPlus] arm depth on`, `[ArmWheel] tool wheel on (v3): ...` and
+   `[ProstheticsPlus] arm depth on`, `[ArmWheel] tool wheel on (v4): ...` and
    `[ProstheticsPlus] loaded (v1.0.0)`, with no `arm light off` line; that a Utility Arm cycles through
    seven modes and its description lists six tools, that a Medic Arm and a Diver's Arm each cycle
    through five, and that a Security Arm with nothing mounted cycles through three. The mod list shows one entry, **Prosthetics Plus**.

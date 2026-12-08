@@ -103,7 +103,7 @@ local WANT = {
         patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld,ProstheticsPlus.freeHands,"
             .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,ProstheticsPlus.mountRemoved,"
             .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSetModeAfter,ProstheticsPlus.mountSetModeBefore,"
-            .. "ProstheticsPlus.mountSlots,ProstheticsPlus.picked",
+            .. "ProstheticsPlus.mountSlots,ProstheticsPlus.picked,ProstheticsPlus.putItem,ProstheticsPlus.takeItem",
         receives = "",
         wheel_active = true,
         light_provider = true,
@@ -116,7 +116,7 @@ local WANT = {
         stop = "ProstheticsPlus.armDepthStop",
         patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld,ProstheticsPlus.freeHands,"
             .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountListAfter,ProstheticsPlus.mountListBefore,"
-            .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSlots",
+            .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSlots,ProstheticsPlus.putItem,ProstheticsPlus.takeItem",
         receives = "ProstheticsPlus.armLight.state",
         wheel_active = true,
         light_provider = true,
@@ -130,7 +130,7 @@ local WANT = {
         stop = "",
         patches = "ProstheticsPlus.freeHands,ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,"
             .. "ProstheticsPlus.mountRemoved,ProstheticsPlus.mountSellable,ProstheticsPlus.mountSetModeAfter,"
-            .. "ProstheticsPlus.mountSetModeBefore,ProstheticsPlus.picked",
+            .. "ProstheticsPlus.mountSetModeBefore,ProstheticsPlus.picked,ProstheticsPlus.putItem,ProstheticsPlus.takeItem",
         receives = "ProstheticsPlus.armLight.set",
         wheel_active = nil,
         light_provider = nil,

@@ -24,7 +24,7 @@ A Barotrauma mod for the Home & Harbor DLC's arm prosthetics:
 | **Diver's Arm** (new) | 0 bare hand, 1 **harpoon gun**, 2 **diving knife**, 3 **wrist sonar**, 4 **flashlight** |
 | **Security Arm** (new) | 0 bare hand, 1 **stun baton**, 2 **flashlight**, 3 **a mounted one-handed weapon** (with LuaCs, while one is mounted) |
 
-You switch modes with an arm's mode keys, as with the DLC arms: the previous and next fire mode keys, one key for each arm. With LuaCs you can also hold the key to pick a mode from the [tool wheel](#tool-wheel). An arm's tools are part of the arm: you can't drop or sell them, and they disappear if they ever end up outside the arm.
+You switch modes with an arm's mode keys, as with the DLC arms: the previous and next fire mode keys, one key for each arm. With LuaCs you can also hold **Shift** and press the key to put the arm's tool away (back to the bare hand), or hold the key to pick a mode from the [tool wheel](#tool-wheel). An arm's tools are part of the arm: you can't drop or sell them, and they disappear if they ever end up outside the arm.
 
 ## Requirements
 
@@ -66,7 +66,7 @@ The console (F3) shows `[ProstheticsPlus] utilityarmprosthetic #<id>: added plas
 
 ## Automatic hand
 
-With LuaCs, every arm of the mod (the Utility Arm and the DLC's worn utility arm, the Medic Arm, the Advanced Medic Arm, the Diver's Arm and the Security Arm, its mounted weapon included) gets out of the way when you pick something up. If you try to pick up something that needs the arm's hand (a crate, or a one-handed item when your other hand is full) while one of the arm's tools is out, the arm stows the tool, you pick the item up, and once that hand is free again (you put the item down or away) the arm switches back to the tool you had out. In single player, dragging an item onto the arm's hand slot in your inventory, or equipping one from the quick-use buttons, stows the tool the same way.
+With LuaCs, every arm of the mod (the Utility Arm and the DLC's worn utility arm, the Medic Arm, the Advanced Medic Arm, the Diver's Arm and the Security Arm, its mounted weapon included) gets out of the way when you pick something up. If you try to pick up something that needs the arm's hand (a crate, or a one-handed item when your other hand is full) while one of the arm's tools is out, the arm stows the tool, you pick the item up, and once that hand is free again (you put the item down or away) the arm switches back to the tool you had out. In single player, taking such an item out of a container (double-clicking a crate or an ammo box in a deconstructor, a fabricator, a cabinet or an ammo shelf), dragging an item onto either hand slot in your inventory, or equipping one from the quick-use buttons, stows the tool the same way. Taking from a container was added after it was found missing in play; the fix has not been run in game.
 
 - Only the arm whose tool is in the way stows it: an arm blade or another mod's prosthetic, and the mod's arm on the other side when the item does not need that hand, keep their tools out.
 - It does nothing for bots, for items that would have gone somewhere else anyway (a free inventory slot, your other hand, or a diving suit you wear with Select, which goes in the suit slot), and for handcuffs, which keep their vanilla handling. A diving suit you *carry* with Use needs both hands, so the arm stows its tool for it and takes it back when you put the suit down.
@@ -178,7 +178,7 @@ The DLC's Harpoon Gun Arm, rebuilt with a working hand and two more tools. It lo
 | 0 | Bare hand |
 | 1 | **Harpoon gun**: the DLC harpoon arm's own one-handed gun, mounted the same way (the hand is hidden in this mode). It loads spears (up to 6) and fires as the DLC arm's gun does, with no weapons skill needed. |
 | 2 | **Diving knife**: a normal diving knife in the arm's hand, held exactly like the vanilla one. |
-| 3 | **Wrist sonar**: a vanilla handheld sonar built into the wrist. The hand stays free and relaxed, not holding anything, and a small sonar is drawn lengthwise along the wrist. While this mode is on you see its sonar display and can ping as with the vanilla one. It runs on a **battery cell**: drag one onto the arm's hand slot (where the sonar's icon shows) to load it, as you would onto a held welding tool. Swimming, that hand paddles slowly, as with any held tool (the game slows a hand with an item in its slot). |
+| 3 | **Wrist sonar**: a vanilla handheld sonar built into the wrist. The hand stays free and relaxed, not holding anything. The small sonar drawn lengthwise along the wrist is part of the arm in every mode; switching to this mode is looking at it. While this mode is on you see its sonar display and can ping as with the vanilla one. It runs on a **battery cell**: drag one onto the arm's hand slot (where the sonar's icon shows) to load it, as you would onto a held welding tool. Swimming, that hand paddles slowly, as with any held tool (the game slows a hand with an item in its slot). |
 | 4 | **Flashlight**: the [arm light](#arm-light)'s flashlight, in the arm's hand. It takes its own battery cell. |
 
 It has the [arm light](#arm-light), the [automatic hand](#automatic-hand) and the [tool wheel](#tool-wheel), like the other arms.
@@ -291,7 +291,7 @@ Needs LuaCs on your own game (see [Requirements](#requirements)). It works for e
 - If the mode key is bound to a mouse button, a tap still cycles, but there is no wheel: the game reports a mouse button only when it is released.
 - **Multiplayer**: the wheel asks the server to switch the same way the game does, so the server needs no Lua. This has not been run in game. When you host, your game is also a client of your own server, so the same applies. If the request call fails outright, the console shows `[ArmWheel] tool wheel off: <reason>` once and the keys cycle as usual. The game writes the request out later, outside the script: if instead the console shows red errors about the arm's event and taps do nothing, the wheel cannot notice. Report it; until it is fixed, playing without LuaCs gives back the normal mode keys.
 - **Short names** such as "Bone Saw" come from the mod's texts. The game loads texts only when it starts or the mod list changes, so after updating the mod restart the game; until then the hub shows the tools' full names ("Medic Arm (Bone Saw)").
-- **Console**: at load, `[ArmWheel] tool wheel on (v3): ...`. Other mods can ship the same wheel; only the newest copy runs, and an older copy that loads later steps aside.
+- **Console**: at load, `[ArmWheel] tool wheel on (v4): ...`. Other mods can ship the same wheel; only the newest copy runs, and an older copy that loads later steps aside.
 
 ## Arm in front
 
