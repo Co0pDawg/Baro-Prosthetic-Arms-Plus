@@ -50,8 +50,10 @@ HARPOONGUN = """<Item identifier="harpoongun" Scale="0.5">
     <StatusEffect type="OnUse" target="This"><Explosion range="150.0" force="5"/></StatusEffect>
     <RequiredItems items="harpoonammo" type="Contained"/>
     <RequiredSkill identifier="weapons" level="30"/></RangedWeapon>
-  <ItemContainer capacity="1" maxstacksize="6"><Containable items="harpoonammo"/>
-    <SubContainer capacity="1"><Containable items="flashlight" itempos="18,12"/></SubContainer>
+  <ItemContainer capacity="1" maxstacksize="6" containedstateindicatorslot="0" containedstateindicatorstyle="spear"><Containable items="harpoonammo"/>
+    <SlotIcon slotindex="0" texture="Content/UI/StatusMonitorUI.png" sourcerect="0,448,64,64" origin="0.5,0.5" />
+    <SlotIcon slotindex="1" texture="Content/UI/StatusMonitorUI.png" sourcerect="320,448,64,64" origin="0.5,0.5" />
+    <SubContainer capacity="1" maxstacksize="1"><Containable items="flashlight" hide="false" itempos="18,12" setactive="true"/></SubContainer>
   </ItemContainer>
   <Quality/><Upgrade gameversion="0.10.0.0" scale="0.5"/>
   <SkillRequirementHint identifier="weapons" level="30"/>

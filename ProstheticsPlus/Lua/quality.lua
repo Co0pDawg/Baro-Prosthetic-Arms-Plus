@@ -26,8 +26,7 @@
 --     takes nothing without Lua (RelatedItem.MatchesItem checks the exclusion first, RelatedItem.cs:172-194).
 --     Each gun's RelatedItem is its own (ItemContainer.cs:358-392) and the exclusion is not saved (only
 --     RequiredItems are, ItemComponent.cs:1223-1245), so this file lifts it on each gun at item.created, round
---     start and load (RelatedItem.JoinedExcludedIdentifiers, public). The spear and flashlight slots are not
---     touched.
+--     start and load (RelatedItem.JoinedExcludedIdentifiers, public). The spear slot is not touched.
 --   * The stored gun (every process; the slot's content is synced by the game): whenever it changes (the
 --     OnItemContained and OnItemRemoved After-patches on the gun), the gun's quality is the stored gun's, or the
 --     arm's when the slot is empty; with a coil-rifle stored and power (below) the gun's RangedWeapon takes the
@@ -103,7 +102,7 @@ UAP.Quality = Q
 
 Q.ARM_ID = "diverarmprosthetic"
 Q.GUN = "diverarm_harpoongun"
-Q.GUN_SLOT = 2 -- after the spears (0) and the flashlight (1)
+Q.GUN_SLOT = 1 -- after the spears (0)
 Q.COIL = "harpooncoilrifle"
 Q.STORED = { harpoongun = true, harpooncoilrifle = true }
 Q.CLOSED = "harpoongun,harpooncoilrifle" -- the slot's excludeditems in Items/diverarm.xml

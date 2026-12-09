@@ -48,9 +48,10 @@ beams) is checked by ``checks/arm_light.py``:
 * the gun keeps a RangedWeapon with no skill requirement and a container that takes
   ``harpoonammo``, and its ClearAll, InventoryIcon, Sprite, RangedWeapon, Holdable (its
   beam aside) and ItemContainer equal the installed DLC arm's gun's
-  (``prostheticharpoongun_harpoongun``) once this mod's quality changes are undone (the
-  Quality it keeps and the gun slot, ``checks/quality.py``, which also checks the tools'
-  quality stats, the gun slot and the coil-rifle look);
+  (``prostheticharpoongun_harpoongun``) once this mod's quality and slot changes are
+  undone (the Quality it keeps, dropping the vanilla flashlight slot, and adding the gun
+  slot, ``checks/quality.py``, which also checks the tools' quality stats, the gun slot
+  and the coil-rifle look);
 * the knife keeps a MeleeWeapon with an Attack, a Body covering its sprite (a melee
   weapon hits only with its body), and the vanilla knife's scale, handle, hold angle and
   aim position (a MeleeWeapon's handle is in drawn pixels, so the two move together);
@@ -644,7 +645,7 @@ def check_gun_matches_dlc(
     mine, theirs = without_paths(strip_beams(gun)), without_paths(dlc_gun)
     # This change's own parts: the kept Quality, the gun slot and the coil sounds (checks/quality.py).
     undo_quality(mine, theirs)
-    undo_gun_slot(mine)
+    undo_gun_slot(mine, theirs)
     undo_gun_sounds(mine)
     for part in GUN_PARTS:
         ours, dlc = children(mine, part), children(theirs, part)

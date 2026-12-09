@@ -12,10 +12,12 @@ LuaCs, ``Lua/quality.lua`` hands each arm's level to its tools:
   has exactly the quality stats of its installed vanilla counterpart, which has at least
   one; each tool in ``NO_STATS`` has none, and so has its installed counterpart (or it
   has none: the pouch);
-* the Diver's Arm gun's gun slot is its ItemContainer's second SubContainer (slot index
-  2 = ``GUN_SLOT``, after the spears and the flashlight), one item, whose one Containable
-  lists exactly ``STORED`` and also excludes exactly ``STORED`` (closed without LuaCs,
-  RelatedItem.cs:172-194), with ``allowvariants="false"`` and ``hide="true"``;
+* the Diver's Arm gun's merged ItemContainer has two slots: slot 0 is the vanilla spear
+  container (with its spear SlotIcon), and slot 1 (``GUN_SLOT``) is its one SubContainer,
+  one item, whose one Containable lists exactly ``STORED`` and also excludes exactly
+  ``STORED`` (closed without LuaCs, RelatedItem.cs:172-194), with ``allowvariants="false"``,
+  ``hide="true"`` and its own SlotIcon landing on slot 1 (client ItemContainer.cs:105-150);
+  no flashlight Containable or flashlight SlotIcon survives on the merged gun;
 * the gun's coil-rifle look is two DecorativeSprites, each with one Conditional
   ``holdtrigger="true"`` on ``targetitemcomponent="RangedWeapon"``: the gun's own sprite
   (its texture and source rectangle) tinted ``OVERLAY_COLOR``, and the slats
@@ -84,7 +86,7 @@ NO_STATS = {
 GUN_ID = "diverarm_harpoongun"
 COIL_ID = "harpooncoilrifle"
 STORED = ["harpoongun", COIL_ID]
-GUN_SLOT = 2
+GUN_SLOT = 1
 OVERLAY_COLOR = "0.42,0.42,0.46,1.0"
 SLAT_RECT = [267, 389, 25, 10]
 # Item.cs draws a decorative sprite at the item's depth plus its offset from the item
@@ -200,12 +202,58 @@ def gun_slot(gun: ET.Element) -> ET.Element | None:
     return None
 
 
+def _container_capacity(element: ET.Element) -> int:
+    """Return an ItemContainer or SubContainer's integer capacity (default 1)."""
+    value = parse_float(attr(element, "capacity"))
+    return 1 if value is None else int(value)
+
+
+def merged_gun_slot_index(merged: ET.Element) -> int | None:
+    """Return the 0-based slot index of the gun slot on the merged gun, or None."""
+    containers = children(merged, "ItemContainer")
+    if len(containers) != 1:
+        return None
+    container = containers[0]
+    offset = _container_capacity(container)
+    for sub in children(container, "SubContainer"):
+        for containable in children(sub, "Containable"):
+            if COIL_ID in split_list(attr(containable, "items")):
+                return offset
+        offset += _container_capacity(sub)
+    return None
+
+
+def _merged_slot_icons(container: ET.Element, total_capacity: int) -> list[ET.Element | None]:
+    """Assign SlotIcon elements to slot indices as client ItemContainer.cs:105-150 does."""
+    icons: list[ET.Element | None] = [None] * total_capacity
+    curr_capacity = _container_capacity(container)
+    for sub in container:
+        tag = sub.tag.lower()
+        if tag == "sloticon":
+            raw_index = parse_float(attr(sub, "slotindex"))
+            index = -1 if raw_index is None else int(raw_index)
+            for i in range(total_capacity):
+                if i == index or index == -1:
+                    icons[i] = sub
+        elif tag == "subcontainer":
+            sub_cap = _container_capacity(sub)
+            sub_icons = children(sub, "SlotIcon")
+            if sub_icons:
+                for i in range(curr_capacity, min(curr_capacity + sub_cap, total_capacity)):
+                    icons[i] = sub_icons[0]
+            curr_capacity += sub_cap
+    return icons
+
+
+SPEAR_ICON_RECT = "0,448,64,64"  # harpoongun's slot 0 SlotIcon, Content/Items/Weapons/weapons.xml
+
+
 def check_gun_slot(gun: ET.Element, merged: ET.Element, label: str) -> Iterator[str]:
-    """Yield problems unless the gun has the closed gun slot at index 2.
+    """Yield problems unless the merged gun has two slots (spears, closed gun slot).
 
     Args:
-        gun: The mod's gun as written (its SubContainers in order).
-        merged: The gun as the game builds it (the spear container's capacity).
+        gun: The mod's gun as written.
+        merged: The gun as the game builds it (variant applied).
         label: How to name the gun in messages.
     """
     containers = children(gun, "ItemContainer")
@@ -213,15 +261,33 @@ def check_gun_slot(gun: ET.Element, merged: ET.Element, label: str) -> Iterator[
     if len(containers) != 1 or len(built_containers) != 1:
         yield f"{label}: want one ItemContainer, found {len(containers)}"
         return
-    subs = children(containers[0], "SubContainer")
-    slot = gun_slot(gun)
+    built_container = built_containers[0]
+    main_cap = _container_capacity(built_container)
+    built_subs = children(built_container, "SubContainer")
+    total_slots = main_cap + sum(_container_capacity(sub) for sub in built_subs)
+
+    for containable in built_container.iter():
+        if containable.tag.lower() == "containable" and "flashlight" in split_list(
+            attr(containable, "items")
+        ):
+            yield f"{label}: merged ItemContainer keeps a flashlight Containable"
+
+    direct_icons = children(built_container, "SlotIcon")
+    for icon in direct_icons:
+        if attr(icon, "slotindex") == "1":
+            yield f'{label}: merged ItemContainer keeps direct SlotIcon slotindex="1" (flashlight hint)'
+
+    slot = gun_slot(merged)
     if slot is None:
         yield f"{label}: no gun slot (a SubContainer whose Containable lists {COIL_ID})"
         return
-    # Slot 0 is the main container's (capacity 1, the spears), then one slot per
-    # SubContainer of capacity 1 (ItemContainer.cs:358-392).
-    position = 1 + subs.index(slot)
-    if position != GUN_SLOT or attr(built_containers[0], "capacity") not in (None, "1"):
+    if len(built_subs) != 1 or total_slots != 2:
+        yield (
+            f"{label}: merged ItemContainer has {total_slots} slot(s) and "
+            f"{len(built_subs)} SubContainer(s), want 2 slots (spears, gun slot) and 1 SubContainer"
+        )
+    position = merged_gun_slot_index(merged)
+    if position != GUN_SLOT or main_cap != 1:
         yield f"{label}: the gun slot is slot {position}, want {GUN_SLOT} (Lua/quality.lua)"
     for name in ("capacity", "maxstacksize"):
         if attr(slot, name) != "1":
@@ -245,6 +311,18 @@ def check_gun_slot(gun: ET.Element, merged: ET.Element, label: str) -> Iterator[
     icons = children(slot, "SlotIcon")
     if len(icons) != 1 or not attr(icons[0], "texture") or not attr(icons[0], "sourcerect"):
         yield f"{label}: the gun slot wants one SlotIcon (the empty slot's hint), with a texture and sourcerect"
+        return
+    slot_icons = _merged_slot_icons(built_container, total_slots)
+    if not slot_icons or slot_icons[0] is None:
+        yield f"{label}: merged ItemContainer lost the spear SlotIcon on slot 0"
+    elif attr(slot_icons[0], "sourcerect") != SPEAR_ICON_RECT:
+        # an empty SlotIcon placed first deletes the spear icon and leaves the flashlight's on slot 0
+        yield (
+            f"{label}: slot 0's SlotIcon has sourcerect {attr(slot_icons[0], 'sourcerect')!r}, "
+            f"want the harpoon gun's spear hint {SPEAR_ICON_RECT!r}"
+        )
+    if len(slot_icons) <= GUN_SLOT or slot_icons[GUN_SLOT] is not icons[0]:
+        yield f"{label}: the gun slot's SlotIcon does not land on slot {GUN_SLOT}"
 
 
 def check_gun_look(
@@ -507,14 +585,47 @@ def undo_quality(item: ET.Element, original: ET.Element) -> None:
             mine.insert(cleared.index("quality"), copy.deepcopy(children(theirs, "Quality")[0]))
 
 
-def undo_gun_slot(gun: ET.Element) -> None:
-    """Remove the gun slot's SubContainer from ``gun`` (a copy), in place."""
+def _is_dlc_flashlight_sub(element: ET.Element) -> bool:
+    """Tell whether ``element`` is the DLC gun's flashlight-position SubContainer."""
+    if element.tag.lower() != "subcontainer" or element.attrib or len(element) != 1:
+        return False
+    child = element[0]
+    return child.tag.lower() == "containable" and list(child) == [] and {
+        key.lower() for key in child.attrib
+    } == {"itempos"}
+
+
+def undo_gun_slot(gun: ET.Element, original: ET.Element | None = None) -> None:
+    """Remove the gun slot and (with ``original``) the flashlight-slot drop from ``gun`` in place.
+
+    When ``original`` (the DLC gun) is given, also strips the variant elements that drop
+    the vanilla flashlight SubContainer and SlotIcon (``<SlotIcon slotindex="0"/>``, empty
+    ``<SlotIcon/>`` and empty ``<SubContainer/>``) and puts back the DLC gun's
+    flashlight-position SubContainer so ``check_gun_matches_dlc`` still pins ItemContainer's
+    copied attributes.
+    """
     slot = gun_slot(gun)
-    if slot is None:
-        return
     for container in children(gun, "ItemContainer"):
-        if slot in list(container):
+        if slot is not None and slot in list(container):
             container.remove(slot)
+        if original is None:
+            continue
+        dropped_sub = False
+        for child in list(container):
+            tag = child.tag.lower()
+            if tag == "subcontainer" and not child.attrib and len(child) == 0:
+                container.remove(child)
+                dropped_sub = True
+            elif tag == "sloticon" and len(child) == 0 and (
+                not child.attrib or lowered(child) == {"slotindex": "0"}
+            ):
+                container.remove(child)
+        if dropped_sub:
+            orig_containers = children(original, "ItemContainer")
+            if len(orig_containers) == 1:
+                orig_subs = children(orig_containers[0], "SubContainer")
+                if len(orig_subs) == 1 and _is_dlc_flashlight_sub(orig_subs[0]):
+                    container.append(copy.deepcopy(orig_subs[0]))
 
 
 def undo_gun_sounds(gun: ET.Element) -> None:

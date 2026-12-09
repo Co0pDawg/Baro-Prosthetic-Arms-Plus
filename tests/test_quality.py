@@ -44,8 +44,10 @@ HARPOONGUN = """<Item identifier="harpoongun">
       <Explosion range="150.0" force="5" shockwave="false" smoke="false" flames="false" flash="false" sparks="false" underwaterbubble="false" camerashake="6.0" />
     </StatusEffect>
   </RangedWeapon>
-  <ItemContainer capacity="1" maxstacksize="6"><Containable items="harpoonammo"/>
-    <SubContainer capacity="1"><Containable items="flashlight" itempos="18,12"/></SubContainer>
+  <ItemContainer capacity="1" maxstacksize="6" containedstateindicatorslot="0" containedstateindicatorstyle="spear"><Containable items="harpoonammo"/>
+    <SlotIcon slotindex="0" texture="Content/UI/StatusMonitorUI.png" sourcerect="0,448,64,64" origin="0.5,0.5" />
+    <SlotIcon slotindex="1" texture="Content/UI/StatusMonitorUI.png" sourcerect="320,448,64,64" origin="0.5,0.5" />
+    <SubContainer capacity="1" maxstacksize="1"><Containable items="flashlight" hide="false" itempos="18,12" setactive="true"/></SubContainer>
   </ItemContainer>
   <Quality><QualityStat stattype="FirepowerMultiplier" value="0.1"/></Quality>
 </Item>"""
@@ -169,16 +171,51 @@ class ToolQualityTest(unittest.TestCase):
 
 
 class GunSlotTest(unittest.TestCase):
-    """The gun slot is slot 2, lists and excludes exactly the two guns."""
+    """The merged gun has two slots (spears, gun slot at index 1) and no flashlight slot."""
 
     def slot(self, gun: ET.Element) -> ET.Element:
         found = quality.gun_slot(gun)
         assert found is not None
         return found
 
-    def test_clean(self) -> None:
-        """The real gun passes."""
+    def test_clean_and_merged(self) -> None:
+        """The real gun passes; merged onto harpoongun it has two slots and no flashlight."""
         assert gun_problems() == []
+        defined = mod_items()
+        _, merged, err = quality.built(GUN, defined, stand_in_index())
+        assert err is None and merged is not None
+        container = merged.find("ItemContainer")
+        assert container is not None
+        assert container.get("capacity") == "1"
+        assert container.get("maxstacksize") == "6"
+        assert container.get("containedstateindicatorslot") == "0"
+        assert container.get("containedstateindicatorstyle") == "spear"
+        assert [c.get("items") for c in container.findall("Containable")] == ["harpoonammo"]
+        subs = container.findall("SubContainer")
+        assert len(subs) == 1
+        assert quality.merged_gun_slot_index(merged) == 1
+        assert not any(
+            "flashlight" in engine.split_list(engine.attr(c, "items"))
+            for c in container.iter("Containable")
+        )
+        direct_icons = container.findall("SlotIcon")
+        assert [i.get("slotindex") for i in direct_icons] == ["0"]
+        slot_icons = quality._merged_slot_icons(container, 2)
+        assert slot_icons[0] is direct_icons[0]
+        assert direct_icons[0].get("sourcerect") == quality.SPEAR_ICON_RECT
+        assert slot_icons[1] is subs[0].find("SlotIcon")
+
+    def test_lua_gun_slot_agrees_with_xml(self) -> None:
+        """Q.GUN_SLOT in Lua/quality.lua agrees with the merged gun XML and the checker."""
+        defined = mod_items()
+        _, merged, err = quality.built(GUN, defined, stand_in_index())
+        assert err is None and merged is not None
+        xml_slot = quality.merged_gun_slot_index(merged)
+        text = (PACKAGE / "Lua" / "quality.lua").read_text(encoding="utf-8")
+        match = re.search(r"^Q\.GUN_SLOT\s*=\s*(\d+)\b", text, re.M)
+        assert match is not None
+        lua_slot = int(match.group(1))
+        assert lua_slot == xml_slot == quality.GUN_SLOT == 1
 
     def test_items_and_exclusion(self) -> None:
         """The list, the exclusion, allowvariants and hide are each named."""
@@ -203,19 +240,53 @@ class GunSlotTest(unittest.TestCase):
         assert has(gun_problems(shown), 'hide="true"')
 
     def test_slot_index_and_size(self) -> None:
-        """Before the flashlight slot it would be slot 1; capacity 2 is named."""
-        def first(gun: ET.Element) -> None:
+        """Keeping the flashlight SubContainer shifts the gun slot to 2; capacity 2 is named."""
+        def keep_flashlight(gun: ET.Element) -> None:
             container = gun.find("ItemContainer")
-            slot = self.slot(gun)
-            container.remove(slot)
-            container.insert(0, slot)
+            for sub in container.findall("SubContainer"):
+                if not sub.attrib and len(sub) == 0:
+                    ET.SubElement(sub, "Containable", itempos="18,0")
+                    break
 
-        assert has(gun_problems(first), "the gun slot is slot 1, want 2")
+        problems = gun_problems(keep_flashlight)
+        assert has(problems, "keeps a flashlight Containable"), problems
+        assert has(problems, "the gun slot is slot 2, want 1"), problems
+        assert has(problems, "has 3 slot(s) and 2 SubContainer(s), want 2 slots"), problems
 
         def bigger(gun: ET.Element) -> None:
             self.slot(gun).set("capacity", "2")
 
         assert has(gun_problems(bigger), 'capacity="1"')
+
+    def test_flashlight_hint_and_spear_hint(self) -> None:
+        """A surviving flashlight SlotIcon or missing spear SlotIcon is named."""
+        def keep_flashlight_icon(gun: ET.Element) -> None:
+            container = gun.find("ItemContainer")
+            for icon in container.findall("SlotIcon"):
+                if not icon.attrib and len(icon) == 0:
+                    container.remove(icon)
+                    break
+
+        assert has(gun_problems(keep_flashlight_icon), 'direct SlotIcon slotindex="1"')
+
+        def drop_spear_icon(gun: ET.Element) -> None:
+            container = gun.find("ItemContainer")
+            for icon in container.findall("SlotIcon"):
+                if icon.get("slotindex") == "0":
+                    icon.attrib.clear()
+                    break
+
+        assert has(gun_problems(drop_spear_icon), "lost the spear SlotIcon on slot 0")
+
+        def swap_icons(gun: ET.Element) -> None:
+            container = gun.find("ItemContainer")
+            kept, empty = container.findall("SlotIcon")[:2]
+            assert kept.get("slotindex") == "0" and not empty.attrib
+            index = list(container).index(kept)
+            container.remove(empty)
+            container.insert(index, empty)
+
+        assert has(gun_problems(swap_icons), "want the harpoon gun's spear hint")
 
     def test_no_slot(self) -> None:
         """Without the SubContainer the slot is missing."""
@@ -445,12 +516,20 @@ class UndoTest(unittest.TestCase):
         assert with_stats.find("Quality") is not None
 
     def test_undo_gun_slot(self) -> None:
-        """Only the SubContainer that lists the coil-rifle goes."""
+        """Without original only the gun slot goes; with DLC original the ItemContainer matches it."""
         gun = copy.deepcopy(mod_items()[GUN][1])
         quality.undo_gun_slot(gun)
         subs = gun.find("ItemContainer").findall("SubContainer")
         assert len(subs) == 1
         assert quality.gun_slot(gun) is None
+
+        gun2 = copy.deepcopy(mod_items()[GUN][1])
+        dlc = ET.fromstring(
+            '<Item><ItemContainer HideItems="true"><SubContainer><Containable itempos="18,0" />'
+            "</SubContainer></ItemContainer></Item>"
+        )
+        quality.undo_gun_slot(gun2, dlc)
+        assert engine.diff_elements(gun2.find("ItemContainer"), dlc.find("ItemContainer")) is None
 
     def test_undo_gun_sounds(self) -> None:
         """Only the sound ClearAll, ChargeSound and sound StatusEffects go; RequiredSkill stays."""
@@ -582,6 +661,30 @@ class InstalledGameTest(unittest.TestCase):
         ]
         assert len(files) == 7, files
         assert list(engine.check_paths(weapon, source, GAME_DIR, PACKAGE, self.index)) == []
+
+    def test_merged_gun_slots_against_installed_harpoongun(self) -> None:
+        """Merged onto the installed harpoongun, slot 0 is spears, slot 1 is the gun slot, no flashlight."""
+        defined = mod_items()
+        _, merged, problem = quality.built(GUN, defined, self.index)
+        assert problem is None and merged is not None
+        container = merged.find("ItemContainer")
+        assert container is not None
+        subs = container.findall("SubContainer")
+        assert len(subs) == 1
+        assert quality.merged_gun_slot_index(merged) == 1
+        assert not any(
+            "flashlight" in engine.split_list(engine.attr(c, "items"))
+            for c in container.iter("Containable")
+        )
+        direct_icons = container.findall("SlotIcon")
+        assert [i.get("slotindex") for i in direct_icons] == ["0"]
+        slot_icons = quality._merged_slot_icons(container, 2)
+        assert slot_icons[0] is direct_icons[0]
+        assert direct_icons[0].get("sourcerect") == quality.SPEAR_ICON_RECT
+        assert slot_icons[1] is subs[0].find("SlotIcon")
+        text = (PACKAGE / "Lua" / "quality.lua").read_text(encoding="utf-8")
+        match = re.search(r"^Q\.GUN_SLOT\s*=\s*(\d+)\b", text, re.M)
+        assert match is not None and int(match.group(1)) == quality.merged_gun_slot_index(merged)
 
 
 if __name__ == "__main__":

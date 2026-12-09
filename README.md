@@ -41,7 +41,7 @@ You switch modes with an arm's mode keys, as with the DLC arms: the previous and
   - the Security Arm's [weapon mount](#the-weapon-mount) (your own game in single player; in multiplayer the server and your game); without it the Security Arm has its stun baton and flashlight only, and a weapon already mounted stays its mode 3 but can't be taken out until LuaCs is back;
   - the [arm in front](#arm-in-front) (your own game); without it the game draws the left arm behind the body whichever way you face;
   - the [harness cap](#the-harness-cap) (the server and every player's game); without it the harness implant and a worn Safety Harness together reach the game's 100% flow resistance;
-  - [arm quality](#quality) (the server and every player's game) and its `pp_armquality` command; without it tools keep the quality level they already have (normal for a new arm's tools), the Diver's Arm gun slot takes nothing, and after a load a gun that was stored in it no longer fits: the game leaves it out of the slot (an arm in a cabinet or on the floor, `ItemContainer.cs:1190-1216`) or puts it into a duffel bag it spawns (an arm you wear or carry, `Character.cs:6048-6100`); the arm's gun keeps the quality it last had.
+  - [arm quality](#quality) (the server and every player's game) and its `pp_armquality` command; without it tools keep the quality level they already have (normal for a new arm's tools), the Diver's Arm gun slot takes nothing, and after a load a gun that was stored in it no longer fits: the game leaves it out of the slot (an arm in a cabinet or on the floor, `ItemContainer.cs:1190-1216`) or, on an arm you wear or carry, finds no place for it (`Character.cs:6048-6131`; the duffel bag it spawns takes only small items, `Content/Items/Jobgear/misc.xml:49`), so the stored gun may be lost: take it out before turning LuaCs off; the arm's gun keeps the quality it last had.
 
 ## Install
 
@@ -238,8 +238,8 @@ Firing needs LuaCs (in multiplayer on the server). Read from the game's code; no
 
 Needs LuaCs (in multiplayer on the server and on every player's game). Read from the game's code; not run in game yet.
 
-- **What it takes:** one vanilla **Harpoon Gun** or **Harpoon Coil-Rifle**, the real item (no other mod's variant of them). Nothing else goes in, and without LuaCs it takes nothing: the slot lists both guns and also excludes both, and only the mod's Lua lifts the exclusion while it runs. The spear slots work the same with or without LuaCs.
-- **Empty slot:** it shows a faint Harpoon Gun as its hint, as the spear and flashlight slots show theirs.
+- **What it takes:** one vanilla **Harpoon Gun** or **Harpoon Coil-Rifle**, the real item (no other mod's variant of them). Nothing else goes in, and without LuaCs it takes nothing: the slot lists both guns and also excludes both, and only the mod's Lua lifts the exclusion while it runs. The spear slot works the same with or without LuaCs. The vanilla harpoon gun's flashlight slot is removed (the arm has its own flashlight mode and beam), so the gun has two slots: spears and the gun slot.
+- **Empty slot:** it shows a faint Harpoon Gun as its hint, as the spear slot shows its spear.
 - **Load and unload:** with the harpoon gun mode out, open the held gun's slots (as you load spears) and drag the gun into its slot; drag it out to take it back. The stored gun is not changed in any way.
 - **Nothing stored:** the arm's gun has the arm's [quality](#quality) and its own firing values.
 - **A Harpoon Gun stored:** the arm's gun takes the stored gun's quality level; its firing stays its own.
@@ -249,7 +249,7 @@ Needs LuaCs (in multiplayer on the server and on every player's game). Read from
 - **The stored gun's spears:** they stay in the stored gun. The arm's gun fires its own spears first and then the stored gun's, as a vanilla gun reaches into the items it holds.
 - **Selling and deconstructing:** a Diver's Arm whose gun holds a stored gun can't be put into a deconstructor and is not offered for sale, nor are its gun and the stored gun on their own: either would remove the stored gun with the arm. A gun can't be stored in an arm that sits in a deconstructor. These refusals stay on after an `arm quality off` line.
 - **Saving:** the stored gun is saved in the slot. The coil-rifle's damage and charge time are saved with an item, so the mod gives every arm gun its own values back before the game saves: at round end, and at single-player **Save & Quit**, which saves without ending the round (the mod restores them as Save & Quit starts). It applies the coil-rifle again at round start and at load. A save made any other way while a round runs (not at its end) would keep the coil values; with LuaCs that makes no difference, and without it the arm's gun fires with them until LuaCs is back.
-- A Diver's Arm saved before the slot existed loads with the slot empty.
+- A Diver's Arm saved before the slot existed loads with the slot empty. In a save from the earlier three-slot build (read from the game source, not run in game): on a worn or carried arm (gun in the arm or in the hand), with LuaCs a stored Harpoon Gun or Coil-Rifle moves into the new slot 1; without LuaCs it may be lost: the duffel bag the game spawns takes only small items (`Content/Items/Jobgear/misc.xml:49`) and both guns are medium items, so the gun is left in no slot (as before this change: the slot was already closed without LuaCs); a flashlight saved in the old slot 1 goes into a spawned duffel bag (`Character.cs:6050-6131`); in a cabinet or on the floor (`ItemContainer.cs:1190-1217`), either is left loose, out of the gun.
 - **Removing the mod** destroys a stored gun with the arm (see [Removing the mod](#removing-the-mod)).
 
 ### Getting one

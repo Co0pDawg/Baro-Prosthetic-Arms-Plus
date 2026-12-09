@@ -8,10 +8,10 @@
 --     ParentInventory, Container, ProstheticSwappableIndex, Components and OwnInventory. Quality reads 0 and
 --     ignores writes on an item without a Quality component (Item.cs:1074-1087). Every Quality write the
 --     scripts make is logged (world.ops).
---   * The harpoon gun tool has three slots (spears, flashlight, gun slot) and its ItemContainer's
---     AllSubContainableItems: the flashlight slot's RelatedItem and the gun slot's, which lists and excludes
---     harpoongun and harpooncoilrifle (Items/diverarm.xml). The game's CanBePutInSlot for the gun slot is
---     RelatedItem.MatchesItem (the exclusion first, RelatedItem.cs:172-194), then the patches.
+--   * The harpoon gun tool has two slots (spears, gun slot) and its ItemContainer's AllSubContainableItems:
+--     the gun slot's RelatedItem, which lists and excludes harpoongun and harpooncoilrifle (Items/diverarm.xml).
+--     The game's CanBePutInSlot for the gun slot is RelatedItem.MatchesItem (the exclusion first,
+--     RelatedItem.cs:172-194), then the patches.
 --   * Its RangedWeapon: WeaponDamageModifier and MaxChargeTime have private setters, so a write raises until
 --     LuaUserData.MakePropertyAccessible names them; MakePropertyAccessible raises on the name in
 --     world.missing, and a write to the name in world.write_fails raises, as on a member that cannot be set.
@@ -260,17 +260,15 @@ local function new_spear(label)
     return new_item("spear", label, { has_quality = false })
 end
 
--- The Diver's Arm gun tool: spears, flashlight and gun slot.
+-- The Diver's Arm gun tool: spears (slot 0) and gun slot (slot 1).
 local function new_gun(label)
     local gun = new_item("diverarm_harpoongun", label, { xml = GUN_XML })
-    local container = give_inventory(gun, 3, {
+    local container = give_inventory(gun, 2, {
         AllSubContainableItems = {
-            new_related("flashlight,armflashlight"),
             new_related("harpoongun,harpooncoilrifle", "harpoongun,harpooncoilrifle"),
         },
     })
-    raw(gun).flashlight_related = container.AllSubContainableItems[1]
-    raw(gun).gun_related = container.AllSubContainableItems[2]
+    raw(gun).gun_related = container.AllSubContainableItems[1]
     new_ranged_weapon(gun, GUN_DEFAULTS)
     return gun
 end
@@ -406,8 +404,9 @@ end
 -- slot the slot's RelatedItem.
 local function game_can_put(owner, item, slot)
     local inventory = raw(owner).OwnInventory
+    if slot < 1 or slot > inventory.Capacity then return false end
     if inventory.slots[slot] ~= nil then return false end
-    if raw(owner).Prefab.Identifier == "diverarm_harpoongun" and slot == 3 then
+    if raw(owner).Prefab.Identifier == "diverarm_harpoongun" and slot == 2 then
         return matches(raw(owner).gun_related, item)
     end
     return true
@@ -842,19 +841,20 @@ end)
 
 -- The gun slot ------------------------------------------------------------------------------------------
 
-test("the gun slot is closed without Lua and opened by it; the flashlight slot is untouched", function()
+test("the gun slot is closed without Lua and opened by it", function()
     install_stubs()
     local arm = new_arm("diverarmprosthetic", "D", 1)
     local gun = tool(arm, "diverarm_harpoongun")
     local harpoon = new_harpoon("harpoongun", "H", 2)
-    eq("the game refuses a gun before Lua runs", game_can_put(gun, harpoon, 3), false)
-    load_quality()
+    eq("the game refuses a gun before Lua runs", game_can_put(gun, harpoon, 2), false)
+    local Q = load_quality()
+    eq("Q.GUN_SLOT is 1", Q.GUN_SLOT, 1)
     eq("the exclusion is lifted", raw(gun).gun_related.JoinedExcludedIdentifiers, "")
-    eq("the flashlight slot's RelatedItem unchanged", raw(gun).flashlight_related.JoinedExcludedIdentifiers, "")
     eq("its items unchanged", raw(gun).gun_related.JoinedIdentifiers, "harpoongun,harpooncoilrifle")
-    check("a harpoon gun goes in", put(gun, harpoon, 3))
+    check("a harpoon gun goes in", put(gun, harpoon, 2))
     local other = new_item("revolver", "R")
-    eq("anything else is still refused by the game", game_can_put(gun, other, 3) and true or false, false)
+    eq("anything else is still refused by the game", game_can_put(gun, other, 2) and true or false, false)
+    eq("no third slot", game_can_put(gun, harpoon, 3), false)
     -- a new gun tool's slot opens at item.created, before the next think
     local new = new_gun("new")
     fire("item.created", new)
@@ -867,14 +867,14 @@ test("the three slot states: empty, a harpoon gun, a coil-rifle, and back to the
     eq("empty: the arm's level", raw(gun).quality, 1)
     stats_are("empty", gun, GUN_DEFAULTS)
     local harpoon = new_harpoon("harpoongun", "H", 3)
-    check("the harpoon gun goes in", put(gun, harpoon, 3))
+    check("the harpoon gun goes in", put(gun, harpoon, 2))
     eq("harpoon gun: its level", raw(gun).quality, 3)
     stats_are("harpoon gun", gun, GUN_DEFAULTS)
     eq("harpoon gun: no value written", ops_matching("set "), 0)
     check("it comes out", put(new_crate(), harpoon, 1))
     eq("out: the arm's level again", raw(gun).quality, 1)
     local coil = new_harpoon("harpooncoilrifle", "C", 2)
-    check("the coil-rifle goes in", put(gun, coil, 3))
+    check("the coil-rifle goes in", put(gun, coil, 2))
     eq("coil-rifle: its level", raw(gun).quality, 2)
     stats_are("coil-rifle", gun, COIL_VALUES)
     check("it comes out", put(new_crate(), coil, 1))
@@ -887,7 +887,7 @@ test("a gun stored while the tool is in the hand finds the arm through the hand 
     local _, arm, player = diver_world(2)
     local gun = draw(player, arm, "diverarm_harpoongun")
     local coil = new_harpoon("harpooncoilrifle", "C", 0)
-    check("in", put(gun, coil, 3))
+    check("in", put(gun, coil, 2))
     eq("coil level 0", raw(gun).quality, 0)
     check("out", put(new_crate(), coil, 1))
     eq("the arm's level via the hand", raw(gun).quality, 2)
@@ -922,7 +922,7 @@ test("client: a stored gun taken out of the gun in the hand gives the gun the ar
     local _, arm, player = diver_world(1)
     local gun = client_draw(player, arm, "diverarm_harpoongun")
     local coil = new_harpoon("harpooncoilrifle", "C", 3)
-    check("in", put(gun, coil, 3))
+    check("in", put(gun, coil, 2))
     eq("the coil-rifle's level", raw(gun).quality, 3)
     stats_are("the coil-rifle's values", gun, COIL_VALUES)
     check("out", put(new_crate(), coil, 1))
@@ -935,7 +935,7 @@ test("client: the gun in the hand holding a stored gun still guards the worn arm
     local Q, arm, player = diver_world(1)
     local gun = client_draw(player, arm, "diverarm_harpoongun")
     eq("without a stored gun: not held", Q.arm_holds_gun(arm), false)
-    check("in", put(gun, new_harpoon("harpoongun", "H", 1), 3))
+    check("in", put(gun, new_harpoon("harpoongun", "H", 1), 2))
     eq("held", Q.arm_holds_gun(arm), true)
     eq("not sold", sellable(arm), false)
     eq("not deconstructed", put_in(new_deconstructor(), arm), false)
@@ -969,7 +969,7 @@ test("a stored gun's spears stay in it (the magazine choice: nothing is moved)",
     local harpoon = new_harpoon("harpoongun", "H", 1)
     local loaded = new_spear("stored spear")
     place(harpoon, loaded, 1)
-    check("in", put(gun, harpoon, 3))
+    check("in", put(gun, harpoon, 2))
     eq("the stored gun keeps its spear", raw(harpoon).OwnInventory.slots[1], loaded)
     eq("the gun keeps its own spear", raw(gun).OwnInventory.slots[1], spear)
     fire("roundStart")
@@ -980,7 +980,7 @@ end)
 test("round end gives the gun its own values back before the save; round start applies the coil again", function()
     local _, arm = diver_world(1)
     local gun = tool(arm, "diverarm_harpoongun")
-    check("in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 3))
+    check("in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 2))
     fire("roundEnd")
     stats_are("after round end", gun, GUN_DEFAULTS)
     fire("roundStart")
@@ -991,14 +991,14 @@ end)
 test("single-player Save & Quit (no round end) gives every gun its own values back before the save", function()
     local _, arm = diver_world(1)
     local gun = tool(arm, "diverarm_harpoongun")
-    check("in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 3))
+    check("in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 2))
     stats_are("before", gun, COIL_VALUES)
     local before = patches("Barotrauma.CampaignMode.HandleSaveAndQuit", "Before")
     eq("one Before-patch", #before, 1)
     local results = table.pack(before[1]({ Name = "CampaignMode" }, {}))
     eq("it returns nothing", results.n, 0)
     stats_are("after Save & Quit", gun, GUN_DEFAULTS)
-    eq("the stored gun stays", raw(gun).OwnInventory.slots[3] ~= nil, true)
+    eq("the stored gun stays", raw(gun).OwnInventory.slots[2] ~= nil, true)
     think()
     stats_are("a think before the save does not put the coil values back", gun, GUN_DEFAULTS)
 end)
@@ -1027,7 +1027,7 @@ local function coil_world(authoritative)
     local Q = load_quality()
     local gun = draw(player, arm, "diverarm_harpoongun")
     local coil = new_harpoon("harpooncoilrifle", "C", 3)
-    check("in", put(gun, coil, 3))
+    check("in", put(gun, coil, 2))
     return Q, arm, gun, coil, player
 end
 
@@ -1075,7 +1075,7 @@ test("install mid-round (a Lua reload) with a coil-rifle stored and the gun out 
         local arm = new_arm("diverarmprosthetic", "D", 1)
         wear(player, arm, "Left")
         local gun = draw(player, arm, "diverarm_harpoongun")
-        place(gun, new_harpoon("harpooncoilrifle", "C", 3), 3)
+        place(gun, new_harpoon("harpooncoilrifle", "C", 3), 2)
         if already then
             for name, value in pairs(COIL_VALUES) do raw(gun).weapon[name] = value end
             world.accessible.WeaponDamageModifier, world.accessible.MaxChargeTime = true, true
@@ -1182,7 +1182,7 @@ test("coil shot: the cost is read through MoonSharp's enumerable wrapper (no Get
     wear(player, arm, "Left")
     local Q = load_quality()
     local gun = draw(player, arm, "diverarm_harpoongun")
-    check("in", put(gun, new_harpoon("harpooncoilrifle", "C", 3, "wrapper"), 3))
+    check("in", put(gun, new_harpoon("harpooncoilrifle", "C", 3, "wrapper"), 2))
     eq("the patch returns nothing", use(gun, true), true)
     check("the prefab's cost", math.abs(raw(battery(arm)).Condition - (100 + COIL_COST)) < 1e-9,
         tostring(raw(battery(arm)).Condition))
@@ -1205,7 +1205,7 @@ test("coil shot: a cost that cannot be read keeps the module on, takes the vanil
         else
             raw(coil).Prefab.ConfigElement = config_element(COIL_XML, { { type = "OnUse", target = "This" } })
         end
-        check(why .. ": in", put(gun, coil, 3))
+        check(why .. ": in", put(gun, coil, 2))
         use(gun, true)
         check(why .. ": the vanilla cost", math.abs(raw(battery(arm)).Condition - (100 + COIL_COST)) < 1e-9,
             tostring(raw(battery(arm)).Condition))
@@ -1219,7 +1219,7 @@ test("coil shot: a cost that cannot be read keeps the module on, takes the vanil
         stats_are(why .. ": the coil values stay", gun, COIL_VALUES)
         local crate = new_crate()
         check(why .. ": the coil-rifle still comes out", put(crate, coil, 1))
-        check(why .. ": and goes back in", put(gun, coil, 3))
+        check(why .. ": and goes back in", put(gun, coil, 2))
     end
 end)
 
@@ -1228,13 +1228,13 @@ test("with the module off a stored gun still comes out (into a crate or a hand);
     Q.fail("test")
     raw(gun).gun_related.JoinedExcludedIdentifiers = "" -- as if left open: only the patch refuses
     check("out into a crate", put(new_crate(), coil, 1))
-    eq("the gun's slot is empty", raw(gun).OwnInventory.slots[3], nil)
-    eq("the coil-rifle back in is refused", put(gun, coil, 3), false)
-    eq("a Harpoon Gun too", put(gun, new_harpoon("harpoongun", "H", 1), 3), false)
-    place(gun, coil, 3)
+    eq("the gun's slot is empty", raw(gun).OwnInventory.slots[2], nil)
+    eq("the coil-rifle back in is refused", put(gun, coil, 2), false)
+    eq("a Harpoon Gun too", put(gun, new_harpoon("harpoongun", "H", 1), 2), false)
+    place(gun, coil, 2)
     to_hand(player, "RightHand", coil) -- a hand is a CharacterInventory, which the ItemInventory patch never sees
     eq("out into a hand", player.Inventory.limbs.RightHand, coil)
-    eq("the slot empty again", raw(gun).OwnInventory.slots[3], nil)
+    eq("the slot empty again", raw(gun).OwnInventory.slots[2], nil)
     stats_are("the gun keeps its own values", gun, GUN_DEFAULTS)
 end)
 
@@ -1257,7 +1257,7 @@ test("coil power: a stored Harpoon Gun needs no battery", function()
     local _, arm, player = diver_world(1)
     detach(battery(arm))
     local gun = draw(player, arm, "diverarm_harpoongun")
-    check("in", put(gun, new_harpoon("harpoongun", "H", 2), 3))
+    check("in", put(gun, new_harpoon("harpoongun", "H", 2), 2))
     eq("its level", raw(gun).quality, 2)
     stats_are("its own values", gun, GUN_DEFAULTS)
     eq("nothing written to the values", ops_matching("set "), 0)
@@ -1313,7 +1313,7 @@ test("coil shot: the cost is read from the coil-rifle prefab's XML, not fixed", 
     local gun = draw(player, arm, "diverarm_harpoongun")
     local coil = new_harpoon("harpooncoilrifle", "C", 3)
     raw(coil).Prefab.ConfigElement = config_element(COIL_XML, { { type = "onuse", target = "Contained", Condition = -20 } })
-    check("in", put(gun, coil, 3))
+    check("in", put(gun, coil, 2))
     use(gun, true)
     eq("the prefab's -20", raw(battery(arm)).Condition, 80)
 end)
@@ -1321,7 +1321,7 @@ end)
 test("coil shot: no cost for a gun without coil values or another ranged weapon", function()
     local _, arm, player = diver_world(1)
     local gun = draw(player, arm, "diverarm_harpoongun")
-    check("in", put(gun, new_harpoon("harpoongun", "H", 2), 3))
+    check("in", put(gun, new_harpoon("harpoongun", "H", 2), 2))
     use(gun, true)
     eq("a stored Harpoon Gun: no cost", raw(battery(arm)).Condition, 100)
     local rifle = new_gun("loose")
@@ -1359,7 +1359,7 @@ test("a coil value that cannot be made reachable is logged once and left as it i
     eq("still on", Q.enabled, true)
     eq("one line", logs_matching("cannot set the harpoon gun's MaxChargeTime"), 1)
     local coil = new_harpoon("harpooncoilrifle", "C", 2)
-    check("in", put(gun, coil, 3))
+    check("in", put(gun, coil, 2))
     eq("MaxChargeTime left at the gun's", raw(gun).weapon.MaxChargeTime, 0.0)
     eq("WeaponDamageModifier set", raw(gun).weapon.WeaponDamageModifier, 1.25)
     eq("HoldTrigger set (the look)", raw(gun).weapon.HoldTrigger, true)
@@ -1376,13 +1376,13 @@ test("a coil value whose write raises is logged once, left as it is, and the res
     local gun = tool(arm, "diverarm_harpoongun")
     local Q = load_quality()
     local coil = new_harpoon("harpooncoilrifle", "C", 3)
-    check("in", put(gun, coil, 3))
+    check("in", put(gun, coil, 2))
     eq("Spread left at the gun's", raw(gun).weapon.Spread, 1)
     eq("Reload set", raw(gun).weapon.Reload, 1.5)
     eq("one line", logs_matching("cannot set the harpoon gun's Spread"), 1)
     eq("still on", Q.enabled, true)
     check("out", put(new_crate(), coil, 1))
-    check("back in", put(gun, coil, 3))
+    check("back in", put(gun, coil, 2))
     eq("still one line", logs_matching("cannot set"), 1)
 end)
 
@@ -1399,7 +1399,7 @@ local function stored_world(stored_id)
     local stored
     if stored_id then
         stored = new_harpoon(stored_id, "stored", 2)
-        check("stored", put(gun, stored, 3))
+        check("stored", put(gun, stored, 2))
     end
     return Q, arm, gun, stored
 end
@@ -1423,7 +1423,7 @@ end)
 test("sale: the gun out in the hand still guards the worn arm", function()
     local _, arm, player = diver_world(1)
     local gun = draw(player, arm, "diverarm_harpoongun")
-    check("in", put(gun, new_harpoon("harpoongun", "H", 1), 3))
+    check("in", put(gun, new_harpoon("harpoongun", "H", 1), 2))
     eq("the arm", sellable(arm), false)
 end)
 
@@ -1436,7 +1436,7 @@ test("deconstruct: an arm whose gun holds a gun is refused; without one it goes 
     eq("an arm with an empty slot goes in", put_in(deconstructor, empty), true)
     -- and a gun cannot be stored once it is inside
     local gun = tool(empty, "diverarm_harpoongun")
-    eq("no gun into the slot of a gun inside a deconstructor", put(gun, new_harpoon("harpoongun", "H", 1), 3), false)
+    eq("no gun into the slot of a gun inside a deconstructor", put(gun, new_harpoon("harpoongun", "H", 1), 2), false)
 end)
 
 test("the guards stay when the module fails at install", function()
@@ -1448,7 +1448,7 @@ test("the guards stay when the module fails at install", function()
     local gun = tool(arm, "diverarm_harpoongun")
     -- a coil-rifle stored in an earlier session
     local coil = new_harpoon("harpooncoilrifle", "C", 2)
-    place(gun, coil, 3)
+    place(gun, coil, 2)
     local Q = load_quality()
     eq("off", Q.enabled, false)
     eq("one off line", logs_matching("[ProstheticsPlus] arm quality off: "), 1)
@@ -1465,7 +1465,7 @@ test("the guards stay when the module fails later; the slots close and the guns 
     local Q, arm = diver_world(1)
     local gun = tool(arm, "diverarm_harpoongun")
     local coil = new_harpoon("harpooncoilrifle", "C", 2)
-    check("in", put(gun, coil, 3))
+    check("in", put(gun, coil, 2))
     -- a tool whose RangedWeapon cannot be found makes the next apply raise
     local broken = new_gun("broken")
     raw(broken).components = { raw(broken).components[1] }
@@ -1481,7 +1481,7 @@ test("the guards stay when the module fails later; the slots close and the guns 
     -- with the module off, the slot refuses a gun even if it were left open
     raw(gun).gun_related.JoinedExcludedIdentifiers = ""
     check("out", put(new_crate(), coil, 1))
-    eq("a gun into the slot is refused while off", put(gun, coil, 3), false)
+    eq("a gun into the slot is refused while off", put(gun, coil, 2), false)
     eq("the patches do nothing while off", raw(gun).quality, 2)
 end)
 
@@ -1537,11 +1537,11 @@ test("launcher look: plain by default; on with the gun's coil values, off when t
     function()
     local _, arm, launcher, gun = launcher_world()
     eq("plain at load", look(launcher), false)
-    check("a harpoon gun in", put(gun, new_harpoon("harpoongun", "H", 1), 3))
+    check("a harpoon gun in", put(gun, new_harpoon("harpoongun", "H", 1), 2))
     eq("a stored Harpoon Gun: plain", look(launcher), false)
-    check("it comes out", put(new_crate(), raw(gun).OwnInventory.slots[3], 1))
+    check("it comes out", put(new_crate(), raw(gun).OwnInventory.slots[2], 1))
     local coil = new_harpoon("harpooncoilrifle", "C", 2)
-    check("a coil-rifle in", put(gun, coil, 3))
+    check("a coil-rifle in", put(gun, coil, 2))
     eq("a coil-rifle and a charged battery: the coil look", look(launcher), true)
     eq("the gun's own look flag agrees", raw(gun).weapon.HoldTrigger, true)
     raw(battery(arm)).Condition = 0
@@ -1559,7 +1559,7 @@ end)
 
 test("launcher look: the launcher in the hand follows the gun in the arm; no tool index is read", function()
     local _, arm, launcher, gun, player = launcher_world()
-    check("a coil-rifle in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 3))
+    check("a coil-rifle in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 2))
     check("the gun back in the arm", put(arm, gun, 1))
     client_draw(player, arm, "diverarm_flarelauncher")
     eq("in the hand, no index", raw(launcher).ProstheticSwappableIndex, -1)
@@ -1578,7 +1578,7 @@ test("launcher look: another arm's launcher is unaffected", function()
     local theirs = add_launcher(other)
     place(new_crate(), other, 1)
     fire("roundStart")
-    check("a coil-rifle in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 3))
+    check("a coil-rifle in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 2))
     eq("this arm's launcher: the coil look", look(launcher), true)
     eq("the other arm's: plain", look(theirs), false)
     eq("never written", ops_matching("set O.launcher."), 0)
@@ -1587,7 +1587,7 @@ end)
 test("launcher look: worked out again at round start and load, plain at round end and save, a new launcher too",
     function()
     local _, arm, launcher, gun = launcher_world()
-    check("a coil-rifle in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 3))
+    check("a coil-rifle in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 2))
     fire("roundEnd")
     eq("round end: plain", look(launcher), false)
     fire("roundStart")
@@ -1595,12 +1595,12 @@ test("launcher look: worked out again at round start and load, plain at round en
     patches("Barotrauma.CampaignMode.HandleSaveAndQuit", "Before")[1]({ Name = "CampaignMode" }, {})
     eq("Save & Quit: plain", look(launcher), false)
     -- a stale flag (nothing powers it) is put right at round start
-    check("out", put(new_crate(), raw(gun).OwnInventory.slots[3], 1))
+    check("out", put(new_crate(), raw(gun).OwnInventory.slots[2], 1))
     raw(launcher).holdable.SwingWhenUsing = true
     fire("roundStart")
     eq("round start: a stale coil look goes", look(launcher), false)
     -- a launcher created into the arm later (the upgrade step) takes the look at the next think
-    check("a coil-rifle in again", put(gun, new_harpoon("harpooncoilrifle", "C2", 2), 3))
+    check("a coil-rifle in again", put(gun, new_harpoon("harpooncoilrifle", "C2", 2), 2))
     local new = new_launcher("new")
     raw(arm).OwnInventory.Capacity = raw(arm).OwnInventory.Capacity + 1
     place(arm, new, raw(arm).OwnInventory.Capacity)
@@ -1614,15 +1614,56 @@ test("launcher look: worked out again at round start and load, plain at round en
     arm = new_arm("diverarmprosthetic", "L", 1)
     launcher = add_launcher(arm)
     wear(player, arm, "Left")
-    place(tool(arm, "diverarm_harpoongun"), new_harpoon("harpooncoilrifle", "C", 2), 3)
+    place(tool(arm, "diverarm_harpoongun"), new_harpoon("harpooncoilrifle", "C", 2), 2)
     client_draw(player, arm, "diverarm_flarelauncher")
     load_quality()
     eq("load: the coil look on the launcher in the hand", look(launcher), true)
 end)
 
+test("ejected gun at load: a tracked gun whose slot is empty comes up plain with arm quality and no stale coil state",
+    function()
+    for _, in_hand in ipairs({ false, true }) do
+        local where = in_hand and "in the hand: " or "in the arm: "
+        local Q, arm, launcher, gun = launcher_world()
+        if not in_hand then check(where .. "back in arm", put(arm, gun, 1)) end
+        local coil = new_harpoon("harpooncoilrifle", "C", 3)
+        check(where .. "coil in", put(gun, coil, 2))
+        eq(where .. "tracked in coil_guns", Q.coil_guns[gun.ID], gun)
+        eq(where .. "tracked in powered", Q.powered[gun.ID], true)
+        Q.held[gun.ID] = gun
+        eq(where .. "coil quality", raw(gun).quality, 3)
+        eq(where .. "launcher coil look", look(launcher), true)
+        -- stored gun ejected before load (no OnItemRemoved), leaving stale coil stats, quality and tracking
+        raw(gun).OwnInventory.slots[2] = nil
+        raw(coil).ParentInventory, raw(coil).Container = nil, nil
+        eq(where .. "still tracked before load", Q.coil_guns[gun.ID], gun)
+        eq(where .. "still powered before load", Q.powered[gun.ID], true)
+        -- direct apply_gun path (e.g. item.created/think) clears coil state without relying on Q.reset
+        Q.apply_gun(gun)
+        stats_are(where .. "apply_gun: own values and plain look", gun, GUN_DEFAULTS)
+        eq(where .. "apply_gun: arm quality", raw(gun).quality, 1)
+        eq(where .. "apply_gun: launcher plain", look(launcher), false)
+        eq(where .. "apply_gun: coil_guns cleared", Q.coil_guns[gun.ID], nil)
+        eq(where .. "apply_gun: powered cleared", Q.powered[gun.ID], nil)
+        eq(where .. "apply_gun: held cleared", Q.held[gun.ID], nil)
+        -- roundStart / load path (Q.apply_all) with stale stats, quality and tracking also clears everything
+        for name, value in pairs(COIL_VALUES) do raw(gun).weapon[name] = value end
+        raw(gun).quality = 3
+        raw(launcher).holdable.SwingWhenUsing = true
+        Q.coil_guns[gun.ID], Q.powered[gun.ID], Q.held[gun.ID] = gun, true, gun
+        fire("roundStart")
+        stats_are(where .. "roundStart: own values and plain look", gun, GUN_DEFAULTS)
+        eq(where .. "roundStart: arm quality", raw(gun).quality, 1)
+        eq(where .. "roundStart: launcher plain", look(launcher), false)
+        eq(where .. "roundStart: coil_guns empty", next(Q.coil_guns), nil)
+        eq(where .. "roundStart: powered empty", next(Q.powered), nil)
+        eq(where .. "roundStart: held empty", next(Q.held), nil)
+    end
+end)
+
 test("launcher look: a module failure puts every launcher back to plain", function()
     local Q, _, launcher, gun = launcher_world()
-    check("a coil-rifle in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 3))
+    check("a coil-rifle in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 2))
     eq("the coil look", look(launcher), true)
     Q.fail("test")
     eq("off: plain", look(launcher), false)
@@ -1633,7 +1674,7 @@ test("a failure gives a powered coil gun its own values and look and the launche
     for _, broken in ipairs({ "nothing", "item list", "slot" }) do
         local Q, arm, launcher, gun = launcher_world()
         local coil = new_harpoon("harpooncoilrifle", "C", 2)
-        check(broken .. ": in", put(gun, coil, 3))
+        check(broken .. ": in", put(gun, coil, 2))
         stats_are(broken .. ": powered", gun, COIL_VALUES)
         eq(broken .. ": the coil look", look(launcher), true)
         if broken == "item list" then world.itemlist_fails = true end
@@ -1646,7 +1687,7 @@ test("a failure gives a powered coil gun its own values and look and the launche
                 "harpoongun,harpooncoilrifle")
         end
         eq(broken .. ": one off line", logs_matching("arm quality off"), 1)
-        eq(broken .. ": the coil-rifle stays stored", raw(gun).OwnInventory.slots[3], coil)
+        eq(broken .. ": the coil-rifle stays stored", raw(gun).OwnInventory.slots[2], coil)
         eq(broken .. ": its arm", Q.arm_of(gun), arm)
     end
 end)

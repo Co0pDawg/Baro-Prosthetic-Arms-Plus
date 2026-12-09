@@ -156,21 +156,28 @@
     Mode 1: the arm's harpoon gun, a copy of the DLC arm's own gun prostheticharpoongun_harpoongun (DLC :637-660):
     a variant of the vanilla harpoongun with the same ClearAll, inventory icon, sprite (the DLC atlas), RangedWeapon
     (its empty RequiredSkill removes the harpoon gun's weapons 30 requirement, so it aims as the DLC arm's does),
-    one-handed Holdable (handle -45,0, holdpos 80,-55, aimpos 80,-20) and spear ItemContainer (HideItems, and the
-    flashlight SubContainer's itempos). tests/check_xml.py pins these parts against the installed DLC gun.
+    one-handed Holdable (handle -45,0, holdpos 80,-55, aimpos 80,-20) and spear ItemContainer (HideItems="true",
+    keeping harpoongun's spear Containable, indicator and slot 0 SlotIcon while dropping its vanilla flashlight
+    SubContainer and slot 1 SlotIcon, IImplementsVariants.cs:72-135). tests/check_xml.py pins these parts against
+    the installed DLC gun.
     It keeps the harpoon gun's spear container (6 spears, harpoonammo) and RequiredItems, so it loads and fires as
     the DLC arm's gun does. Differences from the DLC gun: no nameidentifier (it has its own name), and the house
     Remove effect (delay="1", as every tool of this mod), and the arm light's beam in the Holdable. The harpoon
     gun's Body has no radius to zero.
     Quality: unlike the DLC gun, the harpoon gun's Quality (FirepowerMultiplier 0.1 per level) is kept, not cleared;
     with LuaCs its level is the arm's, or the stored gun's (below).
-    The gun slot: a third slot (index 2, after the spears and the flashlight), a second SubContainer that takes only a
+    The gun slot: a second slot (index 1, after the spears), the container's one SubContainer, taking only a
     real harpoongun or harpooncoilrifle (allowvariants="false", RelatedItem.cs:172-194), hidden like the spears. Its
     Containable also excludes both guns, and an exclusion wins over the list (RelatedItem.MatchesItem checks
     ExcludedIdentifiers first), so without LuaCs the slot takes nothing; Lua/quality.lua lifts the exclusion at run
     time (RelatedItem.JoinedExcludedIdentifiers, public, never saved: each item builds its own RelatedItem from this
-    XML, ItemContainer.cs:358-392). The spear and flashlight slots are untouched. A tool saved before the slot existed
-    loads with it empty (ItemContainer.Load restores saved slots by index, ItemContainer.cs:1317-1333). With LuaCs the
+    XML, ItemContainer.cs:358-392). The spear slot is untouched; the vanilla flashlight SubContainer and its
+    SlotIcon (slotindex 1) are dropped (the arm has its own flashlight mode and beam), so the gun has two slots and
+    the gun slot's SlotIcon lands on slot 1 (client ItemContainer.cs:105-150). A tool saved before the slot existed
+    loads with it empty (ItemContainer.Load restores saved slots by index, ItemContainer.cs:1317-1333); in an existing
+    three-slot save, with LuaCs a stored gun moves to slot 1 and a flashlight goes to a spawned duffel bag; without
+    LuaCs a stored gun may be lost, as before (the duffel bag takes only small items; Character.cs:6050-6131,
+    ItemContainer.cs:1190-1217). With LuaCs the
     stored gun's quality and, for the coil-rifle while the arm's flashlight battery has charge (each coil shot takes
     the coil-rifle's own battery cost times the arm's quality share, Lua/battery.lua), its firing values go to this
     gun (Lua/quality.lua); spear capacity (6) stays this gun's. A stored gun's own spears are fired after this gun's (RangedWeapon.cs:353-379
@@ -231,10 +238,11 @@
       </LightComponent>
     </Holdable>
     <ItemContainer HideItems="true">
-      <SubContainer>
-        <Containable itempos="18,0" />
-      </SubContainer>
-      <!-- the gun slot: closed until Lua/quality.lua lifts the exclusion -->
+      <!-- keep harpoongun's spear SlotIcon (index 0), drop its flashlight SlotIcon (index 1) and flashlight SubContainer (index 0) (IImplementsVariants.cs:72-135) -->
+      <SlotIcon slotindex="0" />
+      <SlotIcon />
+      <SubContainer />
+      <!-- the gun slot (slot 1): closed until Lua/quality.lua lifts the exclusion -->
       <SubContainer capacity="1" maxstacksize="1">
         <Containable items="harpoongun,harpooncoilrifle" excludeditems="harpoongun,harpooncoilrifle" allowvariants="false" hide="true" />
         <!-- the empty slot shows the Harpoon Gun, drawn to fit and in the game's slot-icon tint (client Inventory.cs:1978-1979, ItemContainer.cs:140-147) -->
