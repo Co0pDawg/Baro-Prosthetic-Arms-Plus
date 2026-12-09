@@ -785,7 +785,7 @@ class LauncherTest(unittest.TestCase):
 
         assert has(
             broken(lambda a: a.find("ItemContainer/Containable").set("items", "flare")),
-            "Containable items [['flare']]",
+            "Containable items [['flare'], ",
         )
         assert has(
             broken(lambda a: a.find("ItemContainer").set("maxstacksize", "4")),
@@ -817,6 +817,66 @@ class LauncherTest(unittest.TestCase):
         assert has(
             broken(lambda a: a.find("Holdable").set("slots", "Any,RightHand,LeftHand")),
             "slots=RightHand,LeftHand",
+        )
+
+    def test_the_loaded_item_is_drawn_at_the_muzzle(self) -> None:
+        """One place, no interval, the first slot in front, both behind; untinted."""
+        launcher = item(LAUNCHER)
+        container = launcher.find("ItemContainer")
+        assert container.get("hideitems") == "false"
+        assert diver_arm.LAUNCHER_ITEMPOS == (80.0, 4.0)
+        assert container.get("itempos") == "80,4"
+        assert container.get("iteminterval") is None
+        assert container.get("itemsuseinventoryplacement") == "true"
+        assert container.get("containedspritedepths") == "0.551,0.552"
+        assert launcher.find("Sprite").get("depth") == "0.55"
+        containables = container.findall("Containable")
+        assert [c.get("rotation") for c in containables] == [None, "90"]
+        assert launcher.get("SpriteColor") is None
+
+    def test_draw_rules_bite(self) -> None:
+        """Each drawing rule names its break."""
+        def broken(change: Callable[[ET.Element], None]) -> list[str]:
+            launcher = item(LAUNCHER)
+            change(launcher)
+            return launcher_problems(launcher)
+
+        def container(launcher: ET.Element) -> ET.Element:
+            return launcher.find("ItemContainer")
+
+        assert has(
+            broken(lambda a: container(a).set("hideitems", "true")), 'needs hideitems="false"'
+        )
+        assert has(
+            broken(lambda a: container(a).attrib.pop("hideitems")), 'needs hideitems="false"'
+        )
+        assert has(broken(lambda a: container(a).set("itempos", "27,10")), "itempos 27,10")
+        assert has(
+            broken(lambda a: container(a).set("iteminterval", "0,-4")), "spreads a stack"
+        )
+        assert has(
+            broken(lambda a: container(a).attrib.pop("itemsuseinventoryplacement")),
+            'needs itemsuseinventoryplacement="true"',
+        )
+        for depths in ("0.552,0.551", "0.54,0.552", "0.551", "0.551,0.551"):
+            assert has(
+                broken(lambda a: container(a).set("containedspritedepths", depths)),
+                "containedspritedepths",
+            ), depths
+        assert has(
+            broken(lambda a: container(a).findall("Containable")[1].attrib.pop("rotation")),
+            "rotation 0.0",
+        )
+        assert has(
+            broken(lambda a: container(a).findall("Containable")[0].set("rotation", "90")),
+            "rotation 90.0",
+        )
+        assert has(
+            broken(lambda a: container(a).findall("Containable")[0].set("hide", "true")),
+            "sets hide",
+        )
+        assert has(
+            broken(lambda a: a.set("SpriteColor", "255,180,120,255")), "has a SpriteColor"
         )
 
     def test_the_load_must_light_and_stack(self) -> None:

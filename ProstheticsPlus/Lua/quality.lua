@@ -58,9 +58,17 @@
 --     its prefab's OnUse StatusEffect on a contained item (weapons.xml: -8.3, "12 usages"), read from its XML,
 --     times the arm's quality share (Battery.share: 100% normal to 50% masterwork, Lua/battery.lua).
 --     A shot that empties the battery turns the coil values off for the next shot.
+--   * The flare launcher's look (every process): the launcher (diverarm_flarelauncher) shows the gun's coil-rifle
+--     look while the same arm's gun has the coil values on: its DecorativeSprites test its Holdable's
+--     SwingWhenUsing (Items/diverarm.xml), set here wherever the gun's values are set (Q.apply_gun) and when a
+--     launcher is handed its arm's level. The property moves nothing (the launcher has no swingamount), is not
+--     saved and is never sent, so it loads false and is worked out again at load and round start; round end and
+--     a failure put it back to false (the plain look). The arm's launcher is found by identifier, in the arm or
+--     in its hand (Q.tools_of), never by tool index.
 --   * No selling, no deconstructing (every process, public reads only, on while the rest is off): an After-patch
---     on CargoManager.IsItemSellable refuses a Diver's Arm whose gun holds a stored gun, that gun, and the stored
---     gun inside it (the sale would remove a tool, which deletes what it holds); an After-patch on
+--     on CargoManager.IsItemSellable refuses a Diver's Arm whose gun holds a stored gun or whose flare launcher
+--     holds anything (in the arm or in its hand), that gun, the stored gun inside it, a launcher holding anything
+--     and the items inside it (the sale would remove a tool, which deletes what it holds); an After-patch on
 --     ItemInventory.CanBePutInSlot refuses such an arm going into a deconstructor (which removes the arm's
 --     contents, removecontaineditemsondeconstruct), a gun going into the gun slot of a harpoon gun tool inside a
 --     deconstructor, and, while this file is off, any gun going into the gun slot. A check that raises while it
@@ -77,8 +85,9 @@
 --     again, from the next round or load of a campaign. LuaCs's Game.AddCommand drops its isCheat argument
 --     (LuaGame.cs:429-447), so the command never needs cheats on. Not tested in game.
 -- Every patch, hook and engine call is wrapped: a failure logs "arm quality off: <reason>" once, closes every
--- gun slot again, gives every gun its own firing values back (best effort) and stops the rest. Tools keep the
--- quality they have. The two refusal patches are registered first, so they stay on.
+-- gun slot again, gives every gun its own firing values and every launcher the plain look back (best effort) and
+-- stops the rest. Tools keep the quality they have. The two refusal patches are registered first, so they stay
+-- on.
 
 local UAP = ProstheticsPlus
 local Q = UAP.Quality or {}
@@ -90,6 +99,8 @@ Q.GUN_SLOT = 2 -- after the spears (0) and the flashlight (1)
 Q.COIL = "harpooncoilrifle"
 Q.STORED = { harpoongun = true, harpooncoilrifle = true }
 Q.CLOSED = "harpoongun,harpooncoilrifle" -- the slot's excludeditems in Items/diverarm.xml
+Q.LAUNCHER = "diverarm_flarelauncher"
+Q.LOOK = "SwingWhenUsing" -- the launcher's Holdable property its coil-rifle look tests (Items/diverarm.xml)
 Q.SLOT_TYPES = { "Barotrauma.Item", "System.Int32", "System.Boolean", "System.Boolean" }
 Q.RANGED_WEAPON = "Barotrauma.Items.Components.RangedWeapon"
 -- The coil-rifle's firing values the gun takes: the RangedWeapon property, its XML attribute, the C# default for
@@ -128,7 +139,12 @@ local function is_stored_kind(item)
     return item ~= nil and Q.STORED[id_of(item)] == true
 end
 
--- Every gun slot is closed again and every gun gets its own values, one at a time, best effort.
+local function is_launcher(item)
+    return item ~= nil and id_of(item) == Q.LAUNCHER
+end
+
+-- Every gun slot is closed again, every gun gets its own values and every launcher the plain look, one at a
+-- time, best effort.
 local function close_all()
     local ok, items = pcall(function() return UAP.to_array(Item.ItemList) end)
     if not ok then return end
@@ -137,6 +153,8 @@ local function close_all()
             if is_gun(item) then
                 Q.set_open(item, false)
                 Q.set_stats(item, nil)
+            elseif is_launcher(item) then
+                Q.set_look(item, false)
             end
         end)
     end
@@ -210,6 +228,26 @@ function Q.arm_holds_gun(arm)
     end
     local held = UAP.hand_item(arm)
     return is_gun(held) and Q.stored(held) ~= nil
+end
+
+-- True when `launcher` holds any item.
+function Q.loaded(launcher)
+    local inventory = launcher.OwnInventory
+    for i = 0, inventory.Capacity - 1 do
+        if inventory.GetItemAt(i) ~= nil then return true end
+    end
+    return false
+end
+
+-- True when `arm` (a Diver's Arm) has its flare launcher, in it or in its hand, holding anything.
+function Q.arm_holds_flares(arm)
+    local inventory = arm.OwnInventory
+    for i = 0, inventory.Capacity - 1 do
+        local tool = inventory.GetItemAt(i)
+        if is_launcher(tool) and Q.loaded(tool) then return true end
+    end
+    local held = UAP.hand_item(arm)
+    return is_launcher(held) and Q.loaded(held)
 end
 
 local function component_of(item, name)
@@ -322,8 +360,37 @@ function Q.set_stats(tool, coil)
     end
 end
 
+-- The launcher's coil-rifle look on (`on` true) or off: its Holdable's Q.LOOK.
+-- A look that cannot be set is logged once and left plain: a cosmetic never turns the module off.
+function Q.set_look(launcher, on)
+    if Q.unsettable[Q.LOOK] then return end
+    local ok, err = pcall(function()
+        local holdable = component_of(launcher, "Holdable")
+        if holdable[Q.LOOK] ~= on then holdable[Q.LOOK] = on end
+    end)
+    if not ok then
+        Q.unsettable[Q.LOOK] = true
+        UAP.Log("arm quality: cannot set the flare launcher's look (" .. tostring(err) .. "); it keeps the plain look")
+    end
+end
+
+-- True while `arm` has a gun, in it or in its hand, with the coil values on.
+local function coil_look(arm)
+    for _, tool in ipairs(Q.tools_of(arm)) do
+        if is_gun(tool) and Q.powered[tool.ID] == true then return true end
+    end
+    return false
+end
+
+-- Each launcher of `arm`, in it or in its hand, shows the coil-rifle look when `on`, else the plain one.
+local function set_launcher_look(arm, on)
+    for _, tool in ipairs(Q.tools_of(arm)) do
+        if is_launcher(tool) then Q.set_look(tool, on) end
+    end
+end
+
 -- The gun's quality from its gun slot (or its arm, `arm` or found, when the slot is empty), and its values:
--- the stored coil-rifle's while the arm's battery has charge, else its own.
+-- the stored coil-rifle's while the arm's battery has charge, else its own; the arm's launcher follows the look.
 function Q.apply_gun(tool, arm)
     local stored = Q.stored(tool)
     if stored ~= nil and not is_stored_kind(stored) then stored = nil end
@@ -338,6 +405,7 @@ function Q.apply_gun(tool, arm)
     local powered = coil ~= nil and Q.charged(arm)
     Q.powered[tool.ID] = powered or nil
     Q.set_stats(tool, powered and coil or nil)
+    if arm ~= nil then set_launcher_look(arm, powered) end
 end
 
 -- Each gun holding a coil-rifle whose power changed since it was last evaluated is evaluated again.
@@ -355,12 +423,14 @@ local function check_power()
     end
 end
 
--- One tool of `arm` takes the arm's quality (the gun: see Q.apply_gun).
+-- One tool of `arm` takes the arm's quality (the gun: see Q.apply_gun; the launcher also takes the look of the
+-- arm's gun).
 function Q.hand_down_tool(arm, tool)
     if is_gun(tool) then
         Q.apply_gun(tool, arm)
     else
         set_quality(tool, arm.Quality)
+        if is_launcher(tool) then Q.set_look(tool, coil_look(arm)) end
     end
 end
 
@@ -427,7 +497,7 @@ end
 -- Returns false to refuse, nothing otherwise.
 local function can_put(target, owner, item, slot)
     if target == "deconstructor" then
-        if id_of(item) == Q.ARM_ID and Q.arm_holds_gun(item) then return false end
+        if id_of(item) == Q.ARM_ID and (Q.arm_holds_gun(item) or Q.arm_holds_flares(item)) then return false end
         return
     end
     if slot ~= Q.GUN_SLOT or not is_stored_kind(item) then return end
@@ -454,17 +524,16 @@ function Q.on_can_put(instance, ptable)
     if result == false then return false end
 end
 
--- True when `item` must not be sold: a Diver's Arm whose gun holds a stored gun, such a gun, or the gun
--- stored in it.
+-- True when `item` must not be sold: a Diver's Arm whose gun holds a stored gun or whose launcher holds
+-- anything, such a gun, the gun stored in it, such a launcher, or an item inside a launcher.
 local function keep(item)
     local id = id_of(item)
-    if id == Q.ARM_ID then return Q.arm_holds_gun(item) end
+    if id == Q.ARM_ID then return Q.arm_holds_gun(item) or Q.arm_holds_flares(item) end
     if id == Q.GUN then return Q.stored(item) ~= nil end
-    if Q.STORED[id] then
-        local parent = item.Container
-        return parent ~= nil and is_gun(parent)
-    end
-    return false
+    if id == Q.LAUNCHER then return Q.loaded(item) end
+    local parent = item.Container
+    if Q.STORED[id] and parent ~= nil and is_gun(parent) then return true end
+    return is_launcher(parent)
 end
 
 -- After-patch on CargoManager.IsItemSellable(Item, IEnumerable<SoldEntity>), by name (the only method of
@@ -547,12 +616,17 @@ function Q.apply_all()
     end)
 end
 
--- Round end, before the campaign saves: every gun gets its own values back (the saved two among them).
+-- Round end, before the campaign saves: every gun gets its own values back (the saved two among them) and
+-- every launcher the plain look.
 function Q.on_round_end()
     guarded(function()
         Q.reset()
         for _, item in ipairs(UAP.to_array(Item.ItemList)) do
-            if is_gun(item) then Q.set_stats(item, nil) end
+            if is_gun(item) then
+                Q.set_stats(item, nil)
+            elseif is_launcher(item) then
+                Q.set_look(item, false)
+            end
         end
     end)
 end

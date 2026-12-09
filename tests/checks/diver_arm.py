@@ -66,7 +66,13 @@ beams) is checked by ``checks/arm_light.py``:
   with the aim (``isshootable``, ``requireaimtouse``: Lua/flare.lua fires on the
   release), has no RangedWeapon, Throwable or Projectile (the game would fire or throw
   it itself), and has one ItemContainer of ``LAUNCHER_SLOTS`` slots of
-  ``LAUNCHER_STACK`` that takes exactly ``LAUNCHER_LOAD``, nothing else; each item of
+  ``LAUNCHER_STACK`` that takes exactly ``LAUNCHER_LOAD``, nothing else, in the two
+  Containables of ``LAUNCHER_CONTAINABLES`` (the upright EK sprites turned by
+  ``LAUNCHER_UPRIGHT_ROTATION``, neither hidden nor placed on its own); it has no
+  SpriteColor (the arm's gun, untinted) and draws the loaded item at the muzzle
+  (``check_launcher_draw``: ``hideitems="false"``, ``itempos`` ``LAUNCHER_ITEMPOS``, no
+  ``iteminterval``, ``itemsuseinventoryplacement`` and two ``containedspritedepths``, the
+  first slot's in front of the second's, both behind the launcher's sprite); each item of
   that list the installed game defines (``flare``, ``alienflare``, ``glowstick``)
   carries a LightComponent and stacks to at least ``LAUNCHER_STACK`` in a container
   (``check_load``; the EK items, by tag and identifier, are checked against the
@@ -130,6 +136,12 @@ LAUNCHER_SLOTS = 2
 LAUNCHER_STACK = 8
 LAUNCHER_LOAD = ("flare", "alienflare", "glowstick", "ek_chemlight", "ekutility_electroflare")
 VANILLA_LOAD = ("flare", "alienflare", "glowstick")
+# The loaded item drawn at the muzzle: vanilla's lights lie along the barrel; EK's are upright
+# sprites, turned along it by their own Containable.
+LAUNCHER_CONTAINABLES = (VANILLA_LOAD, ("ek_chemlight", "ekutility_electroflare"))
+LAUNCHER_UPRIGHT_ROTATION = 90.0
+# Sprite pixels from the sprite centre, y up, times the launcher's scale: the gun sprite's bore.
+LAUNCHER_ITEMPOS = (80.0, 4.0)
 # Components with which the game would fire or throw the launcher itself.
 LAUNCHER_FORBIDDEN = ("rangedweapon", "throwable", "projectile")
 VARIANT_BASES = {
@@ -796,9 +808,49 @@ def check_launcher(item: ET.Element, index: GameIndex, label: str) -> Iterator[s
                 f"{LAUNCHER_SLOTS} slots of {LAUNCHER_STACK}"
             )
         takes = [split_list(attr(c, "items")) for c in children(container, "Containable")]
-        if takes != [list(LAUNCHER_LOAD)]:
-            yield f"{label}: Containable items {takes}, want [{list(LAUNCHER_LOAD)}]"
+        if takes != [list(load) for load in LAUNCHER_CONTAINABLES]:
+            yield (
+                f"{label}: Containable items {takes}, want "
+                f"{[list(load) for load in LAUNCHER_CONTAINABLES]}"
+            )
+        yield from check_launcher_draw(item, container, label)
     yield from check_load(index.items, VANILLA_LOAD, label)
+
+
+def check_launcher_draw(
+    item: ET.Element, container: ET.Element, label: str
+) -> Iterator[str]:
+    """Yield problems unless the launcher draws one loaded item at its muzzle."""
+    if attr(item, "spritecolor") is not None:
+        yield f"{label}: has a SpriteColor; the launcher is the arm's gun, untinted"
+    if is_true(attr(container, "hideitems")) or attr(container, "hideitems") is None:
+        yield f'{label}: needs hideitems="false" (the loaded flare is drawn)'
+    if parse_vector(attr(container, "itempos")) != LAUNCHER_ITEMPOS:
+        yield f"{label}: itempos {attr(container, 'itempos')}, want the muzzle {LAUNCHER_ITEMPOS}"
+    interval = parse_vector(attr(container, "iteminterval"))
+    if interval not in (None, (0.0, 0.0)):
+        yield f"{label}: iteminterval {interval} spreads a stack; every item sits at the muzzle"
+    if not is_true(attr(container, "itemsuseinventoryplacement")):
+        yield f'{label}: needs itemsuseinventoryplacement="true" (each slot its own depth)'
+    depths = [parse_float(part) for part in (attr(container, "containedspritedepths") or "").split(",")]
+    sprites = children(item, "Sprite")
+    own = parse_float(attr(sprites[0], "depth")) if len(sprites) == 1 else None
+    if (
+        len(depths) != LAUNCHER_SLOTS or None in depths or own is None
+        or not own < depths[0] < depths[1]
+    ):
+        yield (
+            f"{label}: containedspritedepths {depths}; want the first slot's in front of the "
+            f"second's, both behind the launcher's {own}"
+        )
+    for containable in children(container, "Containable"):
+        upright = split_list(attr(containable, "items")) == list(LAUNCHER_CONTAINABLES[1])
+        rotation = parse_float(attr(containable, "rotation")) or 0.0
+        if rotation != (LAUNCHER_UPRIGHT_ROTATION if upright else 0.0):
+            yield f"{label}: Containable {attr(containable, 'items')} rotation {rotation}"
+        for name in ("hide", "itempos"):
+            if attr(containable, name) is not None:
+                yield f"{label}: Containable {attr(containable, 'items')} sets {name}"
 
 
 def check_part(

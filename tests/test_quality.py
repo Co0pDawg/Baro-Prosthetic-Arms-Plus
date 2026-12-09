@@ -264,6 +264,74 @@ class GunLookTest(unittest.TestCase):
         assert has(problems, "the slats are not inside the harpooncoilrifle's sprite")
 
 
+def launcher_problems(change=None) -> list[str]:
+    """Return the launcher's quality problems on the stand-ins, after ``change(launcher)``."""
+    defined = mod_items()
+    if change is not None:
+        change(defined[quality.LAUNCHER_ID][1])
+    return list(quality.check_quality([quality.LAUNCHER_ID], defined, stand_in_index()))
+
+
+class LauncherLookTest(unittest.TestCase):
+    """The flare launcher wears the gun's sprite and coil-rifle look, shown by SwingWhenUsing."""
+
+    def decoratives(self, launcher: ET.Element) -> list[ET.Element]:
+        return launcher.findall("DecorativeSprite")
+
+    def test_clean(self) -> None:
+        """The real launcher passes; it is untinted and its conditional is the Holdable's."""
+        assert launcher_problems() == []
+        launcher = mod_items()[quality.LAUNCHER_ID][1]
+        assert launcher.get("SpriteColor") is None
+        for decorative in self.decoratives(launcher):
+            assert decorative.find("Conditional").attrib == {
+                "SwingWhenUsing": "true", "targetitemcomponent": "Holdable"
+            }
+        assert launcher.find("Holdable").get("swingamount") is None
+
+    def test_the_gun_look_is_not_changed(self) -> None:
+        """The gun keeps its HoldTrigger look; the launcher's sprites equal its own."""
+        assert gun_problems() == []
+        gun = mod_items()[GUN][1]
+        for decorative in gun.findall("DecorativeSprite"):
+            assert decorative.find("Conditional").get("HoldTrigger") == "true"
+
+    def test_rules_bite(self) -> None:
+        """A different conditional, sprite, count or a swing is named."""
+        def gun_conditional(launcher: ET.Element) -> None:
+            conditional = self.decoratives(launcher)[0].find("Conditional")
+            conditional.attrib.clear()
+            conditional.attrib.update({"HoldTrigger": "true", "targetitemcomponent": "RangedWeapon"})
+
+        assert has(launcher_problems(gun_conditional), 'SwingWhenUsing="true" targetitemcomponent')
+
+        def missing(launcher: ET.Element) -> None:
+            sprite = self.decoratives(launcher)[1]
+            sprite.remove(sprite.find("Conditional"))
+
+        assert has(launcher_problems(missing), "wants one Conditional")
+
+        def recolour(launcher: ET.Element) -> None:
+            self.decoratives(launcher)[0].set("color", "1,1,1,1")
+
+        assert has(launcher_problems(recolour), "a DecorativeSprite differs")
+
+        def one(launcher: ET.Element) -> None:
+            launcher.remove(self.decoratives(launcher)[1])
+
+        assert has(launcher_problems(one), "found 1")
+
+        def resprite(launcher: ET.Element) -> None:
+            launcher.find("Sprite").set("sourcerect", "0,0,1,1")
+
+        assert has(launcher_problems(resprite), "its Sprite is not the diverarm_harpoongun's")
+
+        def swing(launcher: ET.Element) -> None:
+            launcher.find("Holdable").set("swingamount", "5,5")
+
+        assert has(launcher_problems(swing), "SwingWhenUsing must move nothing")
+
+
 class UndoTest(unittest.TestCase):
     """The drift checks undo exactly this change's Quality and slot edits."""
 

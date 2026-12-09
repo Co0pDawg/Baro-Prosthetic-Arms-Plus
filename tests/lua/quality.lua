@@ -1180,6 +1180,207 @@ test("the guards stay when the module fails later; the slots close and the guns 
     eq("the patches do nothing while off", raw(gun).quality, 2)
 end)
 
+-- The flare launcher: its coil-rifle look and its loaded guard ------------------------------------------------
+
+-- The Diver's Arm flare launcher (Items/diverarm.xml): two slots, and a Holdable whose SwingWhenUsing (the look's
+-- conditional) starts false, as the game loads it (IsPropertySaveable.No); every write to it is logged.
+local function new_launcher(label)
+    local launcher = new_item("diverarm_flarelauncher", label, { has_quality = false })
+    give_inventory(launcher, 2)
+    local fields = { SwingWhenUsing = false }
+    raw(launcher).holdable = fields
+    raw(launcher).components[#raw(launcher).components + 1] = setmetatable({}, {
+        __index = function(_, key)
+            if key == "Name" then return "Holdable" end
+            return fields[key]
+        end,
+        __newindex = function(_, key, value)
+            log("set " .. raw(launcher).label .. "." .. key .. "=" .. tostring(value))
+            fields[key] = value
+        end,
+    })
+    return launcher
+end
+
+-- Gives `arm` (a Diver's Arm) its flare launcher in a sixth slot, as the upgrade step does (Lua/core.lua).
+local function add_launcher(arm)
+    local launcher = new_launcher(raw(arm).label .. ".launcher")
+    local inventory = raw(arm).OwnInventory
+    inventory.Capacity = inventory.Capacity + 1
+    place(arm, launcher, inventory.Capacity)
+    raw(arm).tools.diverarm_flarelauncher = launcher
+    return launcher
+end
+
+local function look(launcher) return raw(launcher).holdable.SwingWhenUsing end
+
+local function new_flare(label) return new_item("flare", label or "flare", { has_quality = false }) end
+
+-- A Diver's Arm with its launcher, worn on the left, its gun out in the hand.
+local function launcher_world()
+    install_stubs()
+    local player = new_character()
+    local arm = new_arm("diverarmprosthetic", "D", 1)
+    local launcher = add_launcher(arm)
+    wear(player, arm, "Left")
+    local Q = load_quality()
+    local gun = draw(player, arm, "diverarm_harpoongun")
+    return Q, arm, launcher, gun, player
+end
+
+test("launcher look: plain by default; on with the gun's coil values, off when the battery empties or it comes out",
+    function()
+    local _, arm, launcher, gun = launcher_world()
+    eq("plain at load", look(launcher), false)
+    check("a harpoon gun in", put(gun, new_harpoon("harpoongun", "H", 1), 3))
+    eq("a stored Harpoon Gun: plain", look(launcher), false)
+    check("it comes out", put(new_crate(), raw(gun).OwnInventory.slots[3], 1))
+    local coil = new_harpoon("harpooncoilrifle", "C", 2)
+    check("a coil-rifle in", put(gun, coil, 3))
+    eq("a coil-rifle and a charged battery: the coil look", look(launcher), true)
+    eq("the gun's own look flag agrees", raw(gun).weapon.HoldTrigger, true)
+    raw(battery(arm)).Condition = 0
+    think()
+    eq("the battery empty: plain", look(launcher), false)
+    raw(battery(arm)).Condition = 100
+    think()
+    eq("charged again: the coil look", look(launcher), true)
+    local writes = ops_matching("set D.launcher.")
+    think()
+    eq("no write while nothing changes", ops_matching("set D.launcher."), writes)
+    check("the coil-rifle comes out", put(new_crate(), coil, 1))
+    eq("out: plain", look(launcher), false)
+end)
+
+test("launcher look: the launcher in the hand follows the gun in the arm; no tool index is read", function()
+    local _, arm, launcher, gun, player = launcher_world()
+    check("a coil-rifle in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 3))
+    check("the gun back in the arm", put(arm, gun, 1))
+    client_draw(player, arm, "diverarm_flarelauncher")
+    eq("in the hand, no index", raw(launcher).ProstheticSwappableIndex, -1)
+    eq("still the coil look", look(launcher), true)
+    raw(battery(arm)).Condition = 0
+    think()
+    eq("the battery empty: the launcher in the hand goes plain", look(launcher), false)
+    raw(battery(arm)).Condition = 100
+    think()
+    eq("charged: the coil look again", look(launcher), true)
+end)
+
+test("launcher look: another arm's launcher is unaffected", function()
+    local _, _, launcher, gun = launcher_world()
+    local other = new_arm("diverarmprosthetic", "O", 1)
+    local theirs = add_launcher(other)
+    place(new_crate(), other, 1)
+    fire("roundStart")
+    check("a coil-rifle in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 3))
+    eq("this arm's launcher: the coil look", look(launcher), true)
+    eq("the other arm's: plain", look(theirs), false)
+    eq("never written", ops_matching("set O.launcher."), 0)
+end)
+
+test("launcher look: worked out again at round start and load, plain at round end and save, a new launcher too",
+    function()
+    local _, arm, launcher, gun = launcher_world()
+    check("a coil-rifle in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 3))
+    fire("roundEnd")
+    eq("round end: plain", look(launcher), false)
+    fire("roundStart")
+    eq("round start: the coil look again", look(launcher), true)
+    patches("Barotrauma.CampaignMode.HandleSaveAndQuit", "Before")[1]({ Name = "CampaignMode" }, {})
+    eq("Save & Quit: plain", look(launcher), false)
+    -- a stale flag (nothing powers it) is put right at round start
+    check("out", put(new_crate(), raw(gun).OwnInventory.slots[3], 1))
+    raw(launcher).holdable.SwingWhenUsing = true
+    fire("roundStart")
+    eq("round start: a stale coil look goes", look(launcher), false)
+    -- a launcher created into the arm later (the upgrade step) takes the look at the next think
+    check("a coil-rifle in again", put(gun, new_harpoon("harpooncoilrifle", "C2", 2), 3))
+    local new = new_launcher("new")
+    raw(arm).OwnInventory.Capacity = raw(arm).OwnInventory.Capacity + 1
+    place(arm, new, raw(arm).OwnInventory.Capacity)
+    fire("item.created", new)
+    eq("nothing before the think", look(new), false)
+    think()
+    eq("the coil look after it", look(new), true)
+    -- at load during a round, with the launcher in the hand
+    install_stubs()
+    local player = new_character()
+    arm = new_arm("diverarmprosthetic", "L", 1)
+    launcher = add_launcher(arm)
+    wear(player, arm, "Left")
+    place(tool(arm, "diverarm_harpoongun"), new_harpoon("harpooncoilrifle", "C", 2), 3)
+    client_draw(player, arm, "diverarm_flarelauncher")
+    load_quality()
+    eq("load: the coil look on the launcher in the hand", look(launcher), true)
+end)
+
+test("launcher look: a module failure puts every launcher back to plain", function()
+    local Q, _, launcher, gun = launcher_world()
+    check("a coil-rifle in", put(gun, new_harpoon("harpooncoilrifle", "C", 2), 3))
+    eq("the coil look", look(launcher), true)
+    Q.fail("test")
+    eq("off: plain", look(launcher), false)
+    stats_are("the gun's own values too", gun, GUN_DEFAULTS)
+end)
+
+test("launcher guard: loaded, the arm is not sold or deconstructed, in the arm or in the hand; empty it is", function()
+    for _, in_hand in ipairs({ false, true }) do
+        local where = in_hand and "in the hand: " or "in the arm: "
+        install_stubs()
+        local player = new_character()
+        local arm = new_arm("diverarmprosthetic", "D", 1)
+        local launcher = add_launcher(arm)
+        wear(player, arm, "Left")
+        load_quality()
+        if in_hand then client_draw(player, arm, "diverarm_flarelauncher") end
+        eq(where .. "empty: the arm sells", sellable(arm), true)
+        eq(where .. "empty: the arm goes into a deconstructor", can_put(new_deconstructor(), arm, 1), true)
+        local flare = new_flare()
+        check(where .. "a flare loaded", put(launcher, flare, 2))
+        eq(where .. "loaded: the arm is not sold", sellable(arm), false)
+        eq(where .. "loaded: nor the launcher", sellable(launcher), false)
+        eq(where .. "loaded: nor the flare inside", sellable(flare), false)
+        eq(where .. "loaded: the arm is not deconstructed", put_in(new_deconstructor(), arm), false)
+        check(where .. "the flare taken out", put(new_crate(), flare, 1))
+        eq(where .. "the flare out sells", sellable(flare), true)
+        eq(where .. "emptied: the arm sells again", sellable(arm), true)
+        eq(where .. "emptied: the launcher too", sellable(launcher), true)
+    end
+end)
+
+test("launcher guard: the stored-gun guard is unchanged beside it, and both stay on when the module fails", function()
+    install_stubs()
+    world.patch_fails = "Barotrauma.Items.Components.ItemContainer.OnItemContained"
+    local crate = new_crate()
+    local arm = new_arm("diverarmprosthetic", "D", 1)
+    local launcher = add_launcher(arm)
+    place(crate, arm, 1)
+    local flare = new_flare()
+    place(launcher, flare, 1) -- loaded in an earlier session
+    local Q = load_quality()
+    eq("off", Q.enabled, false)
+    eq("the arm is not sold", sellable(arm), false)
+    eq("the flare is not sold", sellable(flare), false)
+    eq("the arm is not deconstructed", put_in(new_deconstructor(), arm), false)
+    eq("no gun stored: not held", Q.arm_holds_gun(arm), false)
+    eq("the flares are", Q.arm_holds_flares(arm), true)
+    -- a later failure: still on
+    local Q2, arm2, launcher2 = launcher_world()
+    check("a flare loaded", put(launcher2, new_flare(), 1))
+    Q2.fail("test")
+    eq("off later: the arm is not sold", sellable(arm2), false)
+    eq("off later: not deconstructed", put_in(new_deconstructor(), arm2), false)
+end)
+
+test("launcher guard: a check that raises on the launcher refuses", function()
+    local Q, arm, launcher = launcher_world()
+    raw(launcher).OwnInventory = setmetatable({}, { __index = function() error("broken launcher") end })
+    eq("the sale refused", sellable(arm), false)
+    eq("off", Q.enabled, false)
+    eq("the deconstructor put refused", put_in(new_deconstructor(), arm), false)
+end)
+
 -- The console command ---------------------------------------------------------------------------------
 
 -- A world with a Diver's Arm of quality 0 on the left of "Test Diver" (the controlled character) and a Security

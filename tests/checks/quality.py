@@ -20,7 +20,11 @@ LuaCs, ``Lua/quality.lua`` hands each arm's level to its tools:
   ``holdtrigger="true"`` on ``targetitemcomponent="RangedWeapon"``: the gun's own sprite
   (its texture and source rectangle) tinted ``OVERLAY_COLOR``, and the slats
   (``SLAT_RECT``) cut from the installed coil-rifle's own sprite on its texture; both
-  drawn just in front of the gun's sprite (depth lower, by at most ``DEPTH_STEP``).
+  drawn just in front of the gun's sprite (depth lower, by at most ``DEPTH_STEP``);
+* the flare launcher (``LAUNCHER_ID``) wears that look: its Sprite's texture and source
+  rectangle are the gun's, and its two DecorativeSprites equal the gun's but for their one
+  Conditional, ``LAUNCHER_LOOK_CONDITION`` (its Holdable's SwingWhenUsing, set by
+  Lua/quality.lua; the Holdable has no ``swingamount``, so the flag moves nothing).
 
 ``undo_quality`` and ``undo_gun_slot`` give the drift checks the element as it was
 before this change.
@@ -80,6 +84,10 @@ SLAT_RECT = [267, 389, 25, 10]
 # sprite's; within this step it stays in front of the gun and behind anything else.
 DEPTH_STEP = 1e-6
 LOOK_CONDITION = {"holdtrigger": "true", "targetitemcomponent": "rangedweapon"}
+# The flare launcher wears the gun's look; with no RangedWeapon, its DecorativeSprites test
+# its Holdable's SwingWhenUsing, which Lua/quality.lua sets with the gun's coil values.
+LAUNCHER_ID = "diverarm_flarelauncher"
+LAUNCHER_LOOK_CONDITION = {"swingwhenusing": "true", "targetitemcomponent": "holdable"}
 
 # (mod-relative file name, element, is an <Override>) by lower-case identifier.
 Defined = Mapping[str, tuple[str, ET.Element, bool]]
@@ -281,6 +289,44 @@ def check_gun_look(
         yield f"{label}: the slats are not inside the {COIL_ID}'s sprite {rect}"
 
 
+def lowered(element: ET.Element) -> dict[str, str]:
+    """Return the element's attributes with lower-case names."""
+    return {key.lower(): value for key, value in element.attrib.items()}
+
+
+def check_launcher_look(launcher: ET.Element, gun: ET.Element, label: str) -> Iterator[str]:
+    """Yield problems unless the launcher wears the gun's sprite and coil-rifle look."""
+    sprites, gun_sprites = children(launcher, "Sprite"), children(gun, "Sprite")
+    if len(sprites) != 1 or len(gun_sprites) != 1 or any(
+        attr(sprites[0], name) != attr(gun_sprites[0], name) for name in ("texture", "sourcerect")
+    ):
+        yield f"{label}: its Sprite is not the {GUN_ID}'s"
+    decoratives, gun_decoratives = (
+        children(launcher, "DecorativeSprite"), children(gun, "DecorativeSprite")
+    )
+    if len(decoratives) != len(gun_decoratives) or len(decoratives) != 2:
+        yield (
+            f"{label}: want the {GUN_ID}'s two DecorativeSprites (the coil-rifle look), "
+            f"found {len(decoratives)}"
+        )
+        return
+    for mine, theirs in zip(decoratives, gun_decoratives):
+        if lowered(mine) != lowered(theirs):
+            yield f"{label}: a DecorativeSprite differs from the {GUN_ID}'s"
+        conditionals = children(mine, "Conditional")
+        if len(conditionals) != 1 or {
+            key: value.lower() for key, value in lowered(conditionals[0]).items()
+        } != LAUNCHER_LOOK_CONDITION:
+            yield (
+                f"{label}: each DecorativeSprite wants one Conditional "
+                'SwingWhenUsing="true" targetitemcomponent="Holdable"'
+            )
+    holdables = children(launcher, "Holdable")
+    swing = attr(holdables[0], "swingamount") if len(holdables) == 1 else None
+    if len(holdables) != 1 or swing not in (None, "0,0"):
+        yield f"{label}: the Holdable swings (swingamount {swing}); SwingWhenUsing must move nothing"
+
+
 def check_quality(ids: Iterable[str], defined: Defined, index: GameIndex) -> Iterator[str]:
     """Yield the quality problems of the given mod items (arms and tools) that exist."""
     for identifier in ids:
@@ -300,6 +346,8 @@ def check_quality(ids: Iterable[str], defined: Defined, index: GameIndex) -> Ite
             gun = defined[identifier][1]
             yield from check_gun_slot(gun, merged, label)
             yield from check_gun_look(gun, merged, index, label)
+        if identifier == LAUNCHER_ID and GUN_ID in defined:
+            yield from check_launcher_look(defined[identifier][1], defined[GUN_ID][1], label)
 
 
 def undo_quality(item: ET.Element, original: ET.Element) -> None:

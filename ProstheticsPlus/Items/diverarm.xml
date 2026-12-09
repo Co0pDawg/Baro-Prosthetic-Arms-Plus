@@ -319,22 +319,45 @@
     for each of them (vanilla flare, alien flare, glow stick: maxstacksizecharacterinventory 8; EK's: maxstacksize 8),
     and the slot's own maxstacksize 8 says so. A flare goes in by drag onto the held launcher, as a spear onto the
     harpoon gun; auto hand never stows the launcher for an item that fits in it (Lua/autohand.lua). The loaded flares
-    are hidden (HideItems) and stay in the launcher while it is in the arm.
+    stay in the launcher while it is in the arm.
+    The loaded flare shows: the container draws its items (hideitems="false"), as the harpoon gun draws its spears
+    (weapons.xml harpoongun), each with its own sprite and colour, in the barrel with its front out of the muzzle.
+    Every item sits at the one itempos (no iteminterval: a container item position is ItemPos plus ItemInterval
+    times the slot index, ItemContainer.cs GetContainedPosition and client DrawContainedItems), so a stack draws as
+    one item. itemsuseinventoryplacement gives each item its slot's depth from containedspritedepths: the first
+    slot's (0.551) in front of the second's (0.552), both behind the launcher (0.55, client ItemContainer.cs
+    DrawContainedItems: the item's depth plus the difference over 10000), so the item in front is the one
+    Lua/flare.lua fires next (the first slot's stack, then the second's). itempos 80,4 is in sprite pixels from the
+    sprite centre, y up, times the launcher's scale 0.5: 40 px forward, 2 px up, the bore of the 182 px gun sprite,
+    so a vanilla flare (27 px drawn) sticks out about 9 px. The EK chemlights and electro flare are upright sprites;
+    their Containable turns them 90 degrees along the barrel (a Containable's rotation, RelatedItem.cs). A drawn
+    item turns with the launcher's body and flips with it (rootBody.Dir, client ItemContainer.cs); the launcher in
+    the arm has its body disabled (Inventory.PutItem) and draws nothing (client ItemContainer.Draw). A flare lit
+    before it was loaded keeps its light on (a container that draws its items shows their light,
+    LightComponent.IsVisibleInInventory); the launcher lights a flare only as it fires it.
     Firing is Lua (Lua/flare.lua, single player and a server process): the launcher is shootable (isshootable, so the
     shoot key reaches it, Character.cs:2753-2757) and needs the aim key held (requireaimtouse, Item.cs:3732); its
     Holdable is not attachable, so its own Use does nothing (Holdable.cs:1353). The script times the shoot key while
     the launcher is out and aimed and, on release, takes one flare from the loaded stacks, drops it at the launcher,
     lights it and launches it along the aim: a tap lobs it a little in front, a hold of up to one second sends it as
     far as a 40 mm grenade. Without LuaCs the launcher loads and unloads and fires nothing.
-    Look: the DLC Harpoon Gun Arm's gun sprite (the arm's own harpoon gun, mode 1) in a warm orange tint, held the
-    same way (handle -45,0, holdpos 80,-55, aimpos 80,-20 at the harpoon gun's scale 0.5), so it is mounted on the
-    forearm where the harpoon gun is and tells apart from it by colour; its InventoryIcon is the vanilla flare's, so
-    the hand slot and the tool wheel show a flare. The arm light's beam (Items/armlight.xml) as on the harpoon gun.
+    Look: the arm's harpoon gun as it looks now, so it reads as that gun shooting a flare: the DLC Harpoon Gun Arm's
+    gun sprite (the arm's own harpoon gun, mode 1), untinted, held the same way (handle -45,0, holdpos 80,-55,
+    aimpos 80,-20 at the harpoon gun's scale 0.5), so it is mounted on the forearm where the harpoon gun is; its
+    InventoryIcon is the vanilla flare's, so the hand slot and the tool wheel show a flare. The arm light's beam
+    (Items/armlight.xml) as on the harpoon gun.
+    The coil-rifle look: the harpoon gun's two DecorativeSprites (below it), shown while the same arm's harpoon gun
+    shows them (a coil-rifle stored and the arm's battery charged). The launcher has no RangedWeapon, so they test
+    its Holdable's SwingWhenUsing, which Lua/quality.lua sets with the gun's coil values, on every process that runs
+    it: a property read only for a swing, and the launcher has no swingamount (Holdable.cs UpdateSwingPos), not
+    saved (IsPropertySaveable.No) and never sent, so it loads false and is worked out again. Without LuaCs, or with
+    arm quality off, the plain look. The loaded flare is outside the gun's outline, so it shows the same in both.
     The house Remove effect (delay="1"): a launcher that leaves every inventory removes itself, and the flares loaded
-    in it with it, as the harpoon gun's spears; deconstructing or selling the arm removes the launcher and its flares
-    (README.md: empty it first). No Quality component: the launcher has no stats a level could change.
+    in it with it, as the harpoon gun's spears. With LuaCs an arm whose launcher holds flares is not sold or put in a
+    deconstructor (Lua/quality.lua); without it, selling or deconstructing the arm removes the launcher and its
+    flares (README.md: empty it first). No Quality component: the launcher has no stats a level could change.
   -->
-  <Item identifier="diverarm_flarelauncher" category="Equipment" tags="smallitem" hideinmenus="true" scale="0.5" isshootable="true" requireaimtouse="true" impactsoundtag="impact_metal_light" SpriteColor="255,180,120,255">
+  <Item identifier="diverarm_flarelauncher" category="Equipment" tags="smallitem" hideinmenus="true" scale="0.5" isshootable="true" requireaimtouse="true" impactsoundtag="impact_metal_light">
     <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="640,0,64,64" origin="0.5,0.5" />
     <Sprite name="Diver's Arm Flare Launcher" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="64,360,182,27" origin="0.5,0.5" depth="0.55"/>
     <Body width="180" height="20" density="15" />
@@ -344,9 +367,18 @@
         <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
       </LightComponent>
     </Holdable>
-    <ItemContainer capacity="2" maxstacksize="8" hideitems="true" drawinventory="true" containedstateindicatorstyle="bullet">
-      <Containable items="flare,alienflare,glowstick,ek_chemlight,ekutility_electroflare" />
+    <!-- the loaded flare at the muzzle: one place for every item, the first slot's in front -->
+    <ItemContainer capacity="2" maxstacksize="8" hideitems="false" itempos="80,4" itemsuseinventoryplacement="true" containedspritedepths="0.551,0.552" drawinventory="true" containedstateindicatorstyle="bullet">
+      <Containable items="flare,alienflare,glowstick" />
+      <Containable items="ek_chemlight,ekutility_electroflare" rotation="90" />
     </ItemContainer>
+    <!-- the coil-rifle look, the harpoon gun's own, shown while Lua/quality.lua sets SwingWhenUsing -->
+    <DecorativeSprite texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="64,360,182,27" origin="0.5,0.5" depth="0.5499997" color="0.42,0.42,0.46,1.0">
+      <Conditional SwingWhenUsing="true" targetitemcomponent="Holdable" />
+    </DecorativeSprite>
+    <DecorativeSprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="267,389,25,10" origin="0.5,0.5" offset="5,1" depth="0.5499994">
+      <Conditional SwingWhenUsing="true" targetitemcomponent="Holdable" />
+    </DecorativeSprite>
     <ItemComponent>
       <StatusEffect type="OnNotContained" targettype="This" delay="1">
         <Remove />
