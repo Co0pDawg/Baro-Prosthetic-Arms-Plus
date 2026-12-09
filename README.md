@@ -239,6 +239,7 @@ Firing needs LuaCs (in multiplayer on the server). Read from the game's code; no
 Needs LuaCs (in multiplayer on the server and on every player's game). Read from the game's code; not run in game yet.
 
 - **What it takes:** one vanilla **Harpoon Gun** or **Harpoon Coil-Rifle**, the real item (no other mod's variant of them). Nothing else goes in, and without LuaCs it takes nothing: the slot lists both guns and also excludes both, and only the mod's Lua lifts the exclusion while it runs. The spear slots work the same with or without LuaCs.
+- **Empty slot:** it shows a faint Harpoon Gun as its hint, as the spear and flashlight slots show theirs.
 - **Load and unload:** with the harpoon gun mode out, open the held gun's slots (as you load spears) and drag the gun into its slot; drag it out to take it back. The stored gun is not changed in any way.
 - **Nothing stored:** the arm's gun has the arm's [quality](#quality) and its own firing values.
 - **A Harpoon Gun stored:** the arm's gun takes the stored gun's quality level; its firing stays its own.

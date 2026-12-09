@@ -224,6 +224,15 @@ class GunSlotTest(unittest.TestCase):
 
         assert has(gun_problems(gone), "no gun slot")
 
+    def test_slot_icon(self) -> None:
+        """The empty gun slot shows a hint icon."""
+        def bare(gun: ET.Element) -> None:
+            for slot in gun.iter("SubContainer"):
+                for icon in slot.findall("SlotIcon"):
+                    slot.remove(icon)
+
+        assert has(gun_problems(bare), "wants one SlotIcon")
+
 
 class GunLookTest(unittest.TestCase):
     """The coil-rifle look: overlay and slats, shown by HoldTrigger only."""

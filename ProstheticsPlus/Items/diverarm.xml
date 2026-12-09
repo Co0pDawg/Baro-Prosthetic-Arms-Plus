@@ -237,6 +237,8 @@
       <!-- the gun slot: closed until Lua/quality.lua lifts the exclusion -->
       <SubContainer capacity="1" maxstacksize="1">
         <Containable items="harpoongun,harpooncoilrifle" excludeditems="harpoongun,harpooncoilrifle" allowvariants="false" hide="true" />
+        <!-- the empty slot shows the Harpoon Gun, drawn to fit and in the game's slot-icon tint (client Inventory.cs:1978-1979, ItemContainer.cs:140-147) -->
+        <SlotIcon texture="Content/Items/Weapons/weapons_new.png" sourcerect="0,203,181,39" origin="0.5,0.5" />
       </SubContainer>
     </ItemContainer>
     <!-- the coil-rifle look, shown while HoldTrigger is true (a coil-rifle is stored, the arm's battery has charge and LuaCs runs) -->

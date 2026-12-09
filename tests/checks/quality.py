@@ -242,6 +242,9 @@ def check_gun_slot(gun: ET.Element, merged: ET.Element, label: str) -> Iterator[
         yield f'{label}: the gun slot wants allowvariants="false" (no other mod\'s variant)'
     if not is_true(attr(containable, "hide")):
         yield f'{label}: the gun slot wants hide="true", as the spears are hidden'
+    icons = children(slot, "SlotIcon")
+    if len(icons) != 1 or not attr(icons[0], "texture") or not attr(icons[0], "sourcerect"):
+        yield f"{label}: the gun slot wants one SlotIcon (the empty slot's hint), with a texture and sourcerect"
 
 
 def check_gun_look(
