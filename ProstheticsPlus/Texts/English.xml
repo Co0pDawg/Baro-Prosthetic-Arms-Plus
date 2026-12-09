@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<infotexts language="English" nowhitespace="false" translatedname="English">
+  <entityname.utilityarm_plasmacutter>Utility Arm (Plasma Cutter)</entityname.utilityarm_plasmacutter>
+  <entitydescription.utilityarm_plasmacutter>The built-in plasma cutter of a utility arm prosthetic.</entitydescription.utilityarm_plasmacutter>
+  <entityname.utilityarm_crowbar>Utility Arm (Crowbar)</entityname.utilityarm_crowbar>
+  <entitydescription.utilityarm_crowbar>The built-in crowbar of a utility arm prosthetic.</entitydescription.utilityarm_crowbar>
+  <armwheel.utilityarmprosthetic.mode1>Screwdriver</armwheel.utilityarmprosthetic.mode1>
+  <armwheel.utilityarmprosthetic.mode2>Wrench</armwheel.utilityarmprosthetic.mode2>
+  <armwheel.utilityarmprosthetic.mode3>Welding Tool</armwheel.utilityarmprosthetic.mode3>
+  <armwheel.utilityarmprosthetic.mode4>Plasma Cutter</armwheel.utilityarmprosthetic.mode4>
+  <armwheel.utilityarmprosthetic.mode5>Crowbar</armwheel.utilityarmprosthetic.mode5>
+  <armwheel.utilityarmprosthetic.mode6>Flashlight</armwheel.utilityarmprosthetic.mode6>
+  <armwheel.utilityarmprosthetic_damaged.mode1>Screwdriver</armwheel.utilityarmprosthetic_damaged.mode1>
+  <armwheel.utilityarmprosthetic_damaged.mode2>Wrench</armwheel.utilityarmprosthetic_damaged.mode2>
+  <armwheel.utilityarmprosthetic_damaged.mode3>Welding Tool</armwheel.utilityarmprosthetic_damaged.mode3>
+  <armwheel.utilityarmprosthetic_damaged.mode4>Plasma Cutter</armwheel.utilityarmprosthetic_damaged.mode4>
+  <armwheel.utilityarmprosthetic_damaged.mode5>Crowbar</armwheel.utilityarmprosthetic_damaged.mode5>
+  <armwheel.utilityarmprosthetic_damaged.mode6>Flashlight</armwheel.utilityarmprosthetic_damaged.mode6>
+  <entityname.medicarmprosthetic>Medic Arm Prosthetic</entityname.medicarmprosthetic>
+  <entitydescription.medicarmprosthetic>An arm prosthetic with a built in bone saw, syringe gun, medicine pouch and flashlight.</entitydescription.medicarmprosthetic>
+  <entityname.medicarmprosthetic_advanced>Advanced Medic Arm Prosthetic</entityname.medicarmprosthetic_advanced>
+  <entitydescription.medicarmprosthetic_advanced>An arm prosthetic with a built in bone saw, advanced syringe gun, medicine pouch and flashlight, and a health scanner that works whenever the arm is worn.</entitydescription.medicarmprosthetic_advanced>
+  <entityname.medicarm_bonesaw>Medic Arm (Bone Saw)</entityname.medicarm_bonesaw>
+  <entitydescription.medicarm_bonesaw>The built-in bone saw of a medic arm prosthetic.</entitydescription.medicarm_bonesaw>
+  <entityname.medicarm_syringegun>Medic Arm (Syringe Gun)</entityname.medicarm_syringegun>
+  <entitydescription.medicarm_syringegun>The built-in syringe gun of a medic arm prosthetic. Load it with syringes.</entitydescription.medicarm_syringegun>
+  <entityname.medicarm_advancedsyringegun>Medic Arm (Advanced Syringe Gun)</entityname.medicarm_advancedsyringegun>
+  <entitydescription.medicarm_advancedsyringegun>The built-in advanced syringe gun of an advanced medic arm prosthetic. Holds two stacks of syringes.</entitydescription.medicarm_advancedsyringegun>
+  <entityname.medicarm_pouch>Medic Arm (Medicine Pouch)</entityname.medicarm_pouch>
+  <entitydescription.medicarm_pouch>The built-in medicine pouch of a medic arm prosthetic. Holds one stack of medicine.</entitydescription.medicarm_pouch>
+  <armwheel.medicarmprosthetic.mode1>Bone Saw</armwheel.medicarmprosthetic.mode1>
+  <armwheel.medicarmprosthetic.mode2>Syringe Gun</armwheel.medicarmprosthetic.mode2>
+  <armwheel.medicarmprosthetic.mode3>Medicine Pouch</armwheel.medicarmprosthetic.mode3>
+  <armwheel.medicarmprosthetic_advanced.mode1>Bone Saw</armwheel.medicarmprosthetic_advanced.mode1>
+  <armwheel.medicarmprosthetic_advanced.mode2>Advanced Syringe Gun</armwheel.medicarmprosthetic_advanced.mode2>
+  <armwheel.medicarmprosthetic_advanced.mode3>Medicine Pouch</armwheel.medicarmprosthetic_advanced.mode3>
+  <entityname.diverarmprosthetic>Diver's Arm Prosthetic</entityname.diverarmprosthetic>
+  <entitydescription.diverarmprosthetic>A harpoon gun arm rebuilt with a working hand, a built in harpoon gun, diving knife, handheld sonar, flashlight and flare launcher.</entitydescription.diverarmprosthetic>
+  <entityname.diverarm_harpoongun>Diver's Arm (Harpoon Gun)</entityname.diverarm_harpoongun>
+  <entitydescription.diverarm_harpoongun>The built-in harpoon gun of a diver's arm prosthetic. Load it with spears.</entitydescription.diverarm_harpoongun>
+  <entityname.diverarm_knife>Diver's Arm (Diving Knife)</entityname.diverarm_knife>
+  <entitydescription.diverarm_knife>The built-in diving knife of a diver's arm prosthetic.</entitydescription.diverarm_knife>
+  <entityname.diverarm_sonar>Diver's Arm (Sonar)</entityname.diverarm_sonar>
+  <entitydescription.diverarm_sonar>The built-in handheld sonar of a diver's arm prosthetic. Runs on a battery cell.</entitydescription.diverarm_sonar>
+  <armwheel.diverarmprosthetic.mode1>Harpoon Gun</armwheel.diverarmprosthetic.mode1>
+  <armwheel.diverarmprosthetic.mode2>Diving Knife</armwheel.diverarmprosthetic.mode2>
+  <armwheel.diverarmprosthetic.mode3>Sonar</armwheel.diverarmprosthetic.mode3>
+  <armwheel.medicarmprosthetic.mode4>Flashlight</armwheel.medicarmprosthetic.mode4>
+  <armwheel.medicarmprosthetic_advanced.mode4>Flashlight</armwheel.medicarmprosthetic_advanced.mode4>
+  <armwheel.diverarmprosthetic.mode4>Flashlight</armwheel.diverarmprosthetic.mode4>
+  <entityname.diverarm_flarelauncher>Diver's Arm (Flare Launcher)</entityname.diverarm_flarelauncher>
+  <entitydescription.diverarm_flarelauncher>The built-in flare launcher of a diver's arm prosthetic. Load it with up to two stacks of flares or glow sticks; aim and tap fire for a short lob, or hold fire up to a second to launch it far.</entitydescription.diverarm_flarelauncher>
+  <armwheel.diverarmprosthetic.mode5>Flare Launcher</armwheel.diverarmprosthetic.mode5>
+  <entityname.armflashlight>Arm Flashlight</entityname.armflashlight>
+  <entitydescription.armflashlight>The built-in flashlight of a prosthetic arm. Holds a battery cell, which also powers the lights on the arm's other tools.</entitydescription.armflashlight>
+  <entityname.securityarmprosthetic>Security Arm Prosthetic</entityname.securityarmprosthetic>
+  <entitydescription.securityarmprosthetic>An arm prosthetic with a built in stun baton and flashlight, and a mount for one one-handed weapon, which becomes another mode of the arm.</entitydescription.securityarmprosthetic>
+  <entityname.securityarm_stunbaton>Security Arm (Stun Baton)</entityname.securityarm_stunbaton>
+  <entitydescription.securityarm_stunbaton>The built-in stun baton of a security arm prosthetic. Runs on a battery cell.</entitydescription.securityarm_stunbaton>
+  <armwheel.securityarmprosthetic.mode1>Stun Baton</armwheel.securityarmprosthetic.mode1>
+  <armwheel.securityarmprosthetic.mode2>Flashlight</armwheel.securityarmprosthetic.mode2>
+  <prostheticsplus.light.nobattery>no battery</prostheticsplus.light.nobattery>
+  <entityname.thermallighteyes>Ocular Thermal Illuminators</entityname.thermallighteyes>
+  <entitydescription.thermallighteyes>Eye prosthetics with thermal vision and a built in flashlight: hold the aim key to light the beam. Made from flashlight eyes and thermal eyes.</entitydescription.thermallighteyes>
+  <entityname.medicscannereyes>Ocular Medical Scanners</entityname.medicscannereyes>
+  <entitydescription.medicscannereyes>Eye prosthetics with a built in health scanner: shows the health of nearby characters while worn, leaving the head slot free.</entitydescription.medicscannereyes>
+  <entityname.chestimplant_bodyarmor>Subdermal Body Armor</entityname.chestimplant_bodyarmor>
+  <entitydescription.chestimplant_bodyarmor>Body armor plating set under the skin, with two thirds of a body armor's protection. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_bodyarmor>
+  <entityname.chestimplant_bodyarmordescendant>Subdermal Descendant Armor</entityname.chestimplant_bodyarmordescendant>
+  <entitydescription.chestimplant_bodyarmordescendant>Descendant armor plating set under the skin, with two thirds of a Descendant body armor's protection. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_bodyarmordescendant>
+  <entityname.chestimplant_safetyharness>Integrated Safety Harness</entityname.chestimplant_safetyharness>
+  <entitydescription.chestimplant_safetyharness>A safety harness built into the body, with two thirds of a safety harness's protection and flow resistance. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_safetyharness>
+  <entityname.scooterleg_descendant>Cybernetic Descendant Scooter Leg</entityname.scooterleg_descendant>
+  <entitydescription.scooterleg_descendant>A Descendant leg prosthetic with an underwater scooter motor attached. Walks and swims faster while it holds a charged battery cell.</entitydescription.scooterleg_descendant>
+  <!-- The DLC's arm description names three tools; this lists all six (DLC Content/Texts/English/EnglishDLCFinal.xml). -->
+  <Override>
+    <entitydescription.utilityarmprosthetic>An arm prosthetic with a built in wrench, screwdriver, welding tool, plasma cutter, crowbar and flashlight.</entitydescription.utilityarmprosthetic>
+  </Override>
+</infotexts>

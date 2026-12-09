@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Items>
+  <!--
+    Ocular Thermal Illuminators. A new item (no override) that does what the Home & Harbor DLC's flashlight eyes and
+    thermal eyes do together (DLC Content/Items/Prosthetics/Prosthetics.xml): from flashlighteyes (:155-202) its
+    item Sprite (:178), InventoryIcon (:177), Body (:179), Wearable with AllowUseWhenWorn and the face sprite
+    (:180-189), Holdable with the OnSecondaryUse Voltage effect and both LightComponents (:190-200) and AiTarget
+    (:201); from thermaleyes (:204-231) its StatusHUD (:230). Holding the aim key (RMB) lights the beam
+    (Character.cs runs a worn AllowUseWhenWorn item's secondary use); the StatusHUD draws the thermal view while it
+    is worn. The two parts are independent components; that they work together is read from the source, not seen
+    in game. tests/check_xml.py pins every copied part against the installed DLC eyes.
+    The DLC sprite's bare texture="EyeAugments.png" resolves against the item file's own folder
+    (Wearable.cs ParseSpritePath), so here it is the DLC path in full.
+    Tinted amber 255,210,160,255 so it tells apart from the DLC eyes and the other items of this package.
+    Fabricate: at the descendant fabricator, 10 s, mechanical 25, as flashlighteyes (:168-172), from one
+    flashlight eyes and one thermal eyes, by identifier, at full condition (ItemPrefab.cs:322-323). No
+    requiresrecipe: flashlighteyes' recipe is unlocked by the DLC; nothing would unlock this one, so it could never
+    be made. Deconstruct: the two eyes' outputs together (:173-176 and :214-218), 20 s as the thermal eyes.
+    Price: the two base prices summed (250 + 800), sold="false" and no store entry; no PreferredContainer spawns it.
+  -->
+  <Item identifier="thermallighteyes" category="Equipment" Tags="smallitem,tool,provocative,prosthetic" cargocontaineridentifier="metalcrate" Scale="0.5" impactsoundtag="impact_soft" InventoryIconColor="255,210,160,255" SpriteColor="255,210,160,255">
+    <PreferredContainer primary="medcab" secondary="medcontainer,engcab,outpostcrewcabinet" />
+    <Price baseprice="1050" sold="false"/>
+    <Fabricate suitablefabricators="descendantfabricator" requiredtime="10">
+      <RequiredSkill identifier="mechanical" level="25" />
+      <RequiredItem identifier="flashlighteyes" />
+      <RequiredItem identifier="thermaleyes" />
+    </Fabricate>
+    <Deconstruct time="20">
+      <Item identifier="aluminium" />
+      <Item identifier="lightcomponent" />
+      <Item identifier="copper" />
+      <Item identifier="plastic" amount="2" />
+      <Item identifier="fulgurium" />
+    </Deconstruct>
+    <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="5,0" />
+    <Sprite name="Basic Flashlight Eye Prosthetic" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="480,32,26,17" depth="0.6" origin="0.5,0.5" scale="0.4"/>
+    <Body width="48" height="15" density="15" />
+    <Wearable limbtype="Head" slots="Any,HealthInterface" msg="ItemMsgPickUpSelect" displaycontainedstatus="true" AllowUseWhenWorn="true">
+      <sprite name="Basic Flashlight Eye Prosthetic" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/EyeAugments.png" limb="Head" hidelimb="false" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.5" hideotherwearables="false" sourcerect="0,0,128,128" origin="0.5,0.5">
+        <!-- decorative light on the character's face -->
+        <LightComponent range="2.0" lightcolor="255,100,100,255" allowingameediting="false">
+          <LightTexture texture="Content/Lights/light.png" origin="-0.8,0.5" size="1.0,1.0" />
+          <IsActive targetcontaineditem="true" condition="gt 1.0" />
+        </LightComponent>
+      </sprite>
+      <Sound file="Content/Sounds/Damage/Gore8.ogg" range="500" type="OnEquippedAsProsthetic" />
+    </Wearable>
+    <Holdable slots="Any,HealthInterface" holdpos="30,-50" aimpos="60,0" handle1="-20,0" msg="ItemMsgPickUpSelect">
+      <!-- power up the light components when holding RMB -->
+      <StatusEffect type="OnSecondaryUse" targettype="This" Voltage="1.0" setvalue="true" />
+      <LightComponent LightColor="255,100,100,255" directional="true" Flicker="0.02" range="800" powerconsumption="1" IsOn="true">
+        <LightTexture texture="Content/Lights/lightcone.png" origin="0.008, 0.5" size="1.0,1.0" />
+      </LightComponent>
+      <LightComponent LightColor="255,100,100,255" directional="true" range="800" powerconsumption="1" IsOn="true" flicker="0.8" flickerspeed="1.0" pulsefrequency="0.1" pulseamount="0.5">
+        <LightTexture texture="Content/Lights/light.png" origin="0.008, 0.5" size="1.0,1.0" />
+      </LightComponent>
+    </Holdable>
+    <AiTarget sightrange="3000" />
+    <StatusHUD drawhudwhenequipped="true" overlaycolor="176,0,0,120" range="3000" thermalgoggles="true" showdeadcharacters="false" showtexts="false" />
+  </Item>
+
+  <!--
+    Ocular Medical Scanners. A new item (no override): the DLC thermal eyes (DLC Prosthetics.xml:204-231) with the
+    vanilla health scanner's display in place of the thermal view. From thermaleyes: its item Sprite (:220),
+    InventoryIcon (:219), Body (:221) and Wearable (:222-229, no AllowUseWhenWorn, with its face sprite and the
+    sprite's decorative face glow); no Holdable and no other light. From the health scanner
+    (Content/Items/Jobgear/Medic/medic_gear.xml:30): <StatusHUD drawhudwhenequipped="true"/>, the health texts over
+    characters while it is worn, in the eye slot, so the head slot stays free. No thermal view.
+    Tinted pale green 175,230,190,255 so it tells apart from the DLC eyes and the other items of this package.
+    Root attributes as the thermal eyes', except category Equipment,Medical and no provocative tag: it has no
+    AiTarget, so the tag would do nothing, and the vanilla health scanner does not have it.
+    Fabricate: at the medical fabricator or the Descendant fabricator (where the DLC's eyes are made, and where
+    the owner looked for it), 20 s, medical 40, from one health scanner, one FPGA circuit and two
+    plastic (the health scanner at full condition, ItemPrefab.cs:322-323), no requiresrecipe.
+    Deconstruct: one FPGA circuit and one plastic, 20 s as the thermal eyes. Price: the health scanner's base
+    price plus 100, sold="false" and no store entry; no PreferredContainer spawns it.
+  -->
+  <Item identifier="medicscannereyes" category="Equipment,Medical" Tags="smallitem,tool,prosthetic" cargocontaineridentifier="metalcrate" Scale="0.5" impactsoundtag="impact_soft" InventoryIconColor="175,230,190,255" SpriteColor="175,230,190,255">
+    <PreferredContainer primary="medcab" secondary="medcontainer,engcab,outpostcrewcabinet" />
+    <Price baseprice="250" sold="false"/>
+    <Fabricate suitablefabricators="medicalfabricator,descendantfabricator" requiredtime="20">
+      <RequiredSkill identifier="medical" level="40" />
+      <RequiredItem identifier="healthscanner" />
+      <RequiredItem identifier="fpgacircuit" />
+      <RequiredItem identifier="plastic" amount="2" />
+    </Fabricate>
+    <Deconstruct time="20">
+      <Item identifier="fpgacircuit" />
+      <Item identifier="plastic" />
+    </Deconstruct>
+    <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="4,0" />
+    <Sprite name="Thermal Vision Eye Prosthetic" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="452,31,28,18" depth="0.6" origin="0.5,0.5" scale="0.4"/>
+    <Body width="48" height="15" density="15" />
+    <Wearable limbtype="Head" slots="Any,HealthInterface" msg="ItemMsgPickUpSelect" displaycontainedstatus="true">
+      <sprite name="Thermal Vision Eye Prosthetic" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/EyeAugments.png" limb="Head" hidelimb="false" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.5" hideotherwearables="false" sourcerect="0,0,128,128" origin="0.5,0.5">
+        <LightComponent range="2.0" lightcolor="250,0,0,200" allowingameediting="false">
+          <LightTexture texture="Content/Lights/light.png" origin="-0.8,0.5" size="1.0,1.0" />
+        </LightComponent>
+      </sprite>
+      <Sound file="Content/Sounds/Damage/Gore8.ogg" range="500" type="OnEquippedAsProsthetic" />
+    </Wearable>
+    <StatusHUD drawhudwhenequipped="true"/>
+  </Item>
+</Items>

@@ -1,0 +1,388 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Items>
+  <!--
+    Diver's Arm. A new item (no override), built like medicarmprosthetic_advanced (Items/medicarm.xml) and looking
+    like the Home & Harbor DLC's Harpoon Gun Arm, prostheticharpoongun (DLC Content/Items/Prosthetics/Prosthetics.xml:
+    605-636): its item sprite, Body and forearm Wearable sprite, tinted pale teal 165,215,205,255 so it tells apart
+    from the DLC arm and from the medic arms (pale green 185,225,195, pale blue 195,205,240).
+    tests/check_xml.py pins those parts against the installed DLC arm.
+    Inventory icon: the arm itself, not the DLC arm's spear gun icon (InventoryIconAtlas.png sheet index 7,2): the
+    worn forearm as cut at the wrist (sourcerect 321,99,21,54 on the DLC atlas Prosthetics.png, origin 0.5,0.5),
+    in the arm's tint (InventoryIconColor). A slot draws an InventoryIcon centred on its origin and upright (the XML
+    Sprite constructor reads no rotation) at min((slot - 10) / width, (slot - 10) / height, 2) (client
+    Inventory.cs:1996-2034): 1.0 in a 64 px slot, against 0.74 for the whole 73-row forearm, which reads thinner.
+    tools/render_diver_sonar.ps1 draws both. tests/check_xml.py pins the rect on the installed DLC atlas.
+    The forearm Wearable sprite is cut at the wrist: the top 54 rows of the DLC's 73-row forearm (sourcerect
+    321,99,21,54 for 321,99,21,73), ending just below the wrist band, with origin 0.48,0.54 for the DLC's 0.48,0.4
+    (the same top position on the limb: 0.54 x 54 and 0.4 x 73 are both 29 rows). The full sprite's rounded end
+    covered the whole hand area: worn at a scale of about 0.6, the 73-row sprite reached 26 px below the limb
+    centre, and the hand sits 11 to 26 px below it. tests/check_xml.py pins the cut rect and origin and compares the
+    rest with the DLC's.
+    The DLC arm is locked in gun mode with no hand (<SwappableProsthetic ForceMode="1"/>, DLC :635); this arm has a
+    plain SwappableProsthetic, so mode 0 is a bare hand. Modes: 0 bare hand, then one per spawnwithid id in order:
+    1 harpoon gun, 2 diving knife, 3 handheld sonar, 4 flashlight, 5 flare launcher (last, after the flashlight, so an
+    arm made before it keeps modes 1-4).
+    Hand sprites: the DLC harpoon arm has none (its hand is the 1x1 sprite). Modes 0, 2, 3 and 4 show the arm blade's
+    bare hand ("Armblade Hand Extended", DLC :257), the one the medic arms use: the harpoon forearm is dark grey
+    metal, and of the DLC's two hand sprites this grey one matches it (the other, 124,147, belongs to the rusty
+    crude forearm). The hand is drawn on the hand limb, so it sits where the medic arms' hand sits (TESTING.md).
+    Modes 1 and 5 hide the hand as the DLC harpoon arm does (the 1x1 sprite); the gun and the flare launcher are mounted
+    the DLC arm's way.
+    Wrist sonar: the device is always on the wrist, and the sonar is used by switching to mode 3, like looking at
+    your wrist (the owner's choice of 2026-12-08). A small copy of the handheld sonar's sprite (vanilla
+    Content/Items/Tools/tools.png 227,163,48,24) is drawn lengthwise along the wrist by a sprite on each forearm limb
+    with no Conditional, so it is part of the arm's look in every mode (0-5), as the forearm sprite is. Only mode 3
+    makes it work: the sonar item (diverarm_sonar below) is the arm's third tool, and its display shows while it is
+    equipped; in mode 3 the bare hand shows as in modes 0, 2 and 4.
+    Mode 1 (read from the game source, not seen in game): the held harpoon gun reaches 23 px back from the hand
+    (its 182 px sprite at the harpoon gun's Scale 0.5 with handle1 -45,0, Holdable.cs:1721), so depending on the
+    arm's pose it may overlap the wrist device. Which is in front depends on the side, as for any held item
+    (characters and held items share one BackToFront batch, client GameScreen.cs:459-462, so a smaller depth is in
+    front): a held item's depth is taken from the upper arm, not the forearm (client Item.cs:501-540). On the right
+    arm the gun is at about 0.02 (RightArm) and the forearm with the device at about 0.01 (RightForearm, the
+    device inheriting the forearm's depth, client Limb.cs:1264-1266; Content/Characters/Human/Ragdolls/
+    HumanDefaultRagdoll.xml:28, 114), so the device is drawn in front of the gun. On the left arm the gun is at
+    about 0.14 (LeftArm) and the forearm with the device at 0.15 (LeftForearm, :42, 107), so the gun is drawn in
+    front of the device.
+    The wrist sonar is drawn as the DLC arm blade draws its retracted blade on the forearm in its mode 0 (DLC
+    :254). Being a sprite of the arm on the forearm limb, it moves and turns with the forearm at every angle, and
+    facing left the game flips it and mirrors its origin as it does the forearm's (client Limb.cs
+    CalculateDrawParameters). It takes the forearm sprite's scale attributes (inheritscale, ignorelimbscale) at
+    scale 0.4: 17.5 forearm atlas pixels wide on the 21-wide forearm, less than half the held sonar.
+    Rotation 90 turns it lengthwise along the forearm, with origin 1.12,0.5 placing it over the wrist band (the
+    owner's choice from the render: placement A of tools/render_diver_sonar.ps1). It comes after the forearm
+    sprite, so it is drawn in front of it; the forearm hides other wearables, so it needs
+    canbehiddenbyotherwearables="false" (client Limb.cs:943, 1005); the hand (depthlimb the forearm) is drawn in
+    front of both. It takes the arm's tint like every sprite of the arm. The held sonar itself draws nothing
+    (diverarm_sonar below). Read from the source, not seen in game; tools/render_diver_sonar.ps1 draws it (A) beside
+    the other placement (B: no rotation, across the wrist band) and no device (C).
+    Mode 4 is the arm flashlight (armflashlight, Items/armlight.xml), the package's shared tool, which holds the
+    battery; the arm has no light of its own, and its other tools carry the arm light (a beam on the harpoon gun and
+    the flare launcher, a glow on the knife and the sonar) fed by that battery (Lua/armlight.lua).
+    Mode 5 is the flare launcher (diverarm_flarelauncher below), added after the flashlight. With LuaCs the upgrade
+    step (Lua/core.lua) gives a saved arm the tools it lacks (the flashlight, the flare launcher) in their own slots,
+    so its modes 1-4 keep their numbers; SpawnWithIdOnce never spawns them into a saved arm.
+    No PreferredContainer has a spawnprobability or an amount, so the arm never spawns as loot.
+    Quality: the arm has a Quality component with no stats of its own (the fabricator gives a level only to an item
+    with one, Fabricator.cs:663) and its recipe a RequiredSkill, weapons 50 (the level comes only from the recipe's
+    RequiredSkills and the maker's talents, Fabricator.cs:660-735): a maker above weapons 60 has a chance of +1
+    (certain at 100), above 80 a further chance of +2, also certain at 100 (so a maker at 100 makes it excellent) (:618-619, :632-645, :681-717). With LuaCs, Lua/quality.lua
+    gives that level to the arm's tools (README.md, "Quality").
+    Price: base price 1000 (the DLC arm's 900 + the diving knife's 29 + the handheld sonar's 150, rounded down),
+    sold="false" and no store entry, so no store sells it (PriceInfo.cs:140, 174).
+    Fabricate: at a regular fabricator from one Harpoon Gun Arm, one diving knife and one handheld sonar, no
+    requiresrecipe, with weapons 50 (the DLC arm's own recipe has no skill; this one has it for the quality level
+    above). Besides the level, the skill sets the time (20 s at 50, faster above, slower below, Fabricator.cs:861-880),
+    gives the maker weapons skill (:575-585) and colours the recipe by skill (client Fabricator.cs:1186-1206,
+    1351-1355); anyone can still make it. A RequiredItem by identifier matches only that
+    identifier (ItemPrefab.cs:167-170), so the crude harpoon arms (prostheticharpoongun_crude and its mincer
+    variant, other identifiers) cannot stand in for the DLC arm. Ingredients must be at full condition
+    (ItemPrefab.cs:322-323). Deconstruct: one Harpoon Gun Arm (the knife and sonar are not returned).
+  -->
+  <Item identifier="diverarmprosthetic" category="Weapon,Diving" tags="smallitem,prosthetic,multimodeprosthetic,weapon" scale="0.55" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_heavy" InventoryIconColor="165,215,205,255" SpriteColor="165,215,205,255">
+    <PreferredContainer primary="divingcab" secondary="armcab,outpostcrewcabinet" />
+    <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" origin="0.5,0.5" />
+    <Sprite name="Crude Harpoon Gun" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="64,360,182,27" origin="0.5,0.5" depth="0.6"/>
+    <Body width="180" height="20" density="15" />
+    <Price baseprice="1000" sold="false"/>
+    <Fabricate suitablefabricators="fabricator" requiredtime="20">
+      <RequiredSkill identifier="weapons" level="50"/>
+      <RequiredItem identifier="prostheticharpoongun" />
+      <RequiredItem identifier="divingknife" />
+      <RequiredItem identifier="handheldsonar" />
+    </Fabricate>
+    <Deconstruct time="15">
+      <Item identifier="prostheticharpoongun" />
+    </Deconstruct>
+    <Quality/>
+    <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
+      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54"/>
+      <!-- the arm blade's bare hand, shown in modes 0, 2, 3 and 4 -->
+      <Sprite name="Diver's Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+        <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <!-- just hides the hand, as the DLC harpoon arm does; the held diverarm_harpoongun draws itself -->
+      <Sprite name="Diver's Arm Harpoon Gun" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="LeftHand" hidelimb="true" hideotherwearables="true">
+        <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Knife" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+        <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Sonar" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+        <Conditional mode="3" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+        <Conditional mode="4" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <!-- hides the hand as in mode 1; the held diverarm_flarelauncher draws itself -->
+      <Sprite name="Diver's Arm Flare Launcher" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="LeftHand" hidelimb="true" hideotherwearables="true">
+        <Conditional mode="5" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <!-- the wrist sonar on the forearm, shown in every mode -->
+      <Sprite name="Diver's Arm Wrist Sonar" texture="Content/Items/Tools/tools.png" sourcerect="227,163,48,24" limb="LeftForearm" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.4" rotation="90" origin="1.12,0.5" canbehiddenbyotherwearables="false"/>
+      <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+    </Wearable>
+    <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
+      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54"/>
+      <Sprite name="Diver's Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+        <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Harpoon Gun" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="RightHand" hidelimb="true" hideotherwearables="true">
+        <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Knife" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+        <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Sonar" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+        <Conditional mode="3" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+        <Conditional mode="4" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Flare Launcher" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="RightHand" hidelimb="true" hideotherwearables="true">
+        <Conditional mode="5" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Diver's Arm Wrist Sonar" texture="Content/Items/Tools/tools.png" sourcerect="227,163,48,24" limb="RightForearm" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.4" rotation="90" origin="1.12,0.5" canbehiddenbyotherwearables="false"/>
+      <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+    </Wearable>
+    <!-- The only ItemContainer: the arm treats every contained item as a switchable tool. -->
+    <ItemContainer capacity="5" maxstacksize="1" locked="true" drawinventory="false" showcontainedstateindicator="false" removecontaineditemsondeconstruct="true" SpawnWithIdOnce="true" spawnwithid="diverarm_harpoongun,diverarm_knife,diverarm_sonar,armflashlight,diverarm_flarelauncher" allowdraganddrop="false" allowswappingcontaineditems="false"/>
+    <SwappableProsthetic>
+      <SwapSound file="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/OTHER_prostheticToolSwitch.ogg" range="500"/>
+    </SwappableProsthetic>
+  </Item>
+
+  <!--
+    Mode 1: the arm's harpoon gun, a copy of the DLC arm's own gun prostheticharpoongun_harpoongun (DLC :637-660):
+    a variant of the vanilla harpoongun with the same ClearAll, inventory icon, sprite (the DLC atlas), RangedWeapon
+    (its empty RequiredSkill removes the harpoon gun's weapons 30 requirement, so it aims as the DLC arm's does),
+    one-handed Holdable (handle -45,0, holdpos 80,-55, aimpos 80,-20) and spear ItemContainer (HideItems, and the
+    flashlight SubContainer's itempos). tests/check_xml.py pins these parts against the installed DLC gun.
+    It keeps the harpoon gun's spear container (6 spears, harpoonammo) and RequiredItems, so it loads and fires as
+    the DLC arm's gun does. Differences from the DLC gun: no nameidentifier (it has its own name), and the house
+    Remove effect (delay="1", as every tool of this mod), and the arm light's beam in the Holdable. The harpoon
+    gun's Body has no radius to zero.
+    Quality: unlike the DLC gun, the harpoon gun's Quality (FirepowerMultiplier 0.1 per level) is kept, not cleared;
+    with LuaCs its level is the arm's, or the stored gun's (below).
+    The gun slot: a third slot (index 2, after the spears and the flashlight), a second SubContainer that takes only a
+    real harpoongun or harpooncoilrifle (allowvariants="false", RelatedItem.cs:172-194), hidden like the spears. Its
+    Containable also excludes both guns, and an exclusion wins over the list (RelatedItem.MatchesItem checks
+    ExcludedIdentifiers first), so without LuaCs the slot takes nothing; Lua/quality.lua lifts the exclusion at run
+    time (RelatedItem.JoinedExcludedIdentifiers, public, never saved: each item builds its own RelatedItem from this
+    XML, ItemContainer.cs:358-392). The spear and flashlight slots are untouched. A tool saved before the slot existed
+    loads with it empty (ItemContainer.Load restores saved slots by index, ItemContainer.cs:1317-1333). With LuaCs the
+    stored gun's quality and, for the coil-rifle while the arm's flashlight battery has charge (each coil shot takes
+    the coil-rifle's own battery cost times the arm's quality share, Lua/battery.lua), its firing values go to this
+    gun (Lua/quality.lua); spear capacity and the shot sound stay this gun's. A stored gun's own spears are fired after this gun's (RangedWeapon.cs:353-379
+    reads contained items' contents too); nothing moves them.
+    Look with a coil-rifle stored: two DecorativeSprites drawn only while the RangedWeapon's HoldTrigger is true, which
+    only Lua/quality.lua sets (the coil-rifle's holdtrigger; the harpoon gun has none): the gun's own sprite again,
+    multiplied by a dark grey (0.42,0.42,0.46) and drawn just in front of it, and one block of the coil-rifle's
+    orange and green slats (vanilla weapons_new.png 267,389,25,10) on the gun's thick middle, centred on sprite point
+    (96, 12.5) of the 182x27 sprite (offset 5,1 from its centre, y up). A decorative sprite is tinted by its own colour
+    times the item's SpriteColor (client Item.cs:675-679), so the overlay darkens the gun and the slats keep their
+    colours. Both follow the held gun's rotation and flip as its sprite does (client Item.cs:550, 686-718). Read from
+    the source, not seen in game.
+  -->
+  <Item identifier="diverarm_harpoongun" variantof="harpoongun" hideinmenus="true">
+    <ClearAll>
+      <PreferredContainer/>
+      <Deconstruct/>
+      <Fabricate/>
+      <Price/>
+      <Upgrade/>
+      <SkillRequirementHint />
+    </ClearAll>
+    <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="7,2" />
+    <Sprite name="Prosthetic Harpoon Gun" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="64,360,182,27" origin="0.5,0.5"/>
+    <RangedWeapon AIHoldAimTimer="5" CombatPriority="45">
+      <RequiredSkill />
+    </RangedWeapon>
+    <Holdable slots="RightHand,LeftHand" handle1="-45,0" handle2="-45,0" holdpos="80,-55" aimpos="80,-20">
+      <!-- the arm light's beam (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+        <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+      </LightComponent>
+    </Holdable>
+    <ItemContainer HideItems="true">
+      <SubContainer>
+        <Containable itempos="18,0" />
+      </SubContainer>
+      <!-- the gun slot: closed until Lua/quality.lua lifts the exclusion -->
+      <SubContainer capacity="1" maxstacksize="1">
+        <Containable items="harpoongun,harpooncoilrifle" excludeditems="harpoongun,harpooncoilrifle" allowvariants="false" hide="true" />
+      </SubContainer>
+    </ItemContainer>
+    <!-- the coil-rifle look, shown while HoldTrigger is true (a coil-rifle is stored, the arm's battery has charge and LuaCs runs) -->
+    <DecorativeSprite texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="64,360,182,27" origin="0.5,0.5" depth="0.5499997" color="0.42,0.42,0.46,1.0">
+      <Conditional HoldTrigger="true" targetitemcomponent="RangedWeapon" />
+    </DecorativeSprite>
+    <DecorativeSprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="267,389,25,10" origin="0.5,0.5" offset="5,1" depth="0.5499994">
+      <Conditional HoldTrigger="true" targetitemcomponent="RangedWeapon" />
+    </DecorativeSprite>
+    <ItemComponent>
+      <StatusEffect type="OnNotContained" targettype="This" delay="1">
+        <Remove />
+      </StatusEffect>
+    </ItemComponent>
+  </Item>
+
+  <!--
+    Mode 2: the arm's diving knife. A variant of the vanilla divingknife (Content/Items/Weapons/weapons.xml), so it
+    keeps its MeleeWeapon, Attack, sprite, inventory icon and Body. Held in the visible hand exactly like a normal
+    diving knife: the knife's own scale 0.5 and MeleeWeapon handle1 -10,0, holdangle 30 and aimpos 50,0 are kept.
+    A MeleeWeapon's handle is in drawn pixels (not scaled with the item, MeleeWeapon.cs:206-276), so keeping the
+    scale and the handle together keeps the grip where vanilla has it: sprite point (13, 8) of the 66x16 knife.
+    It hits with its Body (MeleeWeapon.cs:38, 140-144): the knife's own 65x15 box, the size of the blade sprite.
+    Only the slots change: "Any,RightHand,LeftHand" loses Any. The knife's Body has no radius to zero. It keeps the
+    knife's Quality (StrikingPowerMultiplier 0.1 per level); with LuaCs its level is the arm's.
+  -->
+  <Item identifier="diverarm_knife" variantof="divingknife" hideinmenus="true">
+    <ClearAll>
+      <PreferredContainer/>
+      <Deconstruct/>
+      <Fabricate/>
+      <Price/>
+      <Upgrade/>
+    </ClearAll>
+    <MeleeWeapon slots="RightHand,LeftHand">
+      <!-- the arm light's glow (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
+    </MeleeWeapon>
+    <ItemComponent>
+      <StatusEffect type="OnNotContained" targettype="This" delay="1">
+        <Remove />
+      </StatusEffect>
+    </ItemComponent>
+  </Item>
+
+  <!--
+    Mode 3: the arm's handheld sonar. A variant of handheldsonar (Content/Items/Tools/tools.xml:641), so it keeps the
+    Sonar (drawn while equipped: a hand slot is not an Any slot, CharacterHUD.cs:649-670), its ping sound and HUD,
+    and the battery ItemContainer (one mobilebattery): it pings, shows and drains a battery as the vanilla sonar
+    does while it is out. A battery goes in by drag onto the held sonar, as a tank onto the utility arm's held
+    cutter (Inventory.cs:633-658 -> ItemContainer.Combine); auto hand never stows the sonar for an item it can hold.
+    With LuaCs the arm's flashlight cell moves into its empty slot while it is out, and back, and a ping costs the
+    arm's quality share (Lua/battery.lua); the slot and the OnUse cost here are the vanilla ones.
+    It has no CustomInterface and is not selectable (characterusable="false"), so it never takes the arm's mode keys
+    (client SwappableProsthetic.cs:78-86 yields them only to a selected item's CustomInterface with a fire-mode key).
+    A variant inherits the active handheldsonar, so with Mining Sonar Plus on it gets that mod's sonar (README.md).
+    Wrist-mounted: the sonar is drawn on the arm's forearm (the arm's wrist sonar sprite above), so this item draws
+    nothing: its Sprite is the DLC's 1x1 transparent sprite, as the DLC hides its screwdriver and wrench (DLC :419,
+    438). Its InventoryIcon stays the handheld sonar's, so the hand slot and the tool wheel show the sonar. It keeps
+    its Body: a held item without one is not placed in the hand (Holdable.cs:723-731), and the arm light's glow
+    shines from the item's body while that body is enabled, not from its sprite (LightComponent.cs:445-451, client
+    LightComponent.cs:80-92), so the glow stays, now centred on the hand (handle1 0,0 puts the body centre on the
+    hand; vanilla's -25,0 would grip outside a 1x1 sprite).
+    No holding pose: a held item poses the arm only through holdpos and aimpos. With both 0,0 the item just follows
+    the hand (AnimController.cs DoHoldItem, the itemPos == 0 branch: no HandIK, the hand not disabled) and the aim
+    key never aims it (Holdable.cs:1723); controlpose, aimable and the aim angle act only while aiming, and the swing
+    only adds swingamount (0 by default) to holdpos (Holdable.cs:1778-1792). The vanilla sonar sets neither, so
+    holdpos="0,0" aimpos="0,0" pin it against a handheldsonar from another mod that would. The arm then hangs and
+    swings as the bare hand does on land; swimming, the game slows the stroke of any hand with an item in its hand
+    slot to a tenth (HumanoidAnimController.cs:1134, 1153), as with every held tool.
+    The sonar does not need the pose: it is used through its display, shown while it is equipped
+    (drawhudwhenequipped, CharacterHUD.cs:649-670), and in active mode it pings from its own update (Sonar.cs:195-224),
+    not from the aim or use keys (characterusable="false", Sonar.cs:289-292).
+    The slots lose Any ("Any,RightHand,LeftHand" becomes "RightHand,LeftHand").
+    damagedbymonsters="false": the vanilla sonar (health 10) is removed when it breaks (its OnBroken Remove), and
+    the arm spawns its tools once (SpawnWithIdOnce), so a broken sonar would leave the arm without one for good.
+    The sonar's Body has no radius to zero.
+  -->
+  <Item identifier="diverarm_sonar" variantof="handheldsonar" hideinmenus="true" damagedbymonsters="false">
+    <ClearAll>
+      <PreferredContainer/>
+      <Deconstruct/>
+      <Fabricate/>
+      <Price/>
+      <Upgrade/>
+    </ClearAll>
+    <Sprite texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1"/>
+    <Holdable slots="RightHand,LeftHand" handle1="0,0" holdpos="0,0" aimpos="0,0">
+      <!-- the arm light's glow (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
+    </Holdable>
+    <ItemComponent>
+      <StatusEffect type="OnNotContained" targettype="This" delay="1">
+        <Remove />
+      </StatusEffect>
+    </ItemComponent>
+  </Item>
+
+  <!--
+    Mode 5: the arm's flare launcher. A new item (no variant: a RangedWeapon fires only items with a Projectile
+    component, RangedWeapon.cs:360-361, and fires on the press, so a flare could never leave it that way). It holds up
+    to two stacks of real flares: an ItemContainer of two slots that takes flares, alien flares, glow sticks and, with
+    the optional EK Utility mod, its chemlights (tag ek_chemlight) and electro flare. A Containable list stores names
+    only and needs no item to exist (RelatedItem.cs:215-218), so the mod does not depend on EK. Each slot holds 8: a
+    held tool's container takes the character-inventory stack size when no other is set (ItemPrefab.cs:1092-1119), 8
+    for each of them (vanilla flare, alien flare, glow stick: maxstacksizecharacterinventory 8; EK's: maxstacksize 8),
+    and the slot's own maxstacksize 8 says so. A flare goes in by drag onto the held launcher, as a spear onto the
+    harpoon gun; auto hand never stows the launcher for an item that fits in it (Lua/autohand.lua). The loaded flares
+    stay in the launcher while it is in the arm.
+    The loaded flare shows: the container draws its items (hideitems="false"), as the harpoon gun draws its spears
+    (weapons.xml harpoongun), each with its own sprite and colour, in the barrel with its front out of the muzzle.
+    Every item sits at the one itempos (no iteminterval: a container item position is ItemPos plus ItemInterval
+    times the slot index, ItemContainer.cs GetContainedPosition and client DrawContainedItems), so a stack draws as
+    one item. itemsuseinventoryplacement gives each item its slot's depth from containedspritedepths: the first
+    slot's (0.551) in front of the second's (0.552), both behind the launcher (0.55, client ItemContainer.cs
+    DrawContainedItems: the item's depth plus the difference over 10000), so the item in front is the one
+    Lua/flare.lua fires next (the first slot's stack, then the second's). itempos 80,4 is in sprite pixels from the
+    sprite centre, y up, times the launcher's scale 0.5: 40 px forward, 2 px up, the bore of the 182 px gun sprite,
+    so a vanilla flare (27 px drawn) sticks out about 9 px. The EK chemlights and electro flare are upright sprites;
+    their Containable turns them 90 degrees along the barrel (a Containable's rotation, RelatedItem.cs). A drawn
+    item turns with the launcher's body and flips with it (rootBody.Dir, client ItemContainer.cs); the launcher in
+    the arm has its body disabled (Inventory.PutItem) and draws nothing (client ItemContainer.Draw). A flare lit
+    before it was loaded keeps its light on (a container that draws its items shows their light,
+    LightComponent.IsVisibleInInventory); the launcher lights a flare only as it fires it.
+    Firing is Lua (Lua/flare.lua, single player and a server process): the launcher is shootable (isshootable, so the
+    shoot key reaches it, Character.cs:2753-2757) and needs the aim key held (requireaimtouse, Item.cs:3732); its
+    Holdable is not attachable, so its own Use does nothing (Holdable.cs:1353). The script times the shoot key while
+    the launcher is out and aimed and, on release, takes one flare from the loaded stacks, drops it at the launcher,
+    lights it and launches it along the aim: a tap lobs it a little in front, a hold of up to one second sends it as
+    far as a 40 mm grenade. Without LuaCs the launcher loads and unloads and fires nothing.
+    Look: the arm's harpoon gun as it looks now, so it reads as that gun shooting a flare: the DLC Harpoon Gun Arm's
+    gun sprite (the arm's own harpoon gun, mode 1), untinted, held the same way (handle -45,0, holdpos 80,-55,
+    aimpos 80,-20 at the harpoon gun's scale 0.5), so it is mounted on the forearm where the harpoon gun is; its
+    InventoryIcon is the vanilla flare's, so the hand slot and the tool wheel show a flare. The arm light's beam
+    (Items/armlight.xml) as on the harpoon gun.
+    The coil-rifle look: the harpoon gun's two DecorativeSprites (below it), shown while the same arm's harpoon gun
+    shows them (a coil-rifle stored and the arm's battery charged). The launcher has no RangedWeapon, so they test
+    its Holdable's SwingWhenUsing, which Lua/quality.lua sets with the gun's coil values, on every process that runs
+    it: a property read only for a swing, and the launcher has no swingamount (Holdable.cs UpdateSwingPos), not
+    saved (IsPropertySaveable.No) and never sent, so it loads false and is worked out again. Without LuaCs, or with
+    arm quality off, the plain look. The loaded flare is outside the gun's outline, so it shows the same in both.
+    The house Remove effect (delay="1"): a launcher that leaves every inventory removes itself, and the flares loaded
+    in it with it, as the harpoon gun's spears. With LuaCs an arm whose launcher holds flares is not sold or put in a
+    deconstructor (Lua/quality.lua); without it, selling or deconstructing the arm removes the launcher and its
+    flares (README.md: empty it first). No Quality component: the launcher has no stats a level could change.
+  -->
+  <Item identifier="diverarm_flarelauncher" category="Equipment" tags="smallitem" hideinmenus="true" scale="0.5" isshootable="true" requireaimtouse="true" impactsoundtag="impact_metal_light">
+    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="640,0,64,64" origin="0.5,0.5" />
+    <Sprite name="Diver's Arm Flare Launcher" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="64,360,182,27" origin="0.5,0.5" depth="0.55"/>
+    <Body width="180" height="20" density="15" />
+    <Holdable slots="RightHand,LeftHand" controlpose="true" handle1="-45,0" handle2="-45,0" holdpos="80,-55" aimpos="80,-20" holdangle="-40" msg="ItemMsgPickUpSelect">
+      <!-- the arm light's beam (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+        <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+      </LightComponent>
+    </Holdable>
+    <!-- the loaded flare at the muzzle: one place for every item, the first slot's in front -->
+    <ItemContainer capacity="2" maxstacksize="8" hideitems="false" itempos="80,4" itemsuseinventoryplacement="true" containedspritedepths="0.551,0.552" drawinventory="true" containedstateindicatorstyle="bullet">
+      <Containable items="flare,alienflare,glowstick" />
+      <Containable items="ek_chemlight,ekutility_electroflare" rotation="90" />
+    </ItemContainer>
+    <!-- the coil-rifle look, the harpoon gun's own, shown while Lua/quality.lua sets SwingWhenUsing -->
+    <DecorativeSprite texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="64,360,182,27" origin="0.5,0.5" depth="0.5499997" color="0.42,0.42,0.46,1.0">
+      <Conditional SwingWhenUsing="true" targetitemcomponent="Holdable" />
+    </DecorativeSprite>
+    <DecorativeSprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="267,389,25,10" origin="0.5,0.5" offset="5,1" depth="0.5499994">
+      <Conditional SwingWhenUsing="true" targetitemcomponent="Holdable" />
+    </DecorativeSprite>
+    <ItemComponent>
+      <StatusEffect type="OnNotContained" targettype="This" delay="1">
+        <Remove />
+      </StatusEffect>
+    </ItemComponent>
+  </Item>
+</Items>
