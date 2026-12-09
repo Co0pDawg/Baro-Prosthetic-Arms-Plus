@@ -2972,7 +2972,7 @@ scenario("a utility arm and an advanced medic arm: a crate stows both tools and 
     eq("advanced gun back", in_hand(wearer, "Right"), "medicarm_advancedsyringegun")
 end)
 
-scenario("the upgrade step ignores medic arms, worn or not, at load and when created", function()
+scenario("the upgrade step takes medic arms, worn or not, and leaves complete ones alone", function()
     local worn, loose, wearer
     load_mod({ setup = function()
         worn = new_medic_arm("medicarmprosthetic")
@@ -2981,11 +2981,12 @@ scenario("the upgrade step ignores medic arms, worn or not, at load and when cre
         wear(wearer, worn, "Left")
         hold(wearer, worn, SAW, "Left")
     end })
-    eq("no candidates at load", candidates(), 0)
+    eq("both are candidates at load", candidates(), 2)
     fire("item.created", new_medic_arm("medicarmprosthetic"))
     fire("roundStart")
-    eq("no candidates after round start", candidates(), 0)
+    eq("all three after round start", candidates(), 3)
     tick(3)
+    eq("every complete arm dropped", candidates(), 0)
     eq("nothing queued", #world.calls, 0)
     eq("no stow", world.stow_calls, 0)
     eq("the saw stays out", in_hand(wearer, "Left"), "medicarm_bonesaw")
@@ -2997,15 +2998,16 @@ end)
 -- Auto hand on the Diver's Arm ----------------------------------------------------------------------
 
 local DIVER_ID = "diverarmprosthetic"
-local DIVER_TOOLS = { "diverarm_harpoongun", "diverarm_knife", "diverarm_sonar", FLASH }
+local LAUNCHER = "diverarm_flarelauncher"
+local DIVER_TOOLS = { "diverarm_harpoongun", "diverarm_knife", "diverarm_sonar", FLASH, LAUNCHER }
 local DIVER_SLOTS = table.concat(DIVER_TOOLS, ",")
-local GUN, KNIFE, SONAR, DIVER_FLASH = 1, 2, 3, 4 -- the Diver's Arm's tool slots (modes)
+local GUN, KNIFE, SONAR, DIVER_FLASH = 1, 2, 3, 4 -- the Diver's Arm's tool slots (modes); 5 the launcher
 
--- A Diver's Arm (Items/diverarm.xml) holding its four tools, stuck in the hand as SwappableProsthetic
+-- A Diver's Arm (Items/diverarm.xml) holding its five tools, stuck in the hand as SwappableProsthetic
 -- makes them.
 local function new_diver_arm()
-    local arm = new_arm(DIVER_ID, DIVER_TOOLS, { capacity = 4 })
-    for i = 1, 4 do arm.OwnInventory.slots[i].stuck = true end
+    local arm = new_arm(DIVER_ID, DIVER_TOOLS, { capacity = 5 })
+    for i = 1, 5 do arm.OwnInventory.slots[i].stuck = true end
     return arm
 end
 
@@ -3106,10 +3108,10 @@ scenario("patch A: an item another mod's retry already put in the picker's inven
     eq("the gun stays out", in_hand(wearer, "Left"), "diverarm_harpoongun")
     eq("the item stays where the other mod put it", in_hand(wearer, "Right"), "wrench")
     eq("nothing pending", pending_switch_backs(), 0)
-    eq("the arm is untouched", slot_ids(arm), "-,diverarm_knife,diverarm_sonar," .. FLASH)
+    eq("the arm is untouched", slot_ids(arm), "-,diverarm_knife,diverarm_sonar," .. FLASH .. "," .. LAUNCHER)
 end)
 
-scenario("auto hand serves exactly the package's six arms, each with the flashlight last", function()
+scenario("auto hand serves exactly the package's six arms, each with its tools in mode order", function()
     load_mod()
     local ids = {}
     for id in pairs(ProstheticsPlus.AutoHand.ARM_TOOLS) do ids[#ids + 1] = id end
@@ -3121,6 +3123,159 @@ scenario("auto hand serves exactly the package's six arms, each with the flashli
     eq("the utility arm's tools", table.concat(ProstheticsPlus.AutoHand.ARM_TOOLS.utilityarmprosthetic, ","), SIX_IN_ORDER)
     eq("the advanced arm's tools", table.concat(ProstheticsPlus.AutoHand.ARM_TOOLS.medicarmprosthetic_advanced, ","),
         medic_slots("medicarmprosthetic_advanced"))
+end)
+
+-- The upgrade step on every arm of the package ------------------------------------------------------
+-- Each arm (Lua/core.lua, UAP.ARMS) in mode order, and how many of its first tools every saved arm has had
+-- (its base tools); each shorter list after them is an older version's arm, which gets the rest.
+local UPGRADES = {
+    { id = "utilityarmprosthetic", tools = ALL_SIX, base = 3 },
+    { id = "utilityarmprosthetic_damaged", tools = ALL_SIX, base = 3 },
+    { id = "medicarmprosthetic", tools = MEDIC_TOOLS.medicarmprosthetic, base = 3 },
+    { id = "medicarmprosthetic_advanced", tools = MEDIC_TOOLS.medicarmprosthetic_advanced, base = 3 },
+    { id = DIVER_ID, tools = DIVER_TOOLS, base = 3 },
+    { id = "securityarmprosthetic", tools = { "securityarm_stunbaton", FLASH }, base = 1 },
+}
+
+local function first(list, n)
+    local out = {}
+    for i = 1, n do out[i] = list[i] end
+    return out
+end
+
+local function joined(list, from)
+    local out = {}
+    for i = from, #list do out[#out + 1] = list[i] end
+    return table.concat(out, ",")
+end
+
+scenario("the step's own lists are each arm's tools in mode order, base first", function()
+    load_mod()
+    local UAP = ProstheticsPlus
+    local ids = {}
+    for id in pairs(UAP.ARMS) do ids[#ids + 1] = id end
+    table.sort(ids)
+    eq("the arms", table.concat(ids, ","), "diverarmprosthetic,medicarmprosthetic,medicarmprosthetic_advanced,"
+        .. "securityarmprosthetic,utilityarmprosthetic,utilityarmprosthetic_damaged")
+    for _, case in ipairs(UPGRADES) do
+        local kind = UAP.ARMS[case.id]
+        eq(case.id .. ": tools", table.concat(kind.tools, ","), table.concat(case.tools, ","))
+        eq(case.id .. ": base", table.concat(kind.base, ","), table.concat(first(case.tools, case.base), ","))
+        eq(case.id .. ": the same as auto hand's", table.concat(UAP.AutoHand.ARM_TOOLS[case.id], ","),
+            table.concat(case.tools, ","))
+    end
+end)
+
+for _, case in ipairs(UPGRADES) do
+    local n = #case.tools
+    for have = case.base, n - 1 do
+        scenario(case.id .. " saved with " .. have .. " tools gets the rest once, in its own slots", function()
+            local arm
+            load_mod({ setup = function()
+                arm = new_arm(case.id, first(case.tools, have), { capacity = n })
+            end })
+            eq("a candidate", candidates(), 1)
+            tick(1.1)
+            eq("queued the missing tools in mode order", call_ids(), joined(case.tools, have + 1))
+            flush()
+            eq("each tool in its own slot: the old modes keep their numbers", slot_ids(arm),
+                table.concat(case.tools, ","))
+            tick(1.0)
+            eq("tool list refreshed", arm.swappable.linkedItems, nil)
+            eq("one upgrade line", count_printed(case.id .. " #" .. arm.ID .. ": added "), 1)
+            eq("dropped once done", candidates(), 0)
+            local calls = #world.calls
+            -- Run again: a later scan, the arm created again, the next round.
+            ProstheticsPlus.scan()
+            fire("item.created", arm)
+            tick(3)
+            fire("roundStart")
+            tick(3)
+            eq("nothing added twice", #world.calls, calls)
+            eq("still each tool once", slot_ids(arm), table.concat(case.tools, ","))
+        end)
+    end
+
+    scenario(case.id .. " saved with its base tools and one in hand: stowed, upgraded, handed back", function()
+        local arm, wearer
+        load_mod({ setup = function()
+            arm = new_arm(case.id, first(case.tools, case.base), { capacity = n })
+            -- Stuck in the hand as SwappableProsthetic makes the arm's tools.
+            for i = 1, n do
+                if arm.OwnInventory.slots[i] then arm.OwnInventory.slots[i].stuck = true end
+            end
+            wearer = new_character()
+            wear(wearer, arm, "Left")
+            hold(wearer, arm, 1, "Left")
+        end })
+        tick(1.05)
+        eq("stowed once", world.stow_calls, 1)
+        eq("queued in the same pass", call_ids(), joined(case.tools, case.base + 1))
+        flush()
+        eq("every tool in its own slot", slot_ids(arm), table.concat(case.tools, ","))
+        tick(1.0)
+        eq("the first tool is back in hand", in_hand(wearer, "Left"), case.tools[1])
+        eq("dropped", candidates(), 0)
+        local calls = #world.calls
+        tick(5)
+        fire("roundStart")
+        tick(5)
+        eq("nothing added twice", #world.calls, calls)
+    end)
+
+    scenario(case.id .. " with every tool and one in hand is left alone", function()
+        local arm, wearer
+        load_mod({ setup = function()
+            arm = new_arm(case.id, case.tools, { capacity = n })
+            wearer = new_character()
+            wear(wearer, arm, "Right")
+            hold(wearer, arm, n, "Right")
+        end })
+        tick(5)
+        eq("nothing queued", #world.calls, 0)
+        eq("no stow", world.stow_calls, 0)
+        eq("the tool stays out", in_hand(wearer, "Right"), case.tools[n])
+        eq("dropped", candidates(), 0)
+    end)
+end
+
+scenario("a dedicated server (SERVER, multiplayer) gives a four-tool Diver's Arm its flare launcher", function()
+    local arm
+    load_mod({ client = false, server = true, multiplayer = true,
+        setup = function() arm = new_arm(DIVER_ID, first(DIVER_TOOLS, 4), { capacity = 5 }) end })
+    tick(1.1)
+    eq("queued on the server", call_ids(), LAUNCHER)
+    flush()
+    tick(1.0)
+    eq("mode 5", slot_ids(arm), DIVER_SLOTS)
+    check("upgrade line", printed(DIVER_ID .. " #" .. arm.ID .. ": added flare launcher; the new modes are ready."))
+end)
+
+scenario("a utility crowbar in the hand under a medic arm still counts as the utility arm's", function()
+    local utility, medic, wearer
+    load_mod({ setup = function()
+        utility = new_arm("utilityarmprosthetic", ALL_SIX)
+        medic = new_medic_arm("medicarmprosthetic")
+        wearer = new_character()
+        wear(wearer, utility, "Left")
+        wear(wearer, medic, "Right")
+        -- A bot's equip put the utility arm's crowbar in the medic arm's hand.
+        local crowbar = take_out(utility, 5)
+        wearer.Inventory.limbs.RightHand = crowbar
+        crowbar.ParentInventory = wearer.Inventory
+        utility.swappable.linkedItems = linked(5)
+    end })
+    tick(5)
+    eq("no second crowbar", #world.calls, 0)
+    eq("the utility arm keeps its five", slot_ids(utility), "utilityarm_screwdriver,utilityarm_wrench,"
+        .. "utilityarm_weldingtool,utilityarm_plasmacutter,-,armflashlight")
+end)
+
+scenario("an arm with fewer slots than its tools (another mod's arm) is left alone", function()
+    load_mod({ setup = function() new_arm(DIVER_ID, first(DIVER_TOOLS, 4), { capacity = 4 }) end })
+    tick(2)
+    eq("nothing queued", #world.calls, 0)
+    eq("one line", count_printed("has 4 tool slots, not 5"), 1)
 end)
 
 -- A tool in the opposite hand under a package arm that already holds its own copy ---------------------

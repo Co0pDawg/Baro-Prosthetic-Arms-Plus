@@ -6,10 +6,13 @@ The light of every arm of the package (Items/armlight.xml, Lua/armlight.lua):
   medic arms, the Diver's Arm, the Security Arm) has a LightComponent or a
   CustomInterface of its own: the old forearm light and its always-visible tick box
   are gone;
-* each arm's last tool is ``armflashlight``: its one ItemContainer's ``spawnwithid``
-  ends with it and holds it once, the capacity equals the id count, and each Wearable
-  has exactly one sprite for that last mode, a copy of its mode 0 hand sprite (the
-  hand shows and holds the flashlight) apart from the sprite's name and mode;
+* each arm's flashlight is ``armflashlight``, its last tool but for the tools added
+  after it (``AFTER_FLASHLIGHT``: the Diver's Arm's flare launcher, last so an arm
+  saved before it keeps its mode numbers): its one ItemContainer's ``spawnwithid``
+  ends with it and those tools and holds it once, the capacity equals the id count,
+  and each Wearable has exactly one sprite for the flashlight's mode, a copy of its
+  mode 0 hand sprite (the hand shows and holds the flashlight) apart from the
+  sprite's name and mode;
 * ``armflashlight``, merged onto the installed vanilla ``flashlight``, is a variant of
   it, hidden in menus, with exactly one Holdable whose slots are exactly
   ``RightHand,LeftHand`` and that keeps the flashlight's two LightComponents and its
@@ -106,7 +109,11 @@ BEAM_TOOLS = (
     "medicarm_syringegun",
     "medicarm_advancedsyringegun",
     "diverarm_harpoongun",
+    "diverarm_flarelauncher",
 )
+# The tools that come after the flashlight, by arm: added later, after it, so an arm
+# saved before them keeps its mode numbers (Lua/core.lua's upgrade step adds them).
+AFTER_FLASHLIGHT = {"diverarmprosthetic": ("diverarm_flarelauncher",)}
 # The tools that carry the glow: they swing or hang, so a beam on them points wherever
 # the tool does (run in game: it flailed with each swing and pointed down while the
 # tool hung).
@@ -188,22 +195,32 @@ def check_no_arm_light(arm: ET.Element, label: str) -> Iterator[str]:
         )
 
 
-def check_last_tool(arm: ET.Element, label: str) -> Iterator[str]:
-    """Yield the problems of the arm's last tool, which must be the flashlight."""
+def check_last_tool(
+    arm: ET.Element, label: str, after: Sequence[str] = ()
+) -> Iterator[str]:
+    """Yield the problems of the arm's flashlight, its last tool but for ``after``.
+
+    Args:
+        arm: One of the package's arms.
+        label: How to name the arm in messages.
+        after: The tools that follow the flashlight, in mode order
+            (``AFTER_FLASHLIGHT``).
+    """
     containers = children(arm, "ItemContainer")
     if len(containers) != 1:
         yield f"{label}: expected one ItemContainer, found {len(containers)}"
         return
     ids = split_list(attr(containers[0], "spawnwithid"))
-    if not ids or ids[-1] != FLASHLIGHT_ID or ids.count(FLASHLIGHT_ID) != 1:
+    tail = [FLASHLIGHT_ID, *after]
+    if ids[-len(tail):] != tail or ids.count(FLASHLIGHT_ID) != 1:
         yield (
             f"{label}: spawnwithid is {','.join(ids)}; the last tool must be "
-            f"{FLASHLIGHT_ID}, once"
+            f"{FLASHLIGHT_ID}, once" + (f", then {','.join(after)}" if after else "")
         )
     capacity = attr(containers[0], "capacity")
     if capacity != str(len(ids)):
         yield f"{label}: capacity {capacity} but {len(ids)} spawnwithid ids"
-    last = len(ids)
+    last = len(ids) - len(after)
     for position, wearable in enumerate(children(arm, "Wearable")):
         sprites = children(wearable, "Sprite")
         found = [s for s in sprites if sprite_mode(s) == last]
@@ -443,7 +460,7 @@ def check_part(
         source, arm, _ = defined[arm_id]
         label = f"{source}: {arm_id}"
         yield from check_no_arm_light(arm, label)
-        yield from check_last_tool(arm, label)
+        yield from check_last_tool(arm, label, AFTER_FLASHLIGHT.get(arm_id, ()))
         if arm_id == UTILITY_ARM_ID and DAMAGED_ARM_ID in index.items:
             try:
                 damaged = merge_variant(arm, index.items[DAMAGED_ARM_ID])

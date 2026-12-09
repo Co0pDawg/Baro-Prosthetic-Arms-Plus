@@ -1,17 +1,20 @@
 -- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams and the texts are
--- XML. This one start-up file loads nine Lua features; without LuaCs the rest of the mod works (the
+-- XML. This one start-up file loads ten Lua features; without LuaCs the rest of the mod works (the
 -- flashlight mode too; the beams stay off; the Security Arm's weapon mount and the Diver's Arm gun's gun
--- slot stay closed; tools keep their own quality and their own battery slot at the full cost; a prosthetic
--- arm is drawn as the game draws it):
---   * the upgrade step (Lua/core.lua): utility arms saved with fewer tools get the missing ones (the
---     plasma cutter, crowbar and flashlight; new arms get all six tools from the XML);
+-- slot stay closed; the flare launcher loads and unloads flares but fires nothing; tools keep their own
+-- quality and their own battery slot at the full cost; a prosthetic arm is drawn as the game draws it):
+--   * the upgrade step (Lua/core.lua): an arm of the package saved with fewer tools gets the missing
+--     ones it gained since (the utility arms' plasma cutter, crowbar and flashlight, every other arm's
+--     flashlight, the Diver's Arm's flare launcher), in their own slots; new arms get all their tools from
+--     the XML;
 --   * auto hand (Lua/autohand.lua): picking up something that needs the hand of one of the package's
 --     arms stows the arm's tool, and the tool comes back when that hand is free;
 --   * the weapon mount (Lua/mount.lua): opens the Security Arm's mount slot and makes a mounted
 --     one-handed weapon the arm's last mode, and an unmounted one a plain weapon again;
 --   * arm quality (Lua/quality.lua): each arm's quality level goes to its built-in tools, and the Diver's
 --     Arm gun's gun slot gives the gun a stored Harpoon Gun's or Harpoon Coil-Rifle's quality (and the
---     coil-rifle's firing values and look, on the arm's battery);
+--     coil-rifle's firing values and look, on the arm's battery); its console command pp_armquality sets
+--     the quality of the arms a character wears;
 --   * saw surgery (Lua/saw.lua): with the health window open, a double-click on a medic arm's saw in
 --     its hand slot applies it like a vanilla bone saw;
 --   * the tool wheel (Lua/armwheel.lua, shared unchanged with other arm mods, global ArmWheel): hold
@@ -22,7 +25,9 @@
 --     baton or sonar while it is out and back after, and a baton hit, a sonar ping or a coil shot costs
 --     less battery on a better arm (100% normal to 50% masterwork);
 --   * the arm in front (Lua/armdepth.lua): a character wearing an arm prosthetic has its left arm drawn
---     in front of the body while it faces right and its right arm while it faces left, held items with it.
+--     in front of the body while it faces right and its right arm while it faces left, held items with it;
+--   * the flare launcher (Lua/flare.lua): the Diver's Arm's flare launcher fires its loaded flares, lit,
+--     a tap for a short lob and a held shot up to a second for a far one.
 --
 -- Lua/Autorun (STANDARDS.md): runs only while the mod is enabled. CLIENT is true in single player and
 -- on a multiplayer client, false on a dedicated server; a hosted game is a multiplayer client of its
@@ -44,12 +49,14 @@
 --   arm light: wheel slice           yes (direct)   yes (message)  no                game (client)
 --   arm battery: moves, use cost     yes            no             yes               server process
 --   arm in front                     yes            yes            no                game (client)
+--   flare launcher (think, hooks)    yes            no             yes               server process
+--   pp_armquality command            yes            to the server  yes (admins)      server process
 --
--- Order: the eight scripts only define functions while they load (core, auto hand, mount, quality, saw,
--- arm light, arm battery, arm in front; nothing calls the game). Then the features register: auto hand,
--- the mount, arm quality, saw surgery, the tool wheel, the arm light (after the wheel, whose light provider
--- it registers), the arm battery and the arm in front, whose installs are wrapped and never raise; then the
--- multiplayer-client return; then the upgrade step's own hooks.
+-- Order: the nine scripts only define functions while they load (core, auto hand, mount, quality, saw,
+-- arm light, arm battery, arm in front, flare launcher; nothing calls the game). Then the features register:
+-- auto hand, the mount, arm quality, saw surgery, the tool wheel, the arm light (after the wheel, whose light
+-- provider it registers), the arm battery, the arm in front and the flare launcher, whose installs are
+-- wrapped and never raise; then the multiplayer-client return; then the upgrade step's own hooks.
 -- Those Hook.Add calls are not wrapped, so they come last: a failure there cannot keep the client-side
 -- features from loading, and a joined client reaches the mount, arm quality, the saw, the wheel, the arm
 -- light's slice and the arm in front before the return (tests/lua/bundle.lua checks both).
@@ -72,6 +79,7 @@ dofile(PAP.Path .. "/Lua/saw.lua")
 dofile(PAP.Path .. "/Lua/armlight.lua")
 dofile(PAP.Path .. "/Lua/battery.lua")
 dofile(PAP.Path .. "/Lua/armdepth.lua")
+dofile(PAP.Path .. "/Lua/flare.lua")
 
 PAP.reset_state()
 
@@ -111,6 +119,11 @@ PAP.Battery.install(is_mp_client ~= true)
 -- The arm in front: drawing state, so client-side only (single player, a multiplayer client, a host's
 -- own game); a dedicated server registers nothing.
 PAP.ArmDepth.install(CLIENT == true)
+
+-- The flare launcher: its charge and shot where the game is authoritative (single player, a server
+-- process); a multiplayer client registers nothing (the server's drop, launch and light are synced). Its
+-- install never raises.
+PAP.Flare.install(is_mp_client ~= true)
 
 if is_mp_client then
     PAP.Log("loaded (v" .. PAP.VERSION .. ", multiplayer client): the server upgrades the arms.")

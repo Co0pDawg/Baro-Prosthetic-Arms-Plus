@@ -35,7 +35,7 @@
   <armwheel.medicarmprosthetic_advanced.mode2>Advanced Syringe Gun</armwheel.medicarmprosthetic_advanced.mode2>
   <armwheel.medicarmprosthetic_advanced.mode3>Medicine Pouch</armwheel.medicarmprosthetic_advanced.mode3>
   <entityname.diverarmprosthetic>Diver's Arm Prosthetic</entityname.diverarmprosthetic>
-  <entitydescription.diverarmprosthetic>A harpoon gun arm rebuilt with a working hand, a built in harpoon gun, diving knife, handheld sonar and flashlight.</entitydescription.diverarmprosthetic>
+  <entitydescription.diverarmprosthetic>A harpoon gun arm rebuilt with a working hand, a built in harpoon gun, diving knife, handheld sonar, flashlight and flare launcher.</entitydescription.diverarmprosthetic>
   <entityname.diverarm_harpoongun>Diver's Arm (Harpoon Gun)</entityname.diverarm_harpoongun>
   <entitydescription.diverarm_harpoongun>The built-in harpoon gun of a diver's arm prosthetic. Load it with spears.</entitydescription.diverarm_harpoongun>
   <entityname.diverarm_knife>Diver's Arm (Diving Knife)</entityname.diverarm_knife>
@@ -48,6 +48,9 @@
   <armwheel.medicarmprosthetic.mode4>Flashlight</armwheel.medicarmprosthetic.mode4>
   <armwheel.medicarmprosthetic_advanced.mode4>Flashlight</armwheel.medicarmprosthetic_advanced.mode4>
   <armwheel.diverarmprosthetic.mode4>Flashlight</armwheel.diverarmprosthetic.mode4>
+  <entityname.diverarm_flarelauncher>Diver's Arm (Flare Launcher)</entityname.diverarm_flarelauncher>
+  <entitydescription.diverarm_flarelauncher>The built-in flare launcher of a diver's arm prosthetic. Load it with up to two stacks of flares or glow sticks; aim and tap fire for a short lob, or hold fire up to a second to launch it far.</entitydescription.diverarm_flarelauncher>
+  <armwheel.diverarmprosthetic.mode5>Flare Launcher</armwheel.diverarmprosthetic.mode5>
   <entityname.armflashlight>Arm Flashlight</entityname.armflashlight>
   <entitydescription.armflashlight>The built-in flashlight of a prosthetic arm. Holds a battery cell, which also powers the lights on the arm's other tools.</entitydescription.armflashlight>
   <entityname.securityarmprosthetic>Security Arm Prosthetic</entityname.securityarmprosthetic>

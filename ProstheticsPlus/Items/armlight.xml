@@ -3,9 +3,9 @@
   <!--
     The arm light, shared by every arm of the package (Items/utilityarm.xml, medicarm.xml, diverarm.xml, securityarm.xml).
 
-    The flashlight mode: armflashlight below is the last own tool of every arm (utility arm mode 6, the medic arms'
-    and the Diver's Arm's mode 4, the Security Arm's mode 2; a weapon in the Security Arm's mount comes after
-    it, as mode 3, and carries no light). It is the vanilla flashlight (Content/Items/Tools/tools.xml, flashlight)
+    The flashlight mode: armflashlight below is a tool of every arm, the last own tool of all but the Diver's Arm
+    (utility arm mode 6, the medic arms' and the Diver's Arm's mode 4, the Security Arm's mode 2; the Diver's Arm's
+    flare launcher comes after it, as mode 5, and a weapon in the Security Arm's mount, as mode 3, with no light). It is the vanilla flashlight (Content/Items/Tools/tools.xml, flashlight)
     held in the arm's hand: a variant keeps the flashlight's Holdable with its two LightComponents (lit only
     while the Holdable is active, i.e. held, and switched by the battery's condition through their IsActive
     conditionals), the Holdable's OnActive drain of 0.2 condition per second from the contained mobilebattery

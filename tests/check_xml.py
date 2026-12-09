@@ -50,7 +50,7 @@ Checks, against the real game and Home & Harbor DLC files:
    mount's weapons one-handed in the installed game, its recipe, price and texts, its
    stun baton) and
    the arm light's rules (``checks/arm_light.py``: no arm has a light or panel of its
-   own, the shared flashlight is every arm's last tool, the flashlight tool, the
+   own, every arm has the shared flashlight (its last tool but for the Diver's Arm's flare launcher), the flashlight tool, the
    tools' beams, the DLC welder override's drift), the eye items' rules
    (``checks/eyes.py``: each copied part against the installed DLC eyes and health
    scanner, recipe, price, loot and tint) and the scooter leg's (``checks/legs.py``:

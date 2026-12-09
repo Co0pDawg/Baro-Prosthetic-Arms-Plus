@@ -113,14 +113,28 @@ def arm_tools() -> list[str]:
 
 
 class ArmTest(unittest.TestCase):
-    """No light of the arm's own; the flashlight is its last tool."""
+    """No light of the arm's own; the flashlight is its last tool (the Diver's Arm: then its flare launcher)."""
 
     def test_every_arm_is_clean(self) -> None:
-        """Each real arm has no light or panel and ends with the flashlight."""
+        """Each real arm has no light or panel and ends with the flashlight (or the tools allowed after it)."""
         for arm_id in arm_light.ARM_IDS:
             arm = element(arm_id)
             assert list(arm_light.check_no_arm_light(arm, arm_id)) == [], arm_id
-            assert list(arm_light.check_last_tool(arm, arm_id)) == [], arm_id
+            after = arm_light.AFTER_FLASHLIGHT.get(arm_id, ())
+            assert list(arm_light.check_last_tool(arm, arm_id, after)) == [], arm_id
+
+    def test_only_the_diver_arm_has_a_tool_after_the_flashlight(self) -> None:
+        """The flare launcher follows the flashlight; nothing else, and not before it."""
+        assert arm_light.AFTER_FLASHLIGHT == {
+            "diverarmprosthetic": ("diverarm_flarelauncher",)
+        }
+        arm = element("diverarmprosthetic")
+        problems = list(arm_light.check_last_tool(arm, "a"))
+        assert has(problems, "the last tool must be armflashlight, once"), problems
+        swapped = "diverarm_harpoongun,diverarm_knife,diverarm_sonar,diverarm_flarelauncher,armflashlight"
+        arm.find("ItemContainer").set("spawnwithid", swapped)
+        problems = list(arm_light.check_last_tool(arm, "a", ("diverarm_flarelauncher",)))
+        assert has(problems, "armflashlight, once, then diverarm_flarelauncher"), problems
 
     def test_an_arm_light_or_panel_is_named(self) -> None:
         """A LightComponent anywhere in the arm, or a CustomInterface, fails."""
@@ -156,16 +170,17 @@ class ArmTest(unittest.TestCase):
     def test_the_last_mode_sprite_shows_the_hand_holding_it(self) -> None:
         """Mode N must exist once per Wearable, show the hand, and copy mode 0."""
         arm = element("diverarmprosthetic")
+        after = arm_light.AFTER_FLASHLIGHT["diverarmprosthetic"]
         wearable = arm.find("Wearable")
         last = [s for s in wearable.findall("Sprite") if engine.sprite_mode(s) == 4][0]
         wearable.remove(last)
-        problems = list(arm_light.check_last_tool(arm, "a"))
+        problems = list(arm_light.check_last_tool(arm, "a", after))
         assert has(problems, "Wearable[0] has 0 sprite(s) for mode 4"), problems
         arm = element("diverarmprosthetic")
         wearable = arm.findall("Wearable")[1]
         last = [s for s in wearable.findall("Sprite") if engine.sprite_mode(s) == 4][0]
         last.set("sourcerect", "0,0,1,1")
-        problems = list(arm_light.check_last_tool(arm, "a"))
+        problems = list(arm_light.check_last_tool(arm, "a", after))
         assert has(problems, "Wearable[1] mode 4 sprite hides the hand"), problems
         arm = element("medicarmprosthetic_advanced")
         wearable = arm.find("Wearable")
@@ -255,6 +270,7 @@ class BeamTest(unittest.TestCase):
             "medicarm_syringegun",
             "medicarm_advancedsyringegun",
             "diverarm_harpoongun",
+            "diverarm_flarelauncher",
         )
         assert arm_light.GLOW_TOOLS == (
             "utilityarm_crowbar",

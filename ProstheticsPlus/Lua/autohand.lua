@@ -41,16 +41,16 @@ local AH = UAP.AutoHand or {}
 UAP.AutoHand = AH
 
 -- The arms auto hand serves, by identifier, each with its own tools (its ItemContainer's spawnwithid in
--- Items/*.xml). Add an arm here to give it auto hand. The upgrade step in core.lua keeps its own,
--- utility-arm-only list (UAP.ARM_IDS). An arm's tool in its hand is recognised by its identifier,
+-- Items/*.xml). Add an arm here to give it auto hand. The upgrade step in core.lua keeps its own
+-- per-arm lists (UAP.ARMS). An arm's tool in its hand is recognised by its identifier,
 -- not by the game's marks, which say that some prosthetic's tool is held but not whose:
 -- Item.ProstheticSwappableIndex is set on every tool an arm links and never cleared by the game
 -- (SwappableProsthetic.cs:248-253, Item.cs:358; Lua/mount.lua clears it on an unmounted weapon), and
 -- IsStuckInHandSlot is any held item that cannot be unheld (Item.cs:1312), an arm blade's blade too.
 -- The advanced arm's scanner is a component of the arm, never in a hand, so it is no tool here. Every
--- arm ends with the shared armflashlight (Items/armlight.xml), so that identifier is a tool of each of
--- them. A weapon mounted on a Security Arm (Lua/mount.lua) is that arm's tool too, though not listed
--- here: AH.is_arm_tool asks the mount.
+-- arm has the shared armflashlight (Items/armlight.xml), so that identifier is a tool of each of
+-- them; the Diver's Arm's flare launcher comes after it. A weapon mounted on a Security Arm
+-- (Lua/mount.lua) is that arm's tool too, though not listed here: AH.is_arm_tool asks the mount.
 AH.ARM_TOOLS = {
     utilityarmprosthetic = UAP.ALL_TOOLS,
     utilityarmprosthetic_damaged = UAP.ALL_TOOLS,
@@ -58,7 +58,9 @@ AH.ARM_TOOLS = {
     medicarmprosthetic_advanced = {
         "medicarm_bonesaw", "medicarm_advancedsyringegun", "medicarm_pouch", "armflashlight",
     },
-    diverarmprosthetic = { "diverarm_harpoongun", "diverarm_knife", "diverarm_sonar", "armflashlight" },
+    diverarmprosthetic = {
+        "diverarm_harpoongun", "diverarm_knife", "diverarm_sonar", "armflashlight", "diverarm_flarelauncher",
+    },
     securityarmprosthetic = { "securityarm_stunbaton", "armflashlight" },
 }
 AH.CHECK_INTERVAL = 0.25 -- seconds between switch-back checks

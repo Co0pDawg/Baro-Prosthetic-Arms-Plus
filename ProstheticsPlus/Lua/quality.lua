@@ -65,6 +65,17 @@
 --     contents, removecontaineditemsondeconstruct), a gun going into the gun slot of a harpoon gun tool inside a
 --     deconstructor, and, while this file is off, any gun going into the gun slot. A check that raises while it
 --     looks at a Diver's Arm or a gun put refuses.
+--   * The console command pp_armquality <0-3|normal|good|excellent|masterwork> [character name] (where the game
+--     is authoritative: single player, a server process; Game.AddCommand, and on a server
+--     Game.AssignOnClientRequestExecute): sets Item.Quality on the package arms the named character wears (the
+--     controlled character in single player, the requesting client's own character on a server) and hands it
+--     down. A multiplayer client registers nothing, so the game relays the command to the server
+--     (DebugConsole.ExecuteCommand), which checks the client's permission (DebugConsole.ExecuteClientCommand:
+--     the host passes, any other client needs the console permission and this command, givecommandperm). The
+--     change is the server's alone: the game sends an item's quality only in its spawn data (above), so every
+--     client, the requester's and the host's own game included, sees the new level only once the items are sent
+--     again, from the next round or load of a campaign. LuaCs's Game.AddCommand drops its isCheat argument
+--     (LuaGame.cs:429-447), so the command never needs cheats on. Not tested in game.
 -- Every patch, hook and engine call is wrapped: a failure logs "arm quality off: <reason>" once, closes every
 -- gun slot again, gives every gun its own firing values back (best effort) and stops the rest. Tools keep the
 -- quality they have. The two refusal patches are registered first, so they stay on.
@@ -553,6 +564,137 @@ function Q.on_save_and_quit()
     Q.on_round_end()
 end
 
+-- The console command ---------------------------------------------------------------------------------
+
+Q.COMMAND = "pp_armquality"
+Q.LEVEL_NAMES = { "normal", "good", "excellent", "masterwork" } -- quality levels 0-3 (Quality.MaxQuality is 3)
+Q.COMMAND_HELP = "pp_armquality <0-3|normal|good|excellent|masterwork> [character name]: sets the quality level of"
+    .. " the Prosthetics Plus arms a character wears, and so of their built-in tools (yours without a name). In"
+    .. " multiplayer it runs on the server, for the host or a client given the command; every client, yours"
+    .. " included, sees the new level only once the items are sent again, from the next round or load of a"
+    .. " campaign (the game sends an item's quality only when it spawns)."
+
+-- The level `text` names (a number 0-3 or a level name, any case), or nil.
+function Q.parse_level(text)
+    if text == nil then return nil end
+    local s = string.lower(tostring(text))
+    local n = tonumber(s)
+    if n ~= nil then
+        if n == math.floor(n) and n >= 0 and n < #Q.LEVEL_NAMES then return n end
+        return nil
+    end
+    for i, name in ipairs(Q.LEVEL_NAMES) do
+        if name == s then return i - 1 end
+    end
+    return nil
+end
+
+-- The package arms `character` wears, left then right.
+function Q.worn_arms(character)
+    local out = {}
+    local inventory = character.Inventory
+    if inventory == nil then return out end
+    for _, side in ipairs(UAP.SIDES) do
+        local arm = inventory.GetItemInLimbSlot(InvSlotType[side.prosthetic])
+        if Q.is_arm(arm) then out[#out + 1] = arm end
+    end
+    return out
+end
+
+-- The character named `name` (any case), or nil.
+function Q.find_character(name)
+    local wanted = string.lower(name)
+    for _, character in ipairs(UAP.to_array(Character.CharacterList)) do
+        if character.Removed ~= true and string.lower(tostring(character.Name)) == wanted then return character end
+    end
+    return nil
+end
+
+-- Runs pp_armquality with `args` (its words after the name; a name may be several words) for the character
+-- `default` when no name is given. Sets the Quality of each package arm the character wears and hands it down
+-- to the arm's tools (Q.hand_down). Returns the reply.
+function Q.run_command(args, default)
+    args = UAP.to_array(args)
+    local usage = "usage: " .. Q.COMMAND .. " <0-3|normal|good|excellent|masterwork> [character name]"
+    if Q.enabled ~= true then return Q.COMMAND .. ": arm quality is off; nothing changed" end
+    local level = Q.parse_level(args[1])
+    if level == nil then return usage end
+    local character, name
+    if #args >= 2 then
+        name = table.concat(args, " ", 2)
+        character = Q.find_character(name)
+        if character == nil then return Q.COMMAND .. ": no character named \"" .. name .. "\"" end
+    else
+        character = default
+        if character == nil then return Q.COMMAND .. ": no character of yours; name one. " .. usage end
+    end
+    name = tostring(character.Name)
+    local arms = Q.worn_arms(character)
+    if #arms == 0 then return Q.COMMAND .. ": " .. name .. " wears no Prosthetics Plus arm" end
+    local set, kept = 0, {}
+    local ok, err = pcall(function()
+        for _, arm in ipairs(arms) do
+            arm.Quality = level
+            -- Item.Quality ignores a write to an item without a Quality component (Item.cs:1074-1087)
+            if arm.Quality == level then
+                set = set + 1
+                Q.hand_down(arm)
+            else
+                kept[#kept + 1] = tostring(arm.Name)
+            end
+        end
+    end)
+    if not ok then
+        Q.fail(err)
+        return Q.COMMAND .. ": failed, arm quality is off: " .. tostring(err)
+    end
+    local reply = Q.COMMAND .. ": " .. set .. " of " .. name .. "'s arms set to " .. Q.LEVEL_NAMES[level + 1]
+    if #kept > 0 then reply = reply .. "; without a quality level: " .. table.concat(kept, ", ") end
+    if set > 0 and Game.IsMultiplayer == true then
+        reply = reply .. " (every client, yours included, sees it from the next round or load)"
+    end
+    return reply
+end
+
+-- The character a local console means without a name: the one controlled (single player); a dedicated server
+-- has none.
+local function controlled()
+    local ok, character = pcall(function() return Character.Controlled end)
+    if ok then return character end
+    return nil
+end
+
+-- A client's request (the server checks its permission first, DebugConsole.ExecuteClientCommand): the reply
+-- goes to that client's console.
+function Q.on_client_command(client, _, args)
+    local ok, reply = pcall(Q.run_command, args, client.Character)
+    if not ok then reply = Q.COMMAND .. ": failed: " .. tostring(reply) end
+    local sent = pcall(function() Game.Server.SendConsoleMessage(reply, client) end)
+    if not sent then UAP.Log(reply) end
+end
+
+-- The local console (single player, a dedicated server's own console).
+function Q.on_command(args)
+    local ok, reply = pcall(Q.run_command, args, controlled())
+    if not ok then reply = Q.COMMAND .. ": failed: " .. tostring(reply) end
+    UAP.Log(reply)
+end
+
+-- Registers the command where the game is authoritative; a multiplayer client relays an unknown command to
+-- the server (DebugConsole.ExecuteCommand). The game's permission check covers a client's request: the host
+-- passes, any other client needs the console permission and this command (givecommandperm). A failure here
+-- logs one line and leaves the rest of arm quality on.
+local function add_command()
+    local ok, err = pcall(function()
+        Game.RemoveCommand(Q.COMMAND) -- a Lua reload adds it once
+        Game.AddCommand(Q.COMMAND, Q.COMMAND_HELP, Q.on_command, function()
+            return { { "0", "1", "2", "3", "normal", "good", "excellent", "masterwork" } }
+        end)
+        if SERVER == true then Game.AssignOnClientRequestExecute(Q.COMMAND, Q.on_client_command) end
+    end)
+    if not ok then UAP.Log("arm quality: no " .. Q.COMMAND .. " command (" .. tostring(err) .. ")") end
+end
+
 -- Install --------------------------------------------------------------------------------------------
 
 -- The RelatedItem and ContentXElement types, then each private setter: a missing one is only that value
@@ -574,8 +716,8 @@ local function make_accessible()
 end
 
 -- Registers the two refusal patches first (they stay if anything after them fails), then makes the members
--- reachable and registers the rest on every process, and the shot's cost where `authoritative` (single
--- player, a server process).
+-- reachable and registers the rest on every process, and the shot's cost and the console command where
+-- `authoritative` (single player, a server process).
 function Q.install(authoritative)
     Q.reset()
     Q.enabled = true
@@ -624,6 +766,7 @@ function Q.install(authoritative)
         Q.fail(err)
         return
     end
+    if Q.authoritative then add_command() end
     if UAP.is_round_running() then Q.apply_all() end
     if Q.enabled then UAP.Log("arm quality on") end
 end

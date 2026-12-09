@@ -12,11 +12,11 @@
     No requiresrecipe: unlocking it through the DLC's research would need a second TechnologyRecipeUnlock for a
     DLC technology, which could replace the DLC's own unlocks and cannot be checked offline. Anyone can make it: RequiredSkill sets the speed (20 s at medical 50, slower below) and the chance of a quality level (Quality, below).
     Mode 4 is the arm flashlight (armflashlight, Items/armlight.xml), shared by every arm of the package and
-    always the last tool: it holds the battery. The arm carries no light of its own; each other tool carries the
+    the medic arms' last tool: it holds the battery. The arm carries no light of its own; each other tool carries the
     arm light (a beam on the syringe guns, a glow on the saw and the pouch), fed by that flashlight's battery and
     switched from the tool wheel (Lua/armlight.lua).
-    The medic arms were never released, so no upgrade step adds the flashlight: a Medic Arm from a test save made
-    before the flashlight (three tools) gets no flashlight and no upgrade, and a new arm is needed.
+    With LuaCs, a Medic Arm saved before the flashlight (three tools) gets it from the upgrade step (Lua/core.lua),
+    in its own slot, so modes 1-3 keep their numbers (SpawnWithIdOnce never spawns it into a saved arm).
     Quality: a Quality component with no stats (the fabricator gives a level only to an item with one,
     Fabricator.cs:663); the level comes from the recipe's RequiredSkill, medical 50, and the maker's talents
     (Fabricator.cs:660-735): above medical 60 a chance of +1 (certain at 100), above 80 a further chance of +2, also certain at 100 (so a maker at 100 makes it excellent). None

@@ -21,6 +21,11 @@
 --     LuaCs runs it (LuaPatcherService.cs:550-580): no returned value keeps the result.
 --   * A character's inventory has IsInLimbSlot and GetItemInLimbSlot by InvSlotType number; a crate's has
 --     neither (reading one raises).
+--   * The console command (LuaGame.cs): Game.AddCommand(name, help, fn, getValidArgs) records it,
+--     Game.RemoveCommand(name) drops it, Game.AssignOnClientRequestExecute(name, fn) records the client-request
+--     handler (it exists only where SERVER is true), Game.Server.SendConsoleMessage(text, client) records the
+--     reply (world.console_fails makes it raise). Character.CharacterList is world.characters; reading
+--     Character.Controlled raises where world.no_controlled is set (a dedicated server has none).
 
 local mod_dir = assert((...), "run through tests/run_tests.lua")
 
@@ -451,9 +456,36 @@ local function install_stubs()
         hooks = {}, patch_list = {}, patch_ids = {}, items = {}, logs = {}, ops = {}, accessible = {},
         registered = {}, round_started = true,
     }
-    Game = setmetatable({ Paused = false, IsMultiplayer = false }, {
+    world.commands, world.client_commands, world.console, world.characters = {}, {}, {}, {}
+    Game = setmetatable({
+        Paused = false, IsMultiplayer = false,
+        AddCommand = function(name, help, fn, valid)
+            assert(world.commands[name] == nil, "a command added twice")
+            world.commands[name] = { help = help, fn = fn, valid = valid }
+        end,
+        RemoveCommand = function(name) world.commands[name] = nil end,
+        AssignOnClientRequestExecute = function(name, fn)
+            assert(SERVER == true, "AssignOnClientRequestExecute exists only on a server")
+            assert(world.commands[name] ~= nil, "AssignOnClientRequestExecute failed: no command " .. name)
+            world.client_commands[name] = fn
+        end,
+        Server = {
+            SendConsoleMessage = function(text, client)
+                if world.console_fails then error("no server") end
+                world.console[#world.console + 1] = { text = text, client = client }
+            end,
+        },
+    }, {
         __index = function(_, key) if key == "RoundStarted" then return world.round_started end end,
     })
+    SERVER = world.server == true
+    Character = setmetatable({}, { __index = function(_, key)
+        if key == "CharacterList" then return copy(world.characters) end
+        if key == "Controlled" then
+            if world.no_controlled then error("Controlled is client-side") end
+            return world.controlled
+        end
+    end })
     Hook = {
         HookMethodType = { Before = "Before", After = "After" },
         Add = function(event, name, fn)
@@ -1146,6 +1178,150 @@ test("the guards stay when the module fails later; the slots close and the guns 
     check("out", put(new_crate(), coil, 1))
     eq("a gun into the slot is refused while off", put(gun, coil, 3), false)
     eq("the patches do nothing while off", raw(gun).quality, 2)
+end)
+
+-- The console command ---------------------------------------------------------------------------------
+
+-- A world with a Diver's Arm of quality 0 on the left of "Test Diver" (the controlled character) and a Security
+-- Arm on the right, an arm-less "Second" and "Third" wearing a utility arm of another mod's make (no Quality).
+local function command_world(opts)
+    opts = opts or {}
+    install_stubs()
+    world.server = opts.server
+    SERVER = opts.server == true
+    local ann = new_character()
+    ann.Name = "Test Diver"
+    local diver = new_arm("diverarmprosthetic", "D", 0)
+    wear(ann, diver, "Left")
+    local security = new_arm("securityarmprosthetic", "S", 0)
+    wear(ann, security, "Right")
+    local knife = draw(ann, diver, "diverarm_knife")
+    local bob = new_character()
+    bob.Name = "Second"
+    local cy = new_character()
+    cy.Name = "Third"
+    local plain = new_item("utilityarmprosthetic", "U", { has_quality = false })
+    raw(plain).Name = "Utility Arm"
+    give_inventory(plain, 6, { DrawInventory = false })
+    wear(cy, plain, "Left")
+    world.characters = { ann, bob, cy }
+    world.controlled = ann
+    world.authoritative = opts.authoritative
+    local Q = load_quality()
+    return Q, ann, diver, security, knife, bob, cy, plain
+end
+
+local function run(args)
+    world.logs = {}
+    world.commands.pp_armquality.fn(args)
+    return world.logs[#world.logs]
+end
+
+test("command: registered once where authoritative, with its help and argument list; never on a client", function()
+    local Q = command_world()
+    local command = world.commands.pp_armquality
+    check("registered", command ~= nil)
+    check("help names the form", command.help:find("pp_armquality <0-3|normal|good|excellent|masterwork>"
+        .. " [character name]", 1, true) == 1, command.help)
+    check("help says every client sees it from the next round", command.help:find("every client, yours included,"
+        .. " sees the new level only once the items are sent again, from the next round or load", 1, true) ~= nil)
+    eq("argument list", table.concat(command.valid()[1], ","), "0,1,2,3,normal,good,excellent,masterwork")
+    eq("no client handler in single player", world.client_commands.pp_armquality, nil)
+    eq("no failure line", logs_matching("no pp_armquality command"), 0)
+    Q.install(true) -- a Lua reload: removed, then added again
+    check("still once", world.commands.pp_armquality ~= nil)
+    command_world({ authoritative = false })
+    eq("a multiplayer client registers none (the game relays it to the server)", world.commands.pp_armquality, nil)
+    command_world({ server = true })
+    check("a server assigns the client-request handler", world.client_commands.pp_armquality ~= nil)
+end)
+
+test("command: the level is a number 0-3 or a level name in any case", function()
+    local Q = command_world()
+    for text, want in pairs({ ["0"] = 0, ["1"] = 1, ["2"] = 2, ["3"] = 3, normal = 0, Good = 1, EXCELLENT = 2,
+        masterwork = 3 }) do
+        eq("level " .. text, Q.parse_level(text), want)
+    end
+    for _, text in ipairs({ "4", "-1", "1.5", "great", "", "x2" }) do eq("no level: " .. text, Q.parse_level(text), nil) end
+    eq("no level: none", Q.parse_level(nil), nil)
+    check("a bad level gives the usage", run({ "great" }):find("usage: pp_armquality <0-3|", 1, true) ~= nil)
+    check("no level gives the usage", run({}):find("usage: pp_armquality", 1, true) ~= nil)
+    eq("nothing changed", raw(world.controlled.Inventory.limbs.LeftHandProsthetic).quality, 0)
+end)
+
+test("command: sets the worn arms' quality and hands it down to their tools, yours without a name", function()
+    local _, _, diver, security, knife = command_world()
+    local reply = run({ "excellent" })
+    eq("the Diver's Arm", raw(diver).quality, 2)
+    eq("the Security Arm", raw(security).quality, 2)
+    eq("the knife in the hand", raw(knife).quality, 2)
+    eq("the gun in the arm", raw(tool(diver, "diverarm_harpoongun")).quality, 2)
+    eq("the baton in the arm", raw(tool(security, "securityarm_stunbaton")).quality, 2)
+    check("reply", reply == "[ProstheticsPlus] pp_armquality: 2 of Test Diver's arms set to excellent", reply)
+    run({ "0" })
+    eq("back to normal", raw(diver).quality, 0)
+    eq("the knife too", raw(knife).quality, 0)
+end)
+
+test("command: a name of several words, any case; an unknown name or a character with no arm changes nothing",
+    function()
+    local _, _, diver = command_world()
+    world.controlled = nil
+    check("by name", run({ "3", "test", "DIVER" }):find("1 of", 1, true) == nil)
+    eq("masterwork", raw(diver).quality, 3)
+    check("unknown", run({ "1", "Nobody" }):find('no character named "Nobody"', 1, true) ~= nil)
+    check("no arm", run({ "1", "Second" }):find("Second wears no Prosthetics Plus arm", 1, true) ~= nil)
+    eq("unchanged", raw(diver).quality, 3)
+    check("no character of yours", run({ "1" }):find("no character of yours; name one", 1, true) ~= nil)
+    check("an arm without a quality level is named", run({ "2", "Third" }):find("0 of Third's arms set to excellent;"
+        .. " without a quality level: Utility Arm", 1, true) ~= nil, world.logs[#world.logs])
+end)
+
+test("command: another arm prosthetic worn (the DLC's harpoon arm) is never set", function()
+    local _, _, diver, _, _, bob = command_world()
+    local dlc = new_item("prostheticharpoongun", "DLC", { quality = 1 })
+    raw(dlc).Name = "Harpoon Gun Arm"
+    wear(bob, dlc, "Left")
+    check("alone: no arm of the mod", run({ "3", "Second" }):find("Second wears no Prosthetics Plus arm", 1, true)
+        ~= nil, world.logs[#world.logs])
+    eq("its quality unchanged", raw(dlc).quality, 1)
+    world.controlled.Inventory.limbs.RightHandProsthetic = dlc
+    local reply = run({ "3" })
+    check("beside a Diver's Arm only that one is set", reply:find("1 of Test Diver's arms set to masterwork", 1, true)
+        ~= nil, reply)
+    eq("the Diver's Arm set", raw(diver).quality, 3)
+    eq("the DLC arm still unchanged", raw(dlc).quality, 1)
+end)
+
+test("command: on a dedicated server's own console a name is needed; a client's request targets its character",
+    function()
+    local _, ann, diver = command_world({ server = true })
+    Game.IsMultiplayer = true
+    world.no_controlled = true
+    check("own console without a name", run({ "2" }):find("no character of yours", 1, true) ~= nil)
+    check("own console with a name", run({ "good", "Test", "Diver" }):find("1 of", 1, true) == nil)
+    eq("good", raw(diver).quality, 1)
+    local client = { Name = "client", Character = ann }
+    world.client_commands.pp_armquality(client, { X = 0, Y = 0 }, { "masterwork" })
+    eq("the requester's own arms", raw(diver).quality, 3)
+    eq("one reply to that client", #world.console, 1)
+    eq("to that client", world.console[1].client, client)
+    check("the reply says when clients see it", world.console[1].text:find("2 of Test Diver's arms set to masterwork"
+        .. " (every client, yours included, sees it from the next round or load)", 1, true) ~= nil,
+        world.console[1].text)
+    world.client_commands.pp_armquality({ Name = "spectator" }, { X = 0, Y = 0 }, { "1" })
+    check("no character: told so", world.console[2].text:find("no character of yours", 1, true) ~= nil)
+    world.console_fails = true
+    world.logs = {}
+    world.client_commands.pp_armquality(client, { X = 0, Y = 0 }, { "1" })
+    eq("a reply that cannot be sent is logged", logs_matching("[ProstheticsPlus] pp_armquality: 2 of Test Diver's"), 1)
+end)
+
+test("command: with arm quality off it changes nothing", function()
+    local Q, _, diver = command_world()
+    Q.fail("test")
+    check("says so", run({ "3" }):find("arm quality is off; nothing changed", 1, true) ~= nil)
+    eq("unchanged", raw(diver).quality, 0)
 end)
 
 test("a guard check that raises refuses the put or sale it looks at", function()

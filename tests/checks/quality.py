@@ -68,6 +68,7 @@ NO_STATS = {
     "medicarm_advancedsyringegun": "advancedsyringegun",
     "medicarm_pouch": None,
     "diverarm_sonar": "handheldsonar",
+    "diverarm_flarelauncher": None,
 }
 GUN_ID = "diverarm_harpoongun"
 COIL_ID = "harpooncoilrifle"

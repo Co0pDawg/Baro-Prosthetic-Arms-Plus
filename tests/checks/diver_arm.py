@@ -1,14 +1,15 @@
-"""The Diver's Arm checks: the arm, its harpoon gun, diving knife and handheld sonar.
+"""The Diver's Arm checks: the arm, its harpoon gun, diving knife, handheld sonar and flare launcher.
 
 On the shared engine, with the medic arms' arm and tool rules (``checks/medic_arm.py``);
-the arm light (no light of its own, the shared flashlight as its last tool, the tools'
+the arm light (no light of its own, the shared flashlight before the flare launcher, the tools'
 beams) is checked by ``checks/arm_light.py``:
 
 * the arm (``diverarmprosthetic``), its wrist sonar sprites aside, passes the medic
-  arms' arm check (one ItemContainer whose ``spawnwithid`` is its four tools in mode
-  order, the shared ``armflashlight`` last, capacity 4, two Wearables with the forearm
-  and one hand sprite per mode on their own hand), with the hand hidden in mode 1 (the
-  harpoon gun, as on the DLC arm) and shown in modes 0, 2, 3 and 4; it has a plain
+  arms' arm check (one ItemContainer whose ``spawnwithid`` is its five tools in mode
+  order, the shared ``armflashlight`` then the flare launcher last, capacity 5, two
+  Wearables with the forearm and one hand sprite per mode on their own hand), with the
+  hand hidden in modes 1 and 5 (the harpoon gun, as on the DLC arm, and the flare
+  launcher, mounted the same way) and shown in modes 0, 2, 3 and 4; it has a plain
   SwappableProsthetic (no ``ForceMode``, which would lock it in one mode as the DLC arm
   is);
 * it looks like the installed DLC Harpoon Gun Arm (``prostheticharpoongun``): its item
@@ -60,13 +61,24 @@ beams) is checked by ``checks/arm_light.py``:
   wrist), its InventoryIcon is its parent's (the hand slot and the wheel show the
   sonar), and its Holdable does not pose the arm (``POSE_ATTRIBUTES`` absent or 0,0).
 
+* the flare launcher (``diverarm_flarelauncher``, its own item, no variant) passes the
+  medic arms' tool check and has an InventoryIcon; it is hidden in menus, shootable
+  with the aim (``isshootable``, ``requireaimtouse``: Lua/flare.lua fires on the
+  release), has no RangedWeapon, Throwable or Projectile (the game would fire or throw
+  it itself), and has one ItemContainer of ``LAUNCHER_SLOTS`` slots of
+  ``LAUNCHER_STACK`` that takes exactly ``LAUNCHER_LOAD``, nothing else; each item of
+  that list the installed game defines (``flare``, ``alienflare``, ``glowstick``)
+  carries a LightComponent and stacks to at least ``LAUNCHER_STACK`` in a container
+  (``check_load``; the EK items, by tag and identifier, are checked against the
+  installed EK file by ``tests/test_diver_arm.py`` when it is present).
+
 ``check_sonar_on`` runs the sonar's tool rules on another mod's ``handheldsonar`` (a
 variant inherits whichever definition is active), for Mining Sonar Plus.
 """
 
 import copy
 import xml.etree.ElementTree as ET
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 
 from checks.engine import (
@@ -108,16 +120,27 @@ GUN_ID = "diverarm_harpoongun"
 KNIFE_ID = "diverarm_knife"
 SONAR_ID = "diverarm_sonar"
 TOOLS = (GUN_ID, KNIFE_ID, SONAR_ID)
-# The arm's tools in mode order: its own three, then the package's shared flashlight.
-ARM_TOOLS = (*TOOLS, "armflashlight")
+LAUNCHER_ID = "diverarm_flarelauncher"
+# The arm's tools in mode order: its own three, the package's shared flashlight, then the
+# flare launcher (added after the flashlight, so an arm saved before keeps its modes).
+ARM_TOOLS = (*TOOLS, "armflashlight", LAUNCHER_ID)
+# The launcher's load: two slots of eight, vanilla's three lights and EK Utility's
+# chemlights (by tag) and electro flare (by identifier); nothing depends on EK.
+LAUNCHER_SLOTS = 2
+LAUNCHER_STACK = 8
+LAUNCHER_LOAD = ("flare", "alienflare", "glowstick", "ek_chemlight", "ekutility_electroflare")
+VANILLA_LOAD = ("flare", "alienflare", "glowstick")
+# Components with which the game would fire or throw the launcher itself.
+LAUNCHER_FORBIDDEN = ("rangedweapon", "throwable", "projectile")
 VARIANT_BASES = {
     GUN_ID: "harpoongun", KNIFE_ID: "divingknife", SONAR_ID: "handheldsonar"
 }
 # The DLC Harpoon Gun Arm (DLC Prosthetics.xml:605-636) and its gun (:637-660).
 DLC_ARM_ID = "prostheticharpoongun"
 DLC_GUN_ID = "prostheticharpoongun_harpoongun"
-# The hand is hidden (the 1x1 sprite) only while the harpoon gun is out.
-HIDDEN_HAND_MODES = (1,)
+# The hand is hidden (the 1x1 sprite) only while the harpoon gun or the flare launcher is
+# out (both mounted on the forearm).
+HIDDEN_HAND_MODES = (1, 5)
 # What the arm copies from the DLC arm's look, compared element by element.
 LOOK_PARTS = ("Sprite", "Body")
 # The worn forearm is the DLC forearm sprite cut at the wrist: its top 54 rows, so its
@@ -165,7 +188,7 @@ BATTERY_TAG = "mobilebattery"
 # The knife is held like the vanilla diving knife: these MeleeWeapon values and the
 # item's scale equal the installed knife's.
 KNIFE_HOLD = ("handle1", "holdangle", "aimpos")
-REQUIRED_IDS = (ARM_ID, *TOOLS)
+REQUIRED_IDS = (ARM_ID, *TOOLS, LAUNCHER_ID)
 OVERRIDE_IDS: tuple[str, ...] = ()
 
 # (mod-relative file name, element, is an <Override>) by lower-case identifier.
@@ -713,6 +736,71 @@ def check_sonar_on(item: ET.Element, base: ET.Element, label: str) -> Iterator[s
     yield from check_sonar(merged, base, label)
 
 
+def item_stack(item: ET.Element) -> int:
+    """Return how many of ``item`` stack in an item container (ItemPrefab.MaxStackSize).
+
+    An ItemContainer slot holds the item's ``maxstacksize`` (default 1); the
+    ``maxstacksizecharacterinventory`` limit is for a character's own slots.
+    """
+    value = parse_float(attr(item, "maxstacksize") or "1")
+    return int(value or 1)
+
+
+def check_load(
+    items: Mapping[str, ET.Element], ids: Iterable[str], label: str
+) -> Iterator[str]:
+    """Yield a problem unless each of ``ids`` is defined, lights and stacks to eight.
+
+    Args:
+        items: Item definitions by lower-case identifier (the game's, or EK's).
+        ids: The identifiers the launcher's Containable names that ``items`` must define.
+        label: How to name the launcher in messages.
+    """
+    for identifier in ids:
+        item = items.get(identifier)
+        if item is None:
+            yield f"{label}: loads {identifier}, which the installed files do not define"
+            continue
+        if not any(e.tag.lower() == "lightcomponent" for e in item.iter()):
+            yield f"{label}: loads {identifier}, which has no LightComponent to light"
+        if item_stack(item) < LAUNCHER_STACK:
+            yield (
+                f"{label}: loads {identifier}, which stacks to {item_stack(item)} in a "
+                f"container, under the launcher's {LAUNCHER_STACK}"
+            )
+
+
+def check_launcher(item: ET.Element, index: GameIndex, label: str) -> Iterator[str]:
+    """Yield the flare launcher's problems (see the module docstring)."""
+    if attr(item, "variantof") is not None:
+        yield f"{label}: is a variant; the launcher is its own item"
+    yield from check_tool(item, label)
+    yield from check_icon(item, label)
+    if not is_true(attr(item, "hideinmenus")):
+        yield f'{label}: needs hideinmenus="true" (a tool of the arm only)'
+    for name in ("isshootable", "requireaimtouse"):
+        if not is_true(attr(item, name)):
+            yield f'{label}: needs {name}="true" (Lua/flare.lua fires on the aimed release)'
+    for component in item:
+        if component.tag.lower() in LAUNCHER_FORBIDDEN:
+            yield f"{label}: has a {component.tag}; the game would fire or throw it itself"
+    containers = children(item, "ItemContainer")
+    if len(containers) != 1:
+        yield f"{label}: want one ItemContainer, found {len(containers)}"
+    else:
+        container = containers[0]
+        capacity, stack = attr(container, "capacity"), attr(container, "maxstacksize")
+        if capacity != str(LAUNCHER_SLOTS) or stack != str(LAUNCHER_STACK):
+            yield (
+                f"{label}: ItemContainer capacity {capacity}, maxstacksize {stack}; want "
+                f"{LAUNCHER_SLOTS} slots of {LAUNCHER_STACK}"
+            )
+        takes = [split_list(attr(c, "items")) for c in children(container, "Containable")]
+        if takes != [list(LAUNCHER_LOAD)]:
+            yield f"{label}: Containable items {takes}, want [{list(LAUNCHER_LOAD)}]"
+    yield from check_load(index.items, VANILLA_LOAD, label)
+
+
 def check_part(
     defined: Defined,
     game_dir: Path,
@@ -729,7 +817,7 @@ def check_part(
         index: The game index.
         mod_keys: The text keys the mod's Text files define.
     """
-    yield from check_quality((ARM_ID, *TOOLS), defined, index)
+    yield from check_quality((ARM_ID, *TOOLS, LAUNCHER_ID), defined, index)
     if ARM_ID in defined:
         source, arm, _ = defined[ARM_ID]
         label = f"{source}: {ARM_ID}"
@@ -747,6 +835,11 @@ def check_part(
         else:
             yield from check_mount(arm, sonar, label)
         yield from check_recipe(arm, index, label)
+
+    if LAUNCHER_ID in defined:
+        source, item, _ = defined[LAUNCHER_ID]
+        yield from check_launcher(item, index, f"{source}: {LAUNCHER_ID}")
+        yield from check_paths(item, source, game_dir, mod_dir, index)
 
     for tool in TOOLS:
         if tool not in defined:

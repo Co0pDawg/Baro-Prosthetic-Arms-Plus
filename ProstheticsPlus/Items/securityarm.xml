@@ -4,7 +4,8 @@
     Security Arm. A new item (no override), built as medicarmprosthetic is (Items/medicarm.xml): the arm blade's item
     sprite, icon, forearm and hand sprites (DLC Prosthetics.xml:233-282), tinted pale red so the arms tell apart.
     Modes: 0 bare hand, 1 stun baton (securityarm_stunbaton below), 2 flashlight (the shared armflashlight,
-    Items/armlight.xml), and 3 the mounted weapon while one is mounted. The hand shows in every mode and holds the
+    Items/armlight.xml), and 3 the mounted weapon while one is mounted. With LuaCs a saved arm without the flashlight
+    gets it from the upgrade step (Lua/core.lua) in its own slot. The hand shows in every mode and holds the
     tool. No PreferredContainer has a spawnprobability, so it never spawns as loot; sold="false" and no store entry,
     so no store sells it. Base price: the Medic Arm's 700 plus the stun baton's 200.
 

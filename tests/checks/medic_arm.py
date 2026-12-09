@@ -38,7 +38,7 @@ Carried over from the Medic Arm checker, on the shared engine:
   scanner (exactly one StatusHUD drawn while worn, with no power setting; the Medic
   Arm has none): everything else is compared element by element, so the two arms
   cannot drift apart;
-* neither arm carries a light of its own; their last tool, the shared flashlight, and
+* neither medic arm carries a light of its own; their last tool, the shared flashlight, and
   the beams on their tools are the arm light's (``checks/arm_light.py``).
 """
 
@@ -79,7 +79,8 @@ SAW_ID = "medicarm_bonesaw"
 GUN_ID = "medicarm_syringegun"
 ADV_GUN_ID = "medicarm_advancedsyringegun"
 POUCH_ID = "medicarm_pouch"
-# The package's shared flashlight, every arm's last tool (Items/armlight.xml).
+# The package's shared flashlight, a tool of every arm (Items/armlight.xml): the medic arms'
+# last tool.
 FLASHLIGHT_TOOL = "armflashlight"
 TOOLS = (SAW_ID, GUN_ID, POUCH_ID, FLASHLIGHT_TOOL)
 ADV_TOOLS = (SAW_ID, ADV_GUN_ID, POUCH_ID, FLASHLIGHT_TOOL)

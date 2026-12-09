@@ -8,6 +8,8 @@ The tool lists live in three Lua tables and in the item XML:
 
 * ``AH.ARM_TOOLS`` (Lua/autohand.lua): each arm's tools, in mode order;
 * ``UAP.ALL_TOOLS`` (Lua/core.lua): the utility arm's six tools, in mode order;
+* ``UAP.ARMS`` (Lua/core.lua): each arm the upgrade step serves, its ``base`` tools then
+  its ``added`` ones, in mode order;
 * ``AL.BEAM_TOOLS`` (Lua/armlight.lua): the tools that carry an arm light, a beam or
   a glow (both an ``armlightbeam`` LightComponent);
 * each arm's ItemContainer ``spawnwithid`` (Items/*.xml), and the tools that carry a
@@ -95,6 +97,36 @@ def lua_lists(
     return arm_tools, all_tools, set(re.findall(r"(\w+) = true", beams))
 
 
+def lua_names(value: str, symbols: Mapping[str, list[str]]) -> list[str]:
+    """Return the tools a Lua value names: a table of strings and names, or one name."""
+    if not value.startswith("{"):
+        return list(symbols[value])
+    out: list[str] = []
+    for quoted, name in re.findall(r'"(\w+)"|([A-Z_][\w.]*)', value):
+        out.extend([quoted] if quoted else symbols[name])
+    return out
+
+
+def core_arms(sources: Mapping[str, str]) -> dict[str, list[str]]:
+    """Read ``UAP.ARMS`` from core.lua: each arm's base tools, then its added ones.
+
+    Args:
+        sources: The text of core.lua, autohand.lua and armlight.lua by file name.
+    """
+    core = sources["core.lua"]
+    symbols: dict[str, list[str]] = {}
+    for name, text in re.findall(r'^local (\w+) = "(\w+)"$', core, re.MULTILINE):
+        symbols[name] = [text]
+    # The lists of quoted identifiers only (a trailing comment allowed).
+    tables = r'^(?:local )?([\w.]+) = \{((?:\s|"\w+"|,)*)\}(?:\s*--.*)?$'
+    for name, body in re.findall(tables, core, re.MULTILINE):
+        symbols[name] = re.findall(QUOTED, body)
+    body = lua_block(core, "UAP.ARMS = {")
+    value = r"(\{[^}]*\}|[\w.]+)"
+    found = re.findall(rf"(\w+) = \{{\s*base = {value},\s*added = {value},?\s*\}}", body)
+    return {arm: lua_names(base, symbols) + lua_names(added, symbols) for arm, base, added in found}
+
+
 def is_beam(element: ET.Element) -> bool:
     """Return True for a LightComponent with ``identifier="armlightbeam"``."""
     identifier = (element.get("identifier") or "").lower()
@@ -151,6 +183,17 @@ def tool_list_problems(
             problems.append(
                 f"AH.ARM_TOOLS.{arm} is {arm_tools[arm]}, its spawnwithid "
                 f"{xml_arms[arm]}"
+            )
+    upgrade = core_arms(sources)
+    if set(upgrade) != set(arm_tools):
+        problems.append(
+            f"UAP.ARMS serves {sorted(upgrade)}, AH.ARM_TOOLS {sorted(arm_tools)}"
+        )
+    for arm in sorted(set(upgrade) & set(arm_tools)):
+        if upgrade[arm] != arm_tools[arm]:
+            problems.append(
+                f"UAP.ARMS.{arm} is {upgrade[arm]} (base then added), AH.ARM_TOOLS "
+                f"{arm_tools[arm]}"
             )
     if arm_tools.get(DAMAGED_ARM) != arm_tools.get(UTILITY_ARM):
         problems.append(f"AH.ARM_TOOLS.{DAMAGED_ARM} differs from {UTILITY_ARM}'s")
@@ -230,12 +273,21 @@ class ToolListTest(unittest.TestCase):
         more = medic.replace('pouch", ', 'pouch", "bandage", ')
         added = replaced(sources, "autohand.lua", medic, more)
         problems = tool_list_problems(added, roots)
-        assert len(problems) == 1, problems
+        assert len(problems) == 2, problems
         assert "AH.ARM_TOOLS.medicarmprosthetic is" in problems[0], problems
+        assert problems[1].startswith("UAP.ARMS.medicarmprosthetic is"), problems
         last = '"utilityarm_crowbar", "armflashlight",\n}'
         core = replaced(sources, "core.lua", last, last.replace(",\n}", ', "x",\n}'))
         problems = tool_list_problems(core, roots)
         assert any(p.startswith("UAP.ALL_TOOLS is") for p in problems), problems
+        launcher = '"diverarm_flarelauncher" },'
+        core = replaced(sources, "core.lua", f"FLASHLIGHT, {launcher}", launcher)
+        problems = tool_list_problems(core, roots)
+        assert len(problems) == 1, problems
+        assert problems[0].startswith("UAP.ARMS.diverarmprosthetic is"), problems
+        core = replaced(sources, "core.lua", "    securityarmprosthetic = {", "    x = {")
+        problems = tool_list_problems(core, roots)
+        assert any(p.startswith("UAP.ARMS serves") for p in problems), problems
         light = replaced(sources, "armlight.lua", " diverarm_knife = true,", "")
         problems = tool_list_problems(light, roots)
         assert len(problems) == 1, problems
@@ -289,16 +341,24 @@ class WheelNameTest(unittest.TestCase):
     """Every arm's modes have wheel names; the preview draws the medic arms' tools."""
 
     def test_every_mode_is_named(self) -> None:
-        """Each arm has exactly mode1..modeN for its N tools, the last a flashlight."""
+        """Each arm has exactly mode1..modeN for its N tools, its flashlight's a Flashlight."""
         arm_tools, _, _ = lua_lists(read_sources())
         names = wheel_names(ET.parse(TEXTS).getroot())
         for arm, tools in arm_tools.items():
             count = len(tools)
             modes = [names.get(f"armwheel.{arm}.mode{n}") for n in range(1, count + 1)]
             assert None not in modes, (arm, modes)
-            assert modes[-1] == "Flashlight", (arm, modes)
+            assert modes[tools.index("armflashlight")] == "Flashlight", (arm, modes)
             keys = [key for key in names if key.startswith(f"armwheel.{arm}.mode")]
             assert len(keys) == count, (arm, keys)
+
+    def test_diver_arm_names(self) -> None:
+        """The Diver's Arm's five modes, the flare launcher last, after the flashlight."""
+        names = wheel_names(ET.parse(TEXTS).getroot())
+        arm = "diverarmprosthetic"
+        got = tuple(names.get(f"armwheel.{arm}.mode{n}") for n in range(1, 6))
+        want = ("Harpoon Gun", "Diving Knife", "Sonar", "Flashlight", "Flare Launcher")
+        assert got == want, got
 
     def test_utility_arm_names(self) -> None:
         """Both utility arms name their six modes after the tools, in mode order."""

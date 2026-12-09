@@ -3,9 +3,10 @@
 -- UAP.to_array, UAP.identifier_of, AutoHand.is_own_tool / tools_of, and AutoHand.ARM_TOOLS while it
 -- loads, and Battery.of from Lua/battery.lua once installed); its state is ProstheticsPlus.ArmLight.
 --
--- The light of every arm of the package (Items/armlight.xml): its last tool is the arm flashlight,
--- which holds the battery and is a vanilla flashlight while it is in the hand; every other tool but the
--- DLC's screwdriver and wrench carries a light, a LightComponent (identifier "armlightbeam") that is
+-- The light of every arm of the package (Items/armlight.xml): one of its tools is the arm flashlight,
+-- found by identifier (the Diver's Arm's flare launcher comes after it), which holds the battery and is
+-- a vanilla flashlight while it is in the hand; every other tool but the DLC's screwdriver and wrench
+-- carries a light, a LightComponent (identifier "armlightbeam") that is
 -- lit only when this script sets its IsOn: a beam along the aim on the aimed tools, a round glow on the
 -- tools that swing or hang. "Beam" below means either. A weapon mounted on a Security Arm
 -- (Lua/mount.lua) is no tool of the arm here: no light is looked for on it, lit or drained for it.
@@ -67,7 +68,7 @@ AL.BEAM_TOOLS = {
     utilityarm_weldingtool = true, utilityarm_plasmacutter = true, utilityarm_crowbar = true,
     medicarm_bonesaw = true, medicarm_syringegun = true, medicarm_advancedsyringegun = true,
     medicarm_pouch = true, diverarm_harpoongun = true, diverarm_knife = true, diverarm_sonar = true,
-    securityarm_stunbaton = true,
+    diverarm_flarelauncher = true, securityarm_stunbaton = true,
 }
 -- Every tool identifier of every arm auto hand serves (AutoHand.ARM_TOOLS), built once at load.
 AL.PACKAGE_TOOLS = {}

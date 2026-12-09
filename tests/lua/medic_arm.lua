@@ -353,8 +353,8 @@ local function double_click()
 end
 
 -- The utility arm's hooks and patches (upgrade step and auto hand), the arm light's hooks, the
--- weapon mount's hooks and patches (Lua/mount.lua), arm quality's (Lua/quality.lua) and the arm in
--- front's (Lua/armdepth.lua), registered by the same init.lua.
+-- weapon mount's hooks and patches (Lua/mount.lua), arm quality's (Lua/quality.lua), the arm in
+-- front's (Lua/armdepth.lua) and the flare launcher's (Lua/flare.lua), registered by the same init.lua.
 local UTILITY_PART = {
     ["ProstheticsPlus.think"] = true, ["ProstheticsPlus.itemCreated"] = true,
     ["ProstheticsPlus.roundStart"] = true, ["ProstheticsPlus.roundEnd"] = true,
@@ -383,6 +383,8 @@ local UTILITY_PART = {
     ["ProstheticsPlus.batteryUseBefore"] = true, ["ProstheticsPlus.batteryUseAfter"] = true,
     ["ProstheticsPlus.batteryThink"] = true, ["ProstheticsPlus.batteryRoundStart"] = true,
     ["ProstheticsPlus.batteryRoundEnd"] = true,
+    ["ProstheticsPlus.flareThink"] = true, ["ProstheticsPlus.flareItemCreated"] = true,
+    ["ProstheticsPlus.flareRoundStart"] = true, ["ProstheticsPlus.flareRoundEnd"] = true,
 }
 
 local function hook_count(event)
@@ -1107,8 +1109,9 @@ test("an arm of any mod with a SwappableProsthetic works, any number of modes", 
     eq("picked the drill", arm.component.Mode, 2)
 end)
 
--- The Diver's Arm (Items/diverarm.xml): four modes, with its wheel keys from the real Texts/English.xml.
-test("the Diver's Arm: the wheel lays out its four modes and picks each", function()
+-- The Diver's Arm (Items/diverarm.xml), its first three tools (the bare hand makes four modes here), with its wheel
+-- keys from the real Texts/English.xml.
+test("the Diver's Arm's first three tools: the wheel lays out four modes and picks each", function()
     local names = { "Diver's Arm (Harpoon Gun)", "Diver's Arm (Diving Knife)", "Diver's Arm (Sonar)" }
     local arm = wheel_world({ id = "diverarmprosthetic", tools = names })
     open_wheel("left")

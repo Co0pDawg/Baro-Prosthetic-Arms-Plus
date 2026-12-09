@@ -103,11 +103,29 @@ DLC_GUN = f"""<Item identifier="prostheticharpoongun_harpoongun" variantof="harp
   <ItemComponent><StatusEffect type="OnNotContained" targettype="This"><Remove /></StatusEffect></ItemComponent>
 </Item>"""
 FLASHLIGHT = '<Item identifier="flashlight"><LightComponent range="800"/></Item>'
+# The launcher's vanilla load (tools.xml, alienflare and glowstick alike): stack sizes and
+# the LightComponent the launch switches on.
+FLARE = """<Item identifier="flare" maxstacksize="32" maxstacksizecharacterinventory="8">
+  <Throwable slots="Any,RightHand,LeftHand" throwforce="2.0"/>
+  <LightComponent LightColor="255,0.0,0.0,255" range="600" IsOn="false"/>
+</Item>"""
+LOADS = (
+    FLARE,
+    FLARE.replace('"flare"', '"alienflare"'),
+    FLARE.replace('"flare"', '"glowstick"'),
+)
+# EK Utility ("EK Utility - H&H Updated", Workshop 3852993151), when installed beside the game: its chemlights
+# (tag ek_chemlight) and electro flare are in this file.
+EK_FILE = Path(
+    os.environ.get(
+        "EK_DIR", GAME_DIR.parent.parent / "workshop" / "content" / "602960" / "3852993151"
+    )
+) / "Items" / "Tools" / "ekutility_tools.xml"
 
 
 def stand_ins() -> dict[str, ET.Element]:
     """Return the stand-in game items by identifier."""
-    items = [HARPOONGUN, DIVINGKNIFE, HANDHELDSONAR, DLC_ARM, DLC_GUN, FLASHLIGHT]
+    items = [HARPOONGUN, DIVINGKNIFE, HANDHELDSONAR, DLC_ARM, DLC_GUN, FLASHLIGHT, *LOADS]
     return {
         (element.get("identifier") or ""): element
         for element in (ET.fromstring(text) for text in items)
@@ -213,8 +231,8 @@ class ArmRuleTest(unittest.TestCase):
 
     def test_capacity(self) -> None:
         """The capacity equals the tool count."""
-        problems = self.broken(lambda a: a.find("ItemContainer").set("capacity", "5"))
-        assert has(problems, "capacity 5 but 4 spawnwithid ids")
+        problems = self.broken(lambda a: a.find("ItemContainer").set("capacity", "4"))
+        assert has(problems, "capacity 4 but 5 spawnwithid ids")
 
     def test_mode_order(self) -> None:
         """The tools spawn in mode order."""
@@ -725,6 +743,100 @@ class OtherSonarTest(unittest.TestCase):
         assert has(problems, "want one Body, found 0")
 
 
+LAUNCHER = diver_arm.LAUNCHER_ID
+
+
+def launcher_problems(launcher: ET.Element, game: engine.GameIndex | None = None) -> list[str]:
+    """Run the launcher's checks against the stand-ins."""
+    return list(diver_arm.check_launcher(launcher, game or index(), "launcher"))
+
+
+class LauncherTest(unittest.TestCase):
+    """The flare launcher: a shootable holdable that loads lights and fires nothing itself."""
+
+    def test_clean(self) -> None:
+        """The real launcher passes against the stand-ins."""
+        assert launcher_problems(item(LAUNCHER)) == []
+
+    def test_it_is_the_arms_last_mode_and_hides_the_hand(self) -> None:
+        """Mode 5, after the flashlight; showing the hand in mode 5 is named."""
+        assert diver_arm.ARM_TOOLS[-2:] == ("armflashlight", LAUNCHER)
+        assert 5 in diver_arm.HIDDEN_HAND_MODES
+
+        def show(arm: ET.Element) -> None:
+            arm.find("Wearable").findall("Sprite")[6].set("sourcerect", "124,49,19,24")
+
+        problems = ArmRuleTest().broken(show)
+        assert has(problems, 'mode 5 sprite has sourcerect "124,49,19,24"; the hand hides')
+
+    def test_the_load_list_is_pinned(self) -> None:
+        """Two slots of eight; vanilla's three lights, EK's chemlights and electro flare."""
+        assert diver_arm.LAUNCHER_LOAD == (
+            "flare", "alienflare", "glowstick", "ek_chemlight", "ekutility_electroflare"
+        )
+        assert (diver_arm.LAUNCHER_SLOTS, diver_arm.LAUNCHER_STACK) == (2, 8)
+
+    def test_rules_bite(self) -> None:
+        """Each launcher rule names its break."""
+        def broken(change: Callable[[ET.Element], None]) -> list[str]:
+            launcher = item(LAUNCHER)
+            change(launcher)
+            return launcher_problems(launcher)
+
+        assert has(
+            broken(lambda a: a.find("ItemContainer/Containable").set("items", "flare")),
+            "Containable items [['flare']]",
+        )
+        assert has(
+            broken(lambda a: a.find("ItemContainer").set("maxstacksize", "4")),
+            "want 2 slots of 8",
+        )
+        assert has(
+            broken(lambda a: a.find("ItemContainer").set("capacity", "3")),
+            "capacity 3, maxstacksize 8",
+        )
+        assert has(
+            broken(lambda a: a.append(ET.Element("RangedWeapon"))),
+            "has a RangedWeapon; the game would fire or throw it itself",
+        )
+        assert has(
+            broken(lambda a: a.append(ET.Element("Throwable"))),
+            "has a Throwable",
+        )
+        assert has(
+            broken(lambda a: a.attrib.pop("requireaimtouse")),
+            'needs requireaimtouse="true"',
+        )
+        assert has(broken(lambda a: a.attrib.pop("isshootable")), 'needs isshootable="true"')
+        assert has(broken(lambda a: a.attrib.pop("hideinmenus")), 'needs hideinmenus="true"')
+        assert has(broken(lambda a: a.set("variantof", "flare")), "is a variant")
+        assert has(
+            broken(lambda a: a.remove(a.find("ItemComponent"))),
+            "no OnNotContained StatusEffect with <Remove/>",
+        )
+        assert has(
+            broken(lambda a: a.find("Holdable").set("slots", "Any,RightHand,LeftHand")),
+            "slots=RightHand,LeftHand",
+        )
+
+    def test_the_load_must_light_and_stack(self) -> None:
+        """A load item missing, without a light or stacking under eight is named."""
+        game = index()
+        del game.items["alienflare"]
+        assert has(launcher_problems(item(LAUNCHER), game), "loads alienflare, which the")
+        game = index()
+        glowstick = game.items["glowstick"]
+        glowstick.remove(glowstick.find("LightComponent"))
+        assert has(launcher_problems(item(LAUNCHER), game), "glowstick, which has no LightComponent")
+        game = index()
+        game.items["flare"].set("maxstacksize", "4")
+        assert has(launcher_problems(item(LAUNCHER), game), "flare, which stacks to 4 in a container")
+        # The character-inventory limit is not the container's.
+        game = index()
+        game.items["flare"].attrib.pop("maxstacksize")
+        assert has(launcher_problems(item(LAUNCHER), game), "flare, which stacks to 1 in a container")
+
+
 @unittest.skipUnless((GAME_DIR / "Content").is_dir(), "Barotrauma is not installed")
 class InstalledGameTest(unittest.TestCase):
     """The real arm against the installed game and DLC."""
@@ -772,6 +884,17 @@ class InstalledGameTest(unittest.TestCase):
         assert has(problems, "wrist sonar has 1 Conditional(s); want none")
         assert has(problems, "InventoryIcon")
 
+    def test_the_launcher_loads_the_installed_lights(self) -> None:
+        """Vanilla's flare, alien flare and glowstick each light and stack to eight."""
+        load = diver_arm.VANILLA_LOAD
+        assert list(diver_arm.check_load(self.index.items, load, "launcher")) == []
+        defined = self.defined()
+        containable = defined[LAUNCHER][1].find("ItemContainer/Containable")
+        containable.set("items", containable.get("items", "") + ",oxygentank")
+        assert has(self.run_part(defined), "Containable items")
+        problems = list(diver_arm.check_load(self.index.items, ("oxygentank",), "launcher"))
+        assert has(problems, "oxygentank, which has no LightComponent"), problems
+
     def test_wrong_variant_base(self) -> None:
         """A tool on the wrong vanilla item is named."""
         defined = self.defined()
@@ -785,7 +908,7 @@ class InstalledGameTest(unittest.TestCase):
             (mod / "Items").mkdir(parents=True)
             (mod / "Texts").mkdir()
             shutil.copy(PACKAGE / "Items" / "diverarm.xml", mod / "Items")
-            # The shared flashlight, the arm's last tool, comes with it.
+            # The shared flashlight comes with it.
             shutil.copy(PACKAGE / "Items" / "armlight.xml", mod / "Items")
             shutil.copy(PACKAGE / "Texts" / "English.xml", mod / "Texts")
             (mod / "filelist.xml").write_text(
@@ -830,6 +953,24 @@ class MiningSonarPlusTest(unittest.TestCase):
             sonar = item(SONAR)
             problems = list(diver_arm.check_sonar_on(sonar, bases[0], package))
             assert problems == [], problems
+
+
+@unittest.skipUnless(EK_FILE.is_file(), "EK Utility is not installed beside the game")
+class EKUtilityLoadTest(unittest.TestCase):
+    """The launcher's EK entries name the installed EK lights (read only, never changed)."""
+
+    def test_ek_lights_light_and_stack(self) -> None:
+        """Each ek_chemlight and the electro flare has a light and stacks to eight."""
+        items: dict[str, ET.Element] = {}
+        tagged: list[str] = []
+        for element, _ in engine.loaded_prefabs(engine.parse_xml(EK_FILE)):
+            identifier = (element.get("identifier") or "").lower()
+            items[identifier] = element
+            if "ek_chemlight" in engine.split_list(element.get("tags")):
+                tagged.append(identifier)
+        assert tagged, "no item tagged ek_chemlight"
+        ids = (*tagged, "ekutility_electroflare")
+        assert list(diver_arm.check_load(items, ids, "launcher")) == []
 
 
 if __name__ == "__main__":

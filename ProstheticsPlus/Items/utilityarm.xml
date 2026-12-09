@@ -24,7 +24,8 @@
     Arms saved by the version that had a forearm light and a "Light" tick box load as before: a saved item's
     components are matched by name (Item.cs:4600-4632), so the saved Wearables, ItemContainer (the tools) and
     SwappableProsthetic (the mode) still find their own data and the saved light and tick box are ignored.
-    Utility arms saved with five (or three) tools get the missing ones from the upgrade step (Lua/core.lua).
+    Utility arms saved with five (or three) tools get the missing ones from the upgrade step (Lua/core.lua), which
+    covers every arm of the package.
     tests/check_xml.py fails when the installed DLC arm no longer matches this copy with those changes undone.
     utilityarmprosthetic_damaged is a variant of utilityarmprosthetic, so it inherits all of this unchanged
     (it redefines each Wearable with status effects and the Sound only).

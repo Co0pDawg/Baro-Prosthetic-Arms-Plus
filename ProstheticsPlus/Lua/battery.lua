@@ -2,7 +2,8 @@
 -- quality. Loaded by Lua/Autorun/init.lua after Lua/quality.lua (it uses UAP.identifier_of, UAP.hand_item,
 -- UAP.is_round_running, AutoHand.is_own_tool and Quality.arm_of); its state is ProstheticsPlus.Battery.
 --
--- The arm's battery is the cell in the arm flashlight (Items/armlight.xml), the last tool of every arm. The arms'
+-- The arm's battery is the cell in the arm flashlight (Items/armlight.xml), a tool of every arm, found by its
+-- identifier wherever it sits (the Diver's Arm's flare launcher comes after it). The arms'
 -- other tools that take a cell (B.TOOLS: the Security Arm's stun baton and the Diver's Arm's sonar, each with the
 -- vanilla one-slot ItemContainer of a mobilebattery) use that same cell by moving it:
 --   * The reads (every process, public members only): B.of(arm) is the arm's battery wherever it is: the cell in

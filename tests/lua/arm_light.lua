@@ -695,7 +695,7 @@ test("round end and round start put every beam out and forget every switch", fun
     for id in pairs(AL.BEAM_TOOLS) do ids[#ids + 1] = id end
     table.sort(ids)
     eq("every beam tool is scanned", table.concat(ids, ","),
-        "diverarm_harpoongun,diverarm_knife,diverarm_sonar,medicarm_advancedsyringegun,medicarm_bonesaw,"
+        "diverarm_flarelauncher,diverarm_harpoongun,diverarm_knife,diverarm_sonar,medicarm_advancedsyringegun,medicarm_bonesaw,"
         .. "medicarm_pouch,medicarm_syringegun,securityarm_stunbaton,utilityarm_crowbar,utilityarm_plasmacutter,"
         .. "utilityarm_weldingtool")
     local strays = {}
