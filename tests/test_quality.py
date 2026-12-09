@@ -6,7 +6,8 @@ the real ``Items/*.xml`` against small stand-ins for the game items (their relev
 parts copied from the installed files), then break one rule on a copy and expect that
 rule's message. The last class runs against the installed game and is skipped when it
 is not installed: every tool's quality stats equal its installed counterpart's, and the
-numbers tests/lua/quality.lua stands in for are the installed ones.
+numbers tests/lua/quality.lua stands in for, and Lua/quality.lua's fallback shot cost, are
+the installed ones.
 """
 
 import copy
@@ -35,7 +36,14 @@ DLC = "%ModDir:Home &amp; Harbor Expansion%/Content"
 # harpoongun, :1820-1890 harpooncoilrifle, tools.xml divingknife).
 HARPOONGUN = """<Item identifier="harpoongun">
   <Sprite texture="Content/w.png" sourcerect="0,203,181,39" depth="0.55" origin="0.5,0.5"/>
-  <RangedWeapon reload="1.75"/>
+  <RangedWeapon reload="1.75">
+    <Sound file="Content/Items/Weapons/HarpoonGun1.ogg" type="OnUse" range="1000" />
+    <Sound file="Content/Items/Weapons/HarpoonGun2.ogg" type="OnUse" range="1000" />
+    <Sound file="Content/Items/Weapons/HarpoonGun3.ogg" type="OnUse" range="1000" />
+    <StatusEffect type="OnUse" target="This">
+      <Explosion range="150.0" force="5" shockwave="false" smoke="false" flames="false" flash="false" sparks="false" underwaterbubble="false" camerashake="6.0" />
+    </StatusEffect>
+  </RangedWeapon>
   <ItemContainer capacity="1" maxstacksize="6"><Containable items="harpoonammo"/>
     <SubContainer capacity="1"><Containable items="flashlight" itempos="18,12"/></SubContainer>
   </ItemContainer>
@@ -43,6 +51,12 @@ HARPOONGUN = """<Item identifier="harpoongun">
 </Item>"""
 COIL = """<Item identifier="harpooncoilrifle">
   <Sprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="262,383,179,49" depth="0.55"/>
+  <RangedWeapon launchimpulse="30.0" maxchargetime="0.25" reload="1.5" weapondamagemodifier="1.25" spread="0.2" unskilledspread="5" holdtrigger="true">
+    <Sound file="Content/Items/Weapons/WEAPON_harpoonCoilRifleShot1.ogg" type="OnUse" range="2000" />
+    <Sound file="Content/Items/Weapons/WEAPON_harpoonCoilRifleShot2.ogg" type="OnUse" range="2000" />
+    <Sound file="Content/Items/Weapons/WEAPON_harpoonCoilRifleShot3.ogg" type="OnUse" range="2000" />
+    <ChargeSound file="Content/Items/Weapons/WEAPON_harpoonCoilRifleChargeUp.ogg" range="500" />
+  </RangedWeapon>
   <Quality><QualityStat stattype="FirepowerMultiplier" value="0.1"/></Quality>
 </Item>"""
 DIVINGKNIFE = """<Item identifier="divingknife">
@@ -264,6 +278,76 @@ class GunLookTest(unittest.TestCase):
         assert has(problems, "the slats are not inside the harpooncoilrifle's sprite")
 
 
+class GunSoundsTest(unittest.TestCase):
+    """The gun's charge sound and mutually exclusive harpoon / coil-rifle shot sounds."""
+
+    def test_clean_and_merged(self) -> None:
+        """The real gun passes; merged onto harpoongun it keeps Explosion and drops plain Sounds."""
+        assert gun_problems() == []
+        defined = mod_items()
+        _, merged, err = quality.built(GUN, defined, stand_in_index())
+        assert err is None and merged is not None
+        weapon = merged.find("RangedWeapon")
+        assert weapon.findall("Sound") == []
+        assert len(weapon.findall("ChargeSound")) == 1
+        effects = weapon.findall("StatusEffect")
+        assert len(effects) == 3
+        assert effects[0].find("Explosion") is not None
+        assert effects[0].find("Conditional") is None
+        assert effects[1].find("Conditional").get("HoldTrigger") == "false"
+        assert effects[2].find("Conditional").get("HoldTrigger") == "true"
+
+    def test_rules_bite(self) -> None:
+        """Un-cleared plain Sound, bad ChargeSound, lost Explosion, bad Conditionals or files."""
+        def keep_plain(gun: ET.Element) -> None:
+            weapon = gun.find("RangedWeapon")
+            weapon.remove(weapon.find("ClearAll"))
+
+        assert has(gun_problems(keep_plain), "unconditional OnUse <Sound>")
+
+        def no_charge(gun: ET.Element) -> None:
+            weapon = gun.find("RangedWeapon")
+            weapon.remove(weapon.find("ChargeSound"))
+
+        assert has(gun_problems(no_charge), "ChargeSound does not match")
+
+        def wrong_charge_range(gun: ET.Element) -> None:
+            gun.find("RangedWeapon/ChargeSound").set("range", "1000")
+
+        assert has(gun_problems(wrong_charge_range), "ChargeSound does not match")
+
+        def lose_explosion(gun: ET.Element) -> None:
+            # Dropping the index-0 placeholder merges the first conditional StatusEffect into Explosion.
+            weapon = gun.find("RangedWeapon")
+            weapon.remove(weapon.findall("StatusEffect")[0])
+
+        assert has(gun_problems(lose_explosion), "unconditional OnUse StatusEffect with <Explosion>")
+
+        def both_true(gun: ET.Element) -> None:
+            gun.find("RangedWeapon").findall("StatusEffect")[1].find("Conditional").set(
+                "HoldTrigger", "true"
+            )
+
+        assert has(gun_problems(both_true), "missing OnUse sound StatusEffect for plain mode")
+
+        def no_force(gun: ET.Element) -> None:
+            del gun.find("RangedWeapon").findall("StatusEffect")[2].attrib["forceplaysounds"]
+
+        assert has(gun_problems(no_force), 'forceplaysounds="true"')
+
+        def wrong_file(gun: ET.Element) -> None:
+            gun.find("RangedWeapon").findall("StatusEffect")[2].find("Sound").set(
+                "file", "Content/Items/Weapons/HarpoonGun1.ogg"
+            )
+
+        assert has(gun_problems(wrong_file), "coil OnUse sound StatusEffect sounds")
+
+        def typed_sound(gun: ET.Element) -> None:
+            gun.find("RangedWeapon").findall("StatusEffect")[1].find("Sound").set("type", "OnUse")
+
+        assert has(gun_problems(typed_sound), "should not set type=")
+
+
 def launcher_problems(change=None) -> list[str]:
     """Return the launcher's quality problems on the stand-ins, after ``change(launcher)``."""
     defined = mod_items()
@@ -359,6 +443,13 @@ class UndoTest(unittest.TestCase):
         assert len(subs) == 1
         assert quality.gun_slot(gun) is None
 
+    def test_undo_gun_sounds(self) -> None:
+        """Only the sound ClearAll, ChargeSound and sound StatusEffects go; RequiredSkill stays."""
+        gun = copy.deepcopy(mod_items()[GUN][1])
+        quality.undo_gun_sounds(gun)
+        weapon = gun.find("RangedWeapon")
+        assert [child.tag for child in weapon] == ["RequiredSkill"]
+
 
 def lua_table(name: str) -> dict[str, float | bool]:
     """Return one ``local NAME = { key = value, ... }`` table of tests/lua/quality.lua."""
@@ -453,6 +544,35 @@ class InstalledGameTest(unittest.TestCase):
         lua = re.search(r"local COIL_COST = (-?[\d.]+)", text)
         assert lua is not None
         assert costs == [float(lua.group(1))], costs
+
+    def test_fallback_shot_cost_is_the_installed_one(self) -> None:
+        """Lua/quality.lua's fallback coil shot cost (Q.COIL_COST) is the installed one."""
+        coil = engine.resolve_item(quality.COIL_ID, self.index.items)
+        costs = [
+            engine.parse_float(effect.get("Condition") or effect.get("condition"))
+            for effect in coil.find("RangedWeapon").findall("StatusEffect")
+            if (effect.get("type") or "").lower() == "onuse"
+            and "contained" in (effect.get("target") or "").lower()
+            and (effect.get("Condition") or effect.get("condition")) is not None
+        ]
+        text = (PACKAGE / "Lua" / "quality.lua").read_text(encoding="utf-8")
+        lua = re.search(r"^Q\.COIL_COST = (-?[\d.]+)$", text, re.M)
+        assert lua is not None
+        assert costs == [float(lua.group(1))], costs
+
+    def test_gun_sound_files_exist_in_installed_game(self) -> None:
+        """Every charge and shot sound on diverarm_harpoongun resolves to an installed file."""
+        defined = mod_items()
+        source, merged, problem = quality.built(GUN, defined, self.index)
+        assert problem is None and merged is not None
+        weapon = merged.find("RangedWeapon")
+        files = [
+            element.get("file")
+            for element in weapon.iter()
+            if element.tag.lower() in ("chargesound", "sound") and element.get("file")
+        ]
+        assert len(files) == 7, files
+        assert list(engine.check_paths(weapon, source, GAME_DIR, PACKAGE, self.index)) == []
 
 
 if __name__ == "__main__":

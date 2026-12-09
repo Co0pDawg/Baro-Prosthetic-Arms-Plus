@@ -95,6 +95,32 @@ function UAP.to_array(list)
     return out
 end
 
+-- The child elements of a ContentXElement `element` named `name`, as an array. GetChildElements returns a LINQ
+-- Where, neither an IList nor an IDictionary, so MoonSharp hands it over as its EnumerableWrapper: a userdata
+-- that a generic `for` calls (__call) and that answers only Current, MoveNext and Reset, not GetEnumerator
+-- (MoonSharp.Interpreter.dll: ClrToScriptConversions.ObjectToDynValue, EnumerableWrapper.Index and MetaIndex).
+-- Tried in turn, each on a fresh call (a failed try may have used up the enumerator): a table; anything a
+-- generic `for` can iterate (a function, a callable userdata); a value answering MoveNext and Current; a value
+-- with GetEnumerator. Raises when none works.
+function UAP.child_elements(element, name)
+    local list = element.GetChildElements(name)
+    if type(list) == "table" then return UAP.to_array(list) end
+    local out = {}
+    local iterated = pcall(function()
+        for child in list do out[#out + 1] = child end
+    end)
+    if iterated then return out end
+    list, out = element.GetChildElements(name), {}
+    local stepped = pcall(function()
+        while list.MoveNext() do out[#out + 1] = list.Current end
+    end)
+    if stepped then return out end
+    local enumerator = element.GetChildElements(name).GetEnumerator()
+    out = {}
+    while enumerator.MoveNext() do out[#out + 1] = enumerator.Current end
+    return out
+end
+
 function UAP.identifier_of(item)
     if item == nil then return nil end
     return try(function() return tostring(item.Prefab.Identifier) end)

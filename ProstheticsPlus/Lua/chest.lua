@@ -1,7 +1,7 @@
 -- Prosthetics Plus harness cap: the Integrated Safety Harness (chestimplant_safetyharness, Items/chest.xml) worn
 -- together with a vanilla Safety Harness (safetyharness) gives 95% water-flow resistance from the two, not the
--- game's 100%. Loaded by Lua/Autorun/init.lua after Lua/core.lua (it uses UAP.identifier_of, UAP.to_array and
--- UAP.Log); its state is ProstheticsPlus.Chest. Not tested in game.
+-- game's 100%. Loaded by Lua/Autorun/init.lua after Lua/core.lua (it uses UAP.identifier_of, UAP.to_array,
+-- UAP.child_elements and UAP.Log); its state is ProstheticsPlus.Chest. Not tested in game.
 --
 -- The game sums each worn Wearable's StatValues (Character.OnWearablesChanged, Character.cs:6597-6635: every slot
 -- but Any and the hands) into the character's FlowResistance and clamps the total to 0-1 (Ragdoll.cs:1815), so the
@@ -75,21 +75,6 @@ end
 
 -- Reading the world -----------------------------------------------------------------------------------
 
--- The child elements of `element` named `name` as an array: LuaCs hands a list over as a table and another
--- enumerable as an iterator function (or, failing both, a userdata with GetEnumerator).
-local function child_elements(element, name)
-    local list = element.GetChildElements(name)
-    if type(list) == "table" then return UAP.to_array(list) end
-    local out = {}
-    if type(list) == "function" then
-        for child in list do out[#out + 1] = child end
-        return out
-    end
-    local enumerator = list.GetEnumerator()
-    while enumerator.MoveNext() do out[#out + 1] = enumerator.Current end
-    return out
-end
-
 -- The FlowResistance of `item`'s prefab Wearable: its StatValue elements of that stat type, summed; 0 without
 -- one. Read once per identifier.
 function C.flow_of(item)
@@ -99,7 +84,7 @@ function C.flow_of(item)
     flow = 0
     local wearable = item.Prefab.ConfigElement.GetChildElement("Wearable")
     if wearable ~= nil then
-        for _, stat in ipairs(child_elements(wearable, "StatValue")) do
+        for _, stat in ipairs(UAP.child_elements(wearable, "StatValue")) do
             if string.lower(tostring(stat.GetAttributeString("stattype", ""))) == string.lower(C.STAT) then
                 flow = flow + stat.GetAttributeFloat("value", 0)
             end

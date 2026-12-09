@@ -43,7 +43,12 @@ HARPOONGUN = """<Item identifier="harpoongun" Scale="0.5">
   <Sprite texture="Content/w.png" sourcerect="0,203,181,39" origin="0.5,0.5"/>
   <Body width="180" height="30" density="25"/>
   <Holdable slots="Any,RightHand+LeftHand" holdpos="35,-10" aimpos="45,-10" handle1="-20,-6" handle2="30,10"/>
-  <RangedWeapon reload="1.75"><RequiredItems items="harpoonammo" type="Contained"/>
+  <RangedWeapon reload="1.75">
+    <Sound file="Content/Items/Weapons/HarpoonGun1.ogg" type="OnUse" range="1000" />
+    <Sound file="Content/Items/Weapons/HarpoonGun2.ogg" type="OnUse" range="1000" />
+    <Sound file="Content/Items/Weapons/HarpoonGun3.ogg" type="OnUse" range="1000" />
+    <StatusEffect type="OnUse" target="This"><Explosion range="150.0" force="5"/></StatusEffect>
+    <RequiredItems items="harpoonammo" type="Contained"/>
     <RequiredSkill identifier="weapons" level="30"/></RangedWeapon>
   <ItemContainer capacity="1" maxstacksize="6"><Containable items="harpoonammo"/>
     <SubContainer capacity="1"><Containable items="flashlight" itempos="18,12"/></SubContainer>
@@ -107,13 +112,29 @@ FLASHLIGHT = '<Item identifier="flashlight"><LightComponent range="800"/></Item>
 # the LightComponent the launch switches on.
 FLARE = """<Item identifier="flare" maxstacksize="32" maxstacksizecharacterinventory="8">
   <Throwable slots="Any,RightHand,LeftHand" throwforce="2.0"/>
-  <LightComponent LightColor="255,0.0,0.0,255" range="600" IsOn="false"/>
+  <LightComponent LightColor="255,0.0,0.0,255" range="600" IsOn="false">
+    <StatusEffect type="OnActive" targettype="This">
+      <Conditional PhysicsBodyActive="eq true" />
+      <ParticleEmitter particle="flare" emitinterval="2.1" particleamount="10" particlespersecond="60" anglemin="70" anglemax="100" velocitymin="100" velocitymax="200" />
+      <ParticleEmitter particle="FlareBubbles" particlespersecond="40" anglemin="70" anglemax="100" velocitymin="100" velocitymax="200" scalemin="0.8" scalemax="1.2" />
+    </StatusEffect>
+  </LightComponent>
 </Item>"""
-LOADS = (
-    FLARE,
-    FLARE.replace('"flare"', '"alienflare"'),
-    FLARE.replace('"flare"', '"glowstick"'),
-)
+ALIENFLARE = """<Item identifier="alienflare" maxstacksize="32" maxstacksizecharacterinventory="8">
+  <Throwable slots="Any,RightHand,LeftHand" throwforce="2.0"/>
+  <LightComponent LightColor="0,162,232,255" range="1000" IsOn="false">
+    <StatusEffect type="OnActive" targettype="This" Condition="-0.125">
+      <Conditional PhysicsBodyActive="eq true" />
+      <ParticleEmitter particle="flare" particlespersecond="30" ColorMultiplier="0,162,232,255" />
+      <ParticleEmitter particle="bubbles" particlespersecond="30" />
+    </StatusEffect>
+  </LightComponent>
+</Item>"""
+GLOWSTICK = """<Item identifier="glowstick" maxstacksize="32" maxstacksizecharacterinventory="8">
+  <Throwable slots="Any,RightHand,LeftHand" throwforce="2.0"/>
+  <LightComponent LightColor="50,255,50,255" range="400" IsOn="false"/>
+</Item>"""
+LOADS = (FLARE, ALIENFLARE, GLOWSTICK)
 # EK Utility ("EK Utility - H&H Updated", Workshop 3852993151), when installed beside the game: its chemlights
 # (tag ek_chemlight) and electro flare are in this file.
 EK_FILE = Path(
@@ -895,6 +916,144 @@ class LauncherTest(unittest.TestCase):
         game = index()
         game.items["flare"].attrib.pop("maxstacksize")
         assert has(launcher_problems(item(LAUNCHER), game), "flare, which stacks to 1 in a container")
+
+    def test_smoke_on_shown_lit_flare(self) -> None:
+        """Holdable OnActive smoke covers flare and alienflare across both slots, and bites."""
+        launcher = item(LAUNCHER)
+        effects = [
+            effect
+            for effect in launcher.find("Holdable").findall("StatusEffect")
+            if effect.findall("ParticleEmitter")
+        ]
+        assert len(effects) == 4
+        assert [(e.get("targets"), e.get("targetslot")) for e in effects] == [
+            ("flare", "0"), ("flare", "1"), ("alienflare", "0"), ("alienflare", "1")
+        ]
+
+        def broken(change: Callable[[ET.Element], None]) -> list[str]:
+            copy_launcher = item(LAUNCHER)
+            change(copy_launcher)
+            return launcher_problems(copy_launcher)
+
+        # Missing one slot effect.
+        assert has(
+            broken(lambda a: a.find("Holdable").remove(a.find("Holdable").findall("StatusEffect")[1])),
+            "missing Holdable OnActive smoke StatusEffect for flare slot 1",
+        )
+        # Slot 1 without requireempty on slot 0 would emit even when slot 0 hides it.
+        assert has(
+            broken(
+                lambda a: a.find("Holdable").findall("StatusEffect")[1].remove(
+                    a.find("Holdable").findall("StatusEffect")[1].find("RequiredItem")
+                )
+            ),
+            "slot 1 wants RequiredItem",
+        )
+        # Missing Condition gt 0 would allow a spent flare.
+        assert has(
+            broken(
+                lambda a: a.find("Holdable").findall("StatusEffect")[0].remove(
+                    a.find("Holdable").findall("StatusEffect")[0].findall("Conditional")[1]
+                )
+            ),
+            "missing Conditional {'condition': 'gt 0'}",
+        )
+        # Missing IsOn true would allow an unlit flare.
+        assert has(
+            broken(
+                lambda a: a.find("Holdable").findall("StatusEffect")[0].remove(
+                    a.find("Holdable").findall("StatusEffect")[0].findall("Conditional")[0]
+                )
+            ),
+            "missing Conditional {'ison': 'true', 'targetitemcomponent': 'lightcomponent'}",
+        )
+        # Or instead of And would smoke on unlit full-condition flares.
+        assert has(
+            broken(lambda a: a.find("Holdable").findall("StatusEffect")[0].set("comparison", "Or")),
+            'wants comparison="And"',
+        )
+        # Always instead of OnActive would smoke while stowed in the arm.
+        assert has(
+            broken(lambda a: a.find("Holdable").findall("StatusEffect")[0].set("type", "Always")),
+            'type="always", want "OnActive"',
+        )
+        # Wrong particle emitter compared with vanilla flare.
+        assert has(
+            broken(
+                lambda a: a.find("Holdable").findall("StatusEffect")[0].find("ParticleEmitter").set(
+                    "particle", "smoke"
+                )
+            ),
+            "do not match installed flare's",
+        )
+        # Glowstick / EK items must not get a smoke effect.
+        def add_glowstick(a: ET.Element) -> None:
+            extra = ET.SubElement(
+                a.find("Holdable"), "StatusEffect",
+                type="OnActive", target="Contained", targets="glowstick", targetslot="0", comparison="And",
+            )
+            ET.SubElement(extra, "ParticleEmitter", particle="flare")
+
+        assert has(broken(add_glowstick), "targets ['glowstick']; want one of ['flare', 'alienflare']")
+        # Smoke placed outside Holdable (e.g. on ItemComponent) would not be gated on held.
+        def on_item_component(a: ET.Element) -> None:
+            extra = ET.SubElement(a.find("ItemComponent"), "StatusEffect", type="Always", target="Contained")
+            ET.SubElement(extra, "ParticleEmitter", particle="flare")
+
+        assert has(broken(on_item_component), "belongs in <Holdable> OnActive")
+
+    def test_smoke_slot1_names_everything_the_launcher_takes(self) -> None:
+        """Slot 1's RequiredItem names the launcher's whole load; without it the game drops it."""
+        launcher = item(LAUNCHER)
+        takes = {
+            name
+            for container in launcher.findall("ItemContainer")
+            for name in medic_arm.accepted(container)
+        }
+        assert takes == set(diver_arm.LAUNCHER_LOAD)
+        for effect in launcher.find("Holdable").findall("StatusEffect"):
+            if effect.get("targetslot") == "1":
+                required = effect.findall("RequiredItem")
+                assert len(required) == 1
+                assert set(engine.split_list(required[0].get("items"))) == takes
+
+        def slot1_required(a: ET.Element) -> list[ET.Element]:
+            return [
+                effect.find("RequiredItem")
+                for effect in a.find("Holdable").findall("StatusEffect")
+                if effect.get("targetslot") == "1"
+            ]
+
+        for change, why in (
+            (lambda r: r.attrib.pop("items"), "no identifiers: dropped at load"),
+            (lambda r: r.set("items", "flare,alienflare,glowstick,ek_chemlight"), "one load missing"),
+            (lambda r: r.set("requireempty", "false"), "not an empty-slot test"),
+        ):
+            copy_launcher = item(LAUNCHER)
+            change(slot1_required(copy_launcher)[0])
+            assert has(launcher_problems(copy_launcher), "slot 1 wants RequiredItem"), why
+
+    def test_every_statuseffect_required_item_names_identifiers(self) -> None:
+        """No StatusEffect RequiredItem in the package names nothing; one that does is named."""
+        defined = {
+            identifier: (path.name, element, False)
+            for path in sorted((PACKAGE / "Items").glob("*.xml"))
+            for identifier, element in mod_items(path.name).items()
+        }
+        assert LAUNCHER in defined
+        assert list(diver_arm.check_required_items(defined)) == []
+        for attribute in diver_arm.RELATED_ITEM_IDS:
+            alone = ET.fromstring(
+                f'<Item identifier="x"><Holdable><StatusEffect type="OnActive">'
+                f'<RequiredItem {attribute}="flare" type="Contained" /></StatusEffect></Holdable></Item>'
+            )
+            assert list(diver_arm.check_required_items({"x": ("t.xml", alone, False)})) == [], attribute
+        broken = copy.deepcopy(defined[LAUNCHER][1])
+        for required in broken.iter("RequiredItem"):
+            required.attrib.pop("items")
+        problems = list(diver_arm.check_required_items({LAUNCHER: ("diverarm.xml", broken, False)}))
+        assert len(problems) == 2, problems
+        assert has(problems, "names no items, identifiers or tags")
 
 
 @unittest.skipUnless((GAME_DIR / "Content").is_dir(), "Barotrauma is not installed")

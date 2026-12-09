@@ -1,7 +1,8 @@
 -- Prosthetics Plus arm quality: each arm's quality level goes to its built-in tools, and the Diver's Arm harpoon
 -- gun's gun slot (Items/diverarm.xml) gives the gun the stored Harpoon Gun's or Harpoon Coil-Rifle's quality and,
 -- for the coil-rifle, its firing values. Loaded by Lua/Autorun/init.lua after Lua/mount.lua (it uses
--- UAP.identifier_of, UAP.to_array, UAP.hand_item, UAP.is_deconstructor and AutoHand.ARM_TOOLS / is_own_tool, and
+-- UAP.identifier_of, UAP.to_array, UAP.child_elements, UAP.hand_item, UAP.is_deconstructor and
+-- AutoHand.ARM_TOOLS / is_own_tool, and
 -- Battery.of / share from Lua/battery.lua, loaded before any install);
 -- its state is ProstheticsPlus.Quality.
 --
@@ -35,8 +36,13 @@
 --     the C# default for an absent attribute (RangedWeapon.cs:27-105), so taking the coil-rifle out restores the
 --     gun's values exactly. WeaponDamageModifier and MaxChargeTime have private setters, made reachable at
 --     install (LuaUserData.MakePropertyAccessible); a value that cannot be set is logged once and left as it is.
---     HoldTrigger also switches on the coil-rifle look (the gun's DecorativeSprites' conditional). Spear
---     capacity and the shot sound stay the gun's. WeaponDamageModifier and MaxChargeTime are saved with the item
+--     HoldTrigger also switches on the coil-rifle look (the gun's DecorativeSprites' conditional) and the
+--     coil-rifle shot sounds (its RangedWeapon OnUse StatusEffects; MaxChargeTime enables the ChargeSound).
+--     A drop of MaxChargeTime while the gun holds charge (CurrentChargeTime above 0: winding up or down) waits
+--     until the charge is spent, checked each think (Q.held): with MaxChargeTime 0 and its reload done,
+--     RangedWeapon.Update returns before the client's charge-sound fade (RangedWeapon.cs:184-187, client
+--     RangedWeapon.cs:151-164), which would leave the charge loop playing. Round end, Save & Quit and a
+--     failure drop it at once (it is saved). Spear capacity stays the gun's. WeaponDamageModifier and MaxChargeTime are saved with the item
 --     (IsPropertySaveable.Yes), so every gun gets its own values back before the campaign saves: at round end,
 --     and at single-player Save & Quit, which saves without ending the round (GameMain.QuitToMainMenu,
 --     client GameMain.cs:1190-1204: a Before-patch on CampaignMode.HandleSaveAndQuit, which it calls first).
@@ -56,7 +62,8 @@
 --     Item.UseItemComponent applies the coil-rifle's own OnUse effects only then, Item.cs:3756-3764) takes from
 --     the arm's battery, for a gun with coil values on, what the real coil-rifle's shot takes: the Condition of
 --     its prefab's OnUse StatusEffect on a contained item (weapons.xml: -8.3, "12 usages"), read from its XML,
---     times the arm's quality share (Battery.share: 100% normal to 50% masterwork, Lua/battery.lua).
+--     times the arm's quality share (Battery.share: 100% normal to 50% masterwork, Lua/battery.lua). A cost
+--     that cannot be read is Q.COIL_COST (the vanilla -8.3), logged once; it never turns this file off.
 --     A shot that empties the battery turns the coil values off for the next shot.
 --   * The flare launcher's look (every process): the launcher (diverarm_flarelauncher) shows the gun's coil-rifle
 --     look while the same arm's gun has the coil values on: its DecorativeSprites test its Holdable's
@@ -84,10 +91,11 @@
 --     client, the requester's and the host's own game included, sees the new level only once the items are sent
 --     again, from the next round or load of a campaign. LuaCs's Game.AddCommand drops its isCheat argument
 --     (LuaGame.cs:429-447), so the command never needs cheats on. Not tested in game.
--- Every patch, hook and engine call is wrapped: a failure logs "arm quality off: <reason>" once, closes every
--- gun slot again, gives every gun its own firing values and every launcher the plain look back (best effort) and
--- stops the rest. Tools keep the quality they have. The two refusal patches are registered first, so they stay
--- on.
+-- Every patch, hook and engine call is wrapped: a failure logs "arm quality off: <reason>" once, gives every gun
+-- (the ones this file tracks, then every one in the item list) its own firing values and look and every launcher
+-- the plain look back, then closes every gun slot again (best effort, each on its own) and stops the rest. Tools
+-- keep the quality they have. The two refusal patches are registered first, so they stay on: a gun stored in a
+-- slot still comes out, and none goes in.
 
 local UAP = ProstheticsPlus
 local Q = UAP.Quality or {}
@@ -116,11 +124,15 @@ Q.STATS = {
 }
 
 Q.USE_TYPES = { "System.Single", "Barotrauma.Character" }
+-- The coil-rifle's battery Condition change per shot (weapons.xml harpooncoilrifle, its OnUse StatusEffect on
+-- the contained battery), used when its prefab's XML cannot be read; tests/test_quality.py pins it.
+Q.COIL_COST = -8.3
 
 function Q.reset()
     Q.pending = {}   -- item ID -> item created this frame, handed its quality at the next think
     Q.coil_guns = {} -- gun ID -> gun holding a coil-rifle, checked for power each think
     Q.powered = {}   -- gun ID -> true while the gun has the coil-rifle's values
+    Q.held = {}      -- gun ID -> gun whose MaxChargeTime drop waits for its charge to be spent, checked each think
 end
 
 Q.unsettable = Q.unsettable or {} -- property -> true once it could not be made reachable or set
@@ -143,30 +155,48 @@ local function is_launcher(item)
     return item ~= nil and id_of(item) == Q.LAUNCHER
 end
 
--- Every gun slot is closed again, every gun gets its own values and every launcher the plain look, one at a
--- time, best effort.
-local function close_all()
-    local ok, items = pcall(function() return UAP.to_array(Item.ItemList) end)
-    if not ok then return end
-    for _, item in ipairs(items) do
+-- Every gun gets its own values and look back at once (no drop held) and every launcher the plain look, then
+-- every gun slot is closed again; each on its own, best effort. `tracked` (gun ID -> gun) are the guns this file
+-- tracked, restored even when the item list cannot be read, with their arms' launchers.
+local function close_all(tracked)
+    local guns, launchers = {}, {}
+    for id, gun in pairs(tracked) do
+        guns[id] = gun
         pcall(function()
-            if is_gun(item) then
-                Q.set_open(item, false)
-                Q.set_stats(item, nil)
-            elseif is_launcher(item) then
-                Q.set_look(item, false)
+            local arm = Q.arm_of(gun)
+            if arm == nil then return end
+            for _, tool in ipairs(Q.tools_of(arm)) do
+                if is_launcher(tool) then launchers[#launchers + 1] = tool end
             end
         end)
     end
+    local listed, items = pcall(function() return UAP.to_array(Item.ItemList) end)
+    for _, item in ipairs(listed and items or {}) do
+        pcall(function()
+            if is_gun(item) then
+                guns[item.ID] = item
+            elseif is_launcher(item) then
+                launchers[#launchers + 1] = item
+            end
+        end)
+    end
+    for _, gun in pairs(guns) do pcall(Q.set_stats, gun, nil, true) end
+    for _, launcher in ipairs(launchers) do pcall(Q.set_look, launcher, false) end
+    for _, gun in pairs(guns) do pcall(Q.set_open, gun, false) end
 end
 
--- Turns the module off for the session, logging the reason once. The refusals stay on.
+-- Turns the module off for the session, logging the reason once, and leaves the guns and launchers as the game
+-- has them without it. The refusals stay on.
 function Q.fail(err)
     if Q.enabled == false then return end
     Q.enabled = false
     UAP.Log("arm quality off: " .. tostring(err))
+    local tracked = {}
+    for _, list in ipairs({ Q.coil_guns or {}, Q.held or {} }) do
+        for id, gun in pairs(list) do tracked[id] = gun end
+    end
     Q.reset()
-    close_all()
+    close_all(tracked)
 end
 
 -- Reading the world -----------------------------------------------------------------------------------
@@ -276,39 +306,35 @@ function Q.values_of(item)
     return values
 end
 
--- The child elements of `element` named `name` as an array: LuaCs hands a list over as a table and another
--- enumerable as an iterator function (or, failing both, a userdata with GetEnumerator).
-local function child_elements(element, name)
-    local list = element.GetChildElements(name)
-    if type(list) == "table" then return UAP.to_array(list) end
-    local out = {}
-    if type(list) == "function" then
-        for child in list do out[#out + 1] = child end
-        return out
+local function read_shot_cost(item, id)
+    local element = item.Prefab.ConfigElement.GetChildElement("RangedWeapon")
+    if element == nil then error("the " .. id .. " prefab has no RangedWeapon") end
+    for _, effect in ipairs(UAP.child_elements(element, "StatusEffect")) do
+        local kind = string.lower(tostring(effect.GetAttributeString("type", "")))
+        local target = string.lower(tostring(effect.GetAttributeString("target", "")))
+        local change = effect.GetAttributeFloat("Condition", 0)
+        if kind == "onuse" and target:find("contained", 1, true) ~= nil and change < 0 then return change end
     end
-    local enumerator = list.GetEnumerator()
-    while enumerator.MoveNext() do out[#out + 1] = enumerator.Current end
-    return out
+    error("the " .. id .. " prefab has no OnUse battery cost")
 end
 
 -- The battery Condition change of one shot of a prefab's RangedWeapon: its OnUse StatusEffect on a contained
--- item with a Condition (the coil-rifle's battery, weapons.xml), read once per identifier.
+-- item with a Condition (the coil-rifle's battery, weapons.xml), read once per identifier. A cost that cannot be
+-- read is Q.COIL_COST, logged once.
 function Q.shot_cost(item)
     local id = id_of(item)
     local cost = Q.costs[id]
     if cost ~= nil then return cost end
-    local element = item.Prefab.ConfigElement.GetChildElement("RangedWeapon")
-    if element == nil then error("the " .. id .. " prefab has no RangedWeapon") end
-    for _, effect in ipairs(child_elements(element, "StatusEffect")) do
-        local kind = string.lower(tostring(effect.GetAttributeString("type", "")))
-        local target = string.lower(tostring(effect.GetAttributeString("target", "")))
-        local change = effect.GetAttributeFloat("Condition", 0)
-        if kind == "onuse" and target:find("contained", 1, true) ~= nil and change < 0 then
-            Q.costs[id] = change
-            return change
-        end
+    local ok, read = pcall(read_shot_cost, item, id)
+    if ok then
+        cost = read
+    else
+        cost = Q.COIL_COST
+        UAP.Log("arm quality: cannot read the " .. id .. "'s shot cost (" .. tostring(read) .. "); it takes "
+            .. cost .. " per shot")
     end
-    error("the " .. id .. " prefab has no OnUse battery cost")
+    Q.costs[id] = cost
+    return cost
 end
 
 -- `arm`'s battery (Battery.of: the cell in its flashlight inside it, or in its battery tool out), or nil.
@@ -340,16 +366,51 @@ local function set_quality(item, level)
     if item.Quality ~= level then item.Quality = level end
 end
 
+-- True while `weapon` holds charge (winding up or down); a charge that cannot be read counts as none.
+local function charging(weapon)
+    local ok, charge = pcall(function() return weapon.CurrentChargeTime end)
+    return ok and (tonumber(charge) or 0) > 0
+end
+
+-- Wakes `weapon` (IsActive); a wake that cannot be set is logged once and not tried again.
+local function wake(weapon)
+    if Q.unsettable.IsActive then return end
+    local ok, err = pcall(function()
+        if weapon.IsActive ~= true then weapon.IsActive = true end
+    end)
+    if not ok then
+        Q.unsettable.IsActive = true
+        UAP.Log("arm quality: cannot wake the harpoon gun (" .. tostring(err) .. "); it fires once put away and"
+            .. " taken out again")
+    end
+end
+
 -- The gun's RangedWeapon takes `coil`'s values, or its own with `coil` nil. A value that cannot be set is
--- logged once and left as it is.
-function Q.set_stats(tool, coil)
+-- logged once and left as it is. A lower MaxChargeTime waits while the weapon holds charge (Q.held, released
+-- by the think once the charge is spent), unless `now` (round end, Save & Quit, a failure). The weapon is woken
+-- after a change and whenever it is given a charge time: a RangedWeapon with MaxChargeTime 0 puts itself to
+-- sleep once reloaded (RangedWeapon.cs:183-187) and only Equip or a finished charge wakes it (:174, :252), but
+-- a sleeping weapon never charges (Use returns at :250 before :252), so a gun given the coil-rifle's charge time
+-- while out (or given it asleep by an earlier version, then reloaded) would never fire until put away and taken
+-- out again. Awake with MaxChargeTime 0, it goes back to sleep by itself on its next update.
+function Q.set_stats(tool, coil, now)
     local weapon = component_of(tool, "RangedWeapon")
     local values = Q.values_of(coil or tool)
+    local changed = false
+    Q.held[tool.ID] = nil
     for _, stat in ipairs(Q.STATS) do
         if not Q.unsettable[stat.prop] then
             local value = values[stat.prop]
             local ok, err = pcall(function()
-                if weapon[stat.prop] ~= value then weapon[stat.prop] = value end
+                local current = weapon[stat.prop]
+                if current == value then return end
+                if stat.prop == "MaxChargeTime" and not now and (tonumber(value) or 0) < (tonumber(current) or 0)
+                    and charging(weapon) then
+                    Q.held[tool.ID] = tool
+                    return
+                end
+                weapon[stat.prop] = value
+                changed = true
             end)
             if not ok then
                 Q.unsettable[stat.prop] = true
@@ -358,6 +419,7 @@ function Q.set_stats(tool, coil)
             end
         end
     end
+    if changed or (tonumber(values.MaxChargeTime) or 0) > 0 then wake(weapon) end
 end
 
 -- The launcher's coil-rifle look on (`on` true) or off: its Holdable's Q.LOOK.
@@ -561,7 +623,19 @@ function Q.on_item_created(item)
     end)
 end
 
--- think: the items created since the last frame, then the power of each gun holding a coil-rifle.
+-- Each gun whose MaxChargeTime drop was held is evaluated again once its charge is spent.
+local function release_held()
+    for id, gun in pairs(Q.held) do
+        if gun.Removed == true then
+            Q.held[id] = nil
+        elseif not charging(component_of(gun, "RangedWeapon")) then
+            Q.apply_gun(gun)
+        end
+    end
+end
+
+-- think: the items created since the last frame, the power of each gun holding a coil-rifle, then the guns
+-- whose charge time drop is held.
 function Q.update()
     if Q.enabled ~= true then return end
     if next(Q.pending) ~= nil then
@@ -581,6 +655,7 @@ function Q.update()
         end)
     end
     if Q.enabled == true and next(Q.coil_guns) ~= nil then guarded(check_power) end
+    if Q.enabled == true and next(Q.held) ~= nil then guarded(release_held) end
 end
 
 -- After-patch on RangedWeapon.Use(float, Character), where the game is authoritative: a shot (Use returned
@@ -616,14 +691,14 @@ function Q.apply_all()
     end)
 end
 
--- Round end, before the campaign saves: every gun gets its own values back (the saved two among them) and
--- every launcher the plain look.
+-- Round end, before the campaign saves: every gun gets its own values back at once (the saved two among them)
+-- and every launcher the plain look.
 function Q.on_round_end()
     guarded(function()
         Q.reset()
         for _, item in ipairs(UAP.to_array(Item.ItemList)) do
             if is_gun(item) then
-                Q.set_stats(item, nil)
+                Q.set_stats(item, nil, true)
             elseif is_launcher(item) then
                 Q.set_look(item, false)
             end

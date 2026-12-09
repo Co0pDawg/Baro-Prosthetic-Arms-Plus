@@ -173,8 +173,15 @@
     loads with it empty (ItemContainer.Load restores saved slots by index, ItemContainer.cs:1317-1333). With LuaCs the
     stored gun's quality and, for the coil-rifle while the arm's flashlight battery has charge (each coil shot takes
     the coil-rifle's own battery cost times the arm's quality share, Lua/battery.lua), its firing values go to this
-    gun (Lua/quality.lua); spear capacity and the shot sound stay this gun's. A stored gun's own spears are fired after this gun's (RangedWeapon.cs:353-379
+    gun (Lua/quality.lua); spear capacity (6) stays this gun's. A stored gun's own spears are fired after this gun's (RangedWeapon.cs:353-379
     reads contained items' contents too); nothing moves them.
+    Coil-rifle sounds: a ChargeSound child on the RangedWeapon plays only while winding up (client RangedWeapon.cs:82-84,
+    122-165), and with MaxChargeTime 0 the weapon never winds up (RangedWeapon.cs:184, 194, 198-200), so it sounds only
+    in coil mode. For the shot sound, ClearAll drops harpoongun's unconditional OnUse Sound children (IImplementsVariants.cs:
+    64-93, 135) and two OnUse StatusEffects on This (forceplaysounds="true", after an attribute-matching index-0
+    StatusEffect that leaves harpoongun's OnUse Explosion untouched) play the harpoon gun's sounds when HoldTrigger is
+    false and the coil-rifle's when HoldTrigger is true, so the two sets never play together (StatusEffect.cs:1974, 2840,
+    client StatusEffect.cs:85-88, 177-282). Read from the source, not seen in game.
     Look with a coil-rifle stored: two DecorativeSprites drawn only while the RangedWeapon's HoldTrigger is true, which
     only Lua/quality.lua sets (the coil-rifle's holdtrigger; the harpoon gun has none): the gun's own sprite again,
     multiplied by a dark grey (0.42,0.42,0.46) and drawn just in front of it, and one block of the coil-rifle's
@@ -196,6 +203,25 @@
     <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="7,2" />
     <Sprite name="Prosthetic Harpoon Gun" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="64,360,182,27" origin="0.5,0.5"/>
     <RangedWeapon AIHoldAimTimer="5" CombatPriority="45">
+      <!-- replace harpoongun's unconditional OnUse sounds with conditional ones so coil mode plays only the coil-rifle's -->
+      <ClearAll>
+        <Sound />
+      </ClearAll>
+      <ChargeSound file="Content/Items/Weapons/WEAPON_harpoonCoilRifleChargeUp.ogg" range="500" />
+      <!-- keep harpoongun's OnUse Explosion StatusEffect (index 0) untouched -->
+      <StatusEffect type="OnUse" target="This" />
+      <StatusEffect type="OnUse" target="This" forceplaysounds="true">
+        <Conditional HoldTrigger="false" targetitemcomponent="RangedWeapon" />
+        <Sound file="Content/Items/Weapons/HarpoonGun1.ogg" range="1000" selectionmode="Random" />
+        <Sound file="Content/Items/Weapons/HarpoonGun2.ogg" range="1000" />
+        <Sound file="Content/Items/Weapons/HarpoonGun3.ogg" range="1000" />
+      </StatusEffect>
+      <StatusEffect type="OnUse" target="This" forceplaysounds="true">
+        <Conditional HoldTrigger="true" targetitemcomponent="RangedWeapon" />
+        <Sound file="Content/Items/Weapons/WEAPON_harpoonCoilRifleShot1.ogg" range="2000" selectionmode="Random" />
+        <Sound file="Content/Items/Weapons/WEAPON_harpoonCoilRifleShot2.ogg" range="2000" />
+        <Sound file="Content/Items/Weapons/WEAPON_harpoonCoilRifleShot3.ogg" range="2000" />
+      </StatusEffect>
       <RequiredSkill />
     </RangedWeapon>
     <Holdable slots="RightHand,LeftHand" handle1="-45,0" handle2="-45,0" holdpos="80,-55" aimpos="80,-20">
@@ -334,7 +360,14 @@
     item turns with the launcher's body and flips with it (rootBody.Dir, client ItemContainer.cs); the launcher in
     the arm has its body disabled (Inventory.PutItem) and draws nothing (client ItemContainer.Draw). A flare lit
     before it was loaded keeps its light on (a container that draws its items shows their light,
-    LightComponent.IsVisibleInInventory); the launcher lights a flare only as it fires it.
+    LightComponent.IsVisibleInInventory); the launcher lights a flare only as it fires it. The vanilla flare's own
+    particle emitters require PhysicsBodyActive eq true (tools.xml:876, 919), which is false while contained, so the
+    launcher's Holdable runs OnActive StatusEffects targeting the shown contained flare or alien flare (slot 0, or slot
+    1 when slot 0 is empty: a RequiredItem naming every item the launcher takes, as the game drops one with no
+    identifiers, RelatedItem.cs:461, StatusEffect.cs:1302-1306, and checks requireempty first, RelatedItem.cs:408-411) while its LightComponent IsOn is true and Condition gt 0: Holdable
+    OnActive runs only while the launcher is held (Holdable.cs:748, 773, 1687-1695), and target="Contained" emits at the
+    contained flare's own WorldPosition at the muzzle (ItemContainer.cs:970-1052, StatusEffect.cs:2048-2058), using the
+    vanilla flare and alien flare particles; glowsticks and EK items emit no smoke. Read from the source, not seen in game.
     Firing is Lua (Lua/flare.lua, single player and a server process): the launcher is shootable (isshootable, so the
     shoot key reaches it, Character.cs:2753-2757) and needs the aim key held (requireaimtouse, Item.cs:3732); its
     Holdable is not attachable, so its own Use does nothing (Holdable.cs:1353). The script times the shoot key while
@@ -366,6 +399,33 @@
       <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
         <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
       </LightComponent>
+      <!-- smoke and bubbles for a lit vanilla flare or alien flare shown at the muzzle while held -->
+      <StatusEffect type="OnActive" target="Contained" targets="flare" targetslot="0" comparison="And">
+        <Conditional IsOn="true" targetitemcomponent="LightComponent" />
+        <Conditional Condition="gt 0" />
+        <ParticleEmitter particle="flare" emitinterval="2.1" particleamount="10" particlespersecond="60" anglemin="70" anglemax="100" velocitymin="100" velocitymax="200" />
+        <ParticleEmitter particle="FlareBubbles" particlespersecond="40" anglemin="70" anglemax="100" velocitymin="100" velocitymax="200" scalemin="0.8" scalemax="1.2" />
+      </StatusEffect>
+      <StatusEffect type="OnActive" target="Contained" targets="flare" targetslot="1" comparison="And">
+        <RequiredItem items="flare,alienflare,glowstick,ek_chemlight,ekutility_electroflare" type="Contained" targetslot="0" requireempty="true" />
+        <Conditional IsOn="true" targetitemcomponent="LightComponent" />
+        <Conditional Condition="gt 0" />
+        <ParticleEmitter particle="flare" emitinterval="2.1" particleamount="10" particlespersecond="60" anglemin="70" anglemax="100" velocitymin="100" velocitymax="200" />
+        <ParticleEmitter particle="FlareBubbles" particlespersecond="40" anglemin="70" anglemax="100" velocitymin="100" velocitymax="200" scalemin="0.8" scalemax="1.2" />
+      </StatusEffect>
+      <StatusEffect type="OnActive" target="Contained" targets="alienflare" targetslot="0" comparison="And">
+        <Conditional IsOn="true" targetitemcomponent="LightComponent" />
+        <Conditional Condition="gt 0" />
+        <ParticleEmitter particle="flare" particlespersecond="30" ColorMultiplier="0,162,232,255" />
+        <ParticleEmitter particle="bubbles" particlespersecond="30" />
+      </StatusEffect>
+      <StatusEffect type="OnActive" target="Contained" targets="alienflare" targetslot="1" comparison="And">
+        <RequiredItem items="flare,alienflare,glowstick,ek_chemlight,ekutility_electroflare" type="Contained" targetslot="0" requireempty="true" />
+        <Conditional IsOn="true" targetitemcomponent="LightComponent" />
+        <Conditional Condition="gt 0" />
+        <ParticleEmitter particle="flare" particlespersecond="30" ColorMultiplier="0,162,232,255" />
+        <ParticleEmitter particle="bubbles" particlespersecond="30" />
+      </StatusEffect>
     </Holdable>
     <!-- the loaded flare at the muzzle: one place for every item, the first slot's in front -->
     <ItemContainer capacity="2" maxstacksize="8" hideitems="false" itempos="80,4" itemsuseinventoryplacement="true" containedspritedepths="0.551,0.552" drawinventory="true" containedstateindicatorstyle="bullet">

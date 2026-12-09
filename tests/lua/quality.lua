@@ -108,13 +108,47 @@ local function effect_element(attributes)
     }
 end
 
-local function config_element(attributes, effects)
+-- A real userdata (type() says so) with the metatable `mt`: a closed file handle given its own metatable.
+local function userdata_with(mt)
+    local handle = assert(io.open(mod_dir .. "/Lua/core.lua", "r"))
+    handle:close()
+    debug.setmetatable(handle, mt)
+    return handle
+end
+
+-- How MoonSharp hands over an IEnumerable that is no IList (ContentXElement.GetChildElements' LINQ Where):
+-- its EnumerableWrapper, one enumerator a generic `for` steps through (__call) and that answers only Current,
+-- MoveNext and Reset (MoonSharp.Interpreter.dll: EnumerableWrapper.Index, MetaIndex). Reading any other member
+-- (GetEnumerator) raises.
+local function enumerable_wrapper(list)
+    local i = 0
+    return userdata_with({
+        __call = function()
+            i = i + 1
+            return list[i]
+        end,
+        __index = function(_, key)
+            if key == "MoveNext" then
+                return function()
+                    i = i + 1
+                    return list[i] ~= nil
+                end
+            end
+            if key == "Current" then return list[i] end
+            error("cannot access field " .. tostring(key) .. " of userdata<MoonSharp.Interpreter.Interop.EnumerableWrapper>")
+        end,
+    })
+end
+
+local function config_element(attributes, effects, shape)
     local element = {
         GetChildElements = function(name)
+            if world.children_fail then error("cannot read the child elements") end
             local out = {}
             if name == "StatusEffect" then
                 for i, effect in ipairs(effects or {}) do out[i] = effect_element(effect) end
             end
+            if shape == "wrapper" then return enumerable_wrapper(out) end
             return out
         end,
         GetAttributeFloat = function(key, default)
@@ -137,7 +171,8 @@ local function new_item(id, label, opts)
     local raw = {
         ID = next_id, Removed = false, ProstheticSwappableIndex = -1, label = label or id, components = {},
         quality = opts.quality or 0, has_quality = opts.has_quality ~= false,
-        Prefab = { Identifier = id, ConfigElement = opts.xml and config_element(opts.xml, opts.effects) or nil },
+        Prefab = { Identifier = id, ConfigElement = opts.xml and config_element(opts.xml, opts.effects, opts.shape)
+            or nil },
     }
     local item = setmetatable({}, {
         __index = function(_, key)
@@ -199,6 +234,7 @@ local function new_ranged_weapon(item, values)
         __index = function(_, key)
             if key == "Name" then return "RangedWeapon" end
             if key == "Item" then return item end
+            if world.read_fails == key then error("cannot read " .. key) end
             return fields[key]
         end,
         __newindex = function(_, key, value)
@@ -212,10 +248,10 @@ local function new_ranged_weapon(item, values)
     })
 end
 
-local function new_harpoon(id, label, quality)
+local function new_harpoon(id, label, quality, shape)
     local coil = id == "harpooncoilrifle"
     local gun = new_item(id, label, { quality = quality, xml = coil and COIL_XML or GUN_XML,
-        effects = coil and COIL_EFFECTS or nil })
+        effects = coil and COIL_EFFECTS or nil, shape = shape })
     give_inventory(gun, 2, { AllSubContainableItems = { new_related("flashlight") } })
     return gun
 end
@@ -517,7 +553,12 @@ local function install_stubs()
             world.accessible[name] = true
         end,
     }
-    Item = setmetatable({}, { __index = function(_, key) if key == "ItemList" then return copy(world.items) end end })
+    Item = setmetatable({}, { __index = function(_, key)
+        if key == "ItemList" then
+            if world.itemlist_fails then error("no item list") end
+            return copy(world.items)
+        end
+    end })
     InvSlotType = {}
     for name, value in pairs(SLOT) do InvSlotType[name] = value end
     print = function(message) world.logs[#world.logs + 1] = tostring(message) end
@@ -612,6 +653,84 @@ test("install: the guards first, then the members, the patches and hooks, one on
         .. tostring(world.accessible.WeaponDamageModifier), "true,true")
     eq("one on line", logs_matching("[ProstheticsPlus] arm quality on"), 1)
     eq("no off line", logs_matching("arm quality off"), 0)
+end)
+
+-- UAP.child_elements (Lua/core.lua) ------------------------------------------------------------------------
+
+test("child elements: a table, an iterator, MoonSharp's enumerable wrapper, MoveNext/Current, GetEnumerator",
+    function()
+    install_stubs()
+    load_quality()
+    local UAP = ProstheticsPlus
+    local function element_of(make)
+        local calls = 0
+        return {
+            GetChildElements = function(name)
+                calls = calls + 1
+                eq("the name is passed", name, "StatusEffect")
+                return make()
+            end,
+        }, function() return calls end
+    end
+    local function names(list) return table.concat(list, ",") end
+    local list = { "a", "b", "c" }
+    local raises = function(_, key) error("cannot access field " .. tostring(key) .. " of userdata") end
+    -- a table (a CLR list, LuaCs's table copy)
+    local element = element_of(function() return list end)
+    eq("a table", names(UAP.child_elements(element, "StatusEffect")), "a,b,c")
+    -- an iterator function
+    element = element_of(function()
+        local i = 0
+        return function()
+            i = i + 1
+            return list[i]
+        end
+    end)
+    eq("an iterator function", names(UAP.child_elements(element, "StatusEffect")), "a,b,c")
+    -- MoonSharp's EnumerableWrapper: a callable userdata with MoveNext and Current and no GetEnumerator
+    local wrapper = enumerable_wrapper(list)
+    eq("the wrapper is a userdata", type(wrapper), "userdata")
+    check("the wrapper has no GetEnumerator", not pcall(function() return wrapper.GetEnumerator end))
+    local calls
+    element, calls = element_of(function() return enumerable_wrapper(list) end)
+    eq("the enumerable wrapper, by its __call", names(UAP.child_elements(element, "StatusEffect")), "a,b,c")
+    eq("read once", calls(), 1)
+    -- a userdata that answers MoveNext and Current but cannot be called
+    element, calls = element_of(function()
+        local i = 0
+        return userdata_with({ __index = function(_, key)
+            if key == "MoveNext" then
+                return function()
+                    i = i + 1
+                    return list[i] ~= nil
+                end
+            end
+            if key == "Current" then return list[i] end
+            raises(nil, key)
+        end })
+    end)
+    eq("MoveNext and Current", names(UAP.child_elements(element, "StatusEffect")), "a,b,c")
+    eq("read again for the second try", calls(), 2)
+    -- a userdata with GetEnumerator only, whose enumerator's Current follows MoveNext as a CLR IEnumerator's does
+    element, calls = element_of(function()
+        return userdata_with({ __index = function(_, key)
+            if key ~= "GetEnumerator" then raises(nil, key) end
+            return function()
+                local i = 0
+                return setmetatable({
+                    MoveNext = function()
+                        i = i + 1
+                        return list[i] ~= nil
+                    end,
+                }, { __index = function(_, field) if field == "Current" then return list[i] end end })
+            end
+        end })
+    end)
+    eq("GetEnumerator's enumerator", names(UAP.child_elements(element, "StatusEffect")), "a,b,c")
+    eq("read a third time for the last try", calls(), 3)
+    -- nothing that works raises
+    element = element_of(function() return userdata_with({ __index = raises }) end)
+    check("none of the four: raises", not pcall(UAP.child_elements, element, "StatusEffect"))
 end)
 
 -- Hand-down --------------------------------------------------------------------------------------------
@@ -931,6 +1050,192 @@ test("coil power: the coil values and look need charge in the arm's flashlight b
     local writes = ops_matching("set ")
     think()
     eq("an unchanged battery: no write on the next think", ops_matching("set "), writes)
+end)
+
+test("coil power: a gun asleep when the coil values arrive is woken, so it can charge", function()
+    local _, arm, gun = coil_world()
+    local cell = battery(arm)
+    detach(cell)
+    think()
+    raw(gun).weapon.IsActive = false -- the game: reloaded with MaxChargeTime 0
+    place(tool(arm, "armflashlight"), cell, 1)
+    think()
+    stats_are("the coil values", gun, COIL_VALUES)
+    eq("woken", raw(gun).weapon.IsActive, true)
+    raw(gun).weapon.IsActive = false
+    think()
+    eq("nothing changed: left alone", raw(gun).weapon.IsActive, false)
+end)
+
+test("install mid-round (a Lua reload) with a coil-rifle stored and the gun out leaves the gun awake", function()
+    for _, already in ipairs({ false, true }) do
+        local label = already and "coil values already on (an earlier version's): " or "own values: "
+        install_stubs()
+        local player = new_character()
+        local arm = new_arm("diverarmprosthetic", "D", 1)
+        wear(player, arm, "Left")
+        local gun = draw(player, arm, "diverarm_harpoongun")
+        place(gun, new_harpoon("harpooncoilrifle", "C", 3), 3)
+        if already then
+            for name, value in pairs(COIL_VALUES) do raw(gun).weapon[name] = value end
+            world.accessible.WeaponDamageModifier, world.accessible.MaxChargeTime = true, true
+        end
+        raw(gun).weapon.IsActive = false -- asleep: reloaded once with MaxChargeTime 0
+        local Q = load_quality()
+        eq(label .. "on", Q.enabled, true)
+        stats_are(label .. "the coil values", gun, COIL_VALUES)
+        eq(label .. "awake", raw(gun).weapon.IsActive, true)
+    end
+end)
+
+test("coil power: a wake that cannot be set is logged once and the rest goes on", function()
+    local Q, arm, gun = coil_world()
+    local cell = battery(arm)
+    world.write_fails = "IsActive"
+    detach(cell)
+    think()
+    raw(gun).weapon.IsActive = false
+    place(tool(arm, "armflashlight"), cell, 1)
+    think()
+    stats_are("the coil values all the same", gun, COIL_VALUES)
+    eq("one line", logs_matching("arm quality: cannot wake the harpoon gun ("), 1)
+    detach(cell)
+    think()
+    raw(gun).weapon.IsActive = false
+    place(tool(arm, "armflashlight"), cell, 1)
+    think()
+    eq("still one line", logs_matching("cannot wake"), 1)
+    eq("still on", Q.enabled, true)
+end)
+
+test("charge loop: a charge time drop while the gun holds charge waits until the charge is spent", function()
+    local Q, arm, gun = coil_world()
+    local weapon = raw(gun).weapon
+    weapon.CurrentChargeTime = 0.1 -- winding up (or down): the charge sound is playing
+    raw(battery(arm)).Condition = 0
+    think()
+    eq("MaxChargeTime held at the coil-rifle's", weapon.MaxChargeTime, 0.25)
+    eq("the rest are the gun's own", weapon.Reload, GUN_DEFAULTS.Reload)
+    eq("the look off", weapon.HoldTrigger, false)
+    eq("held", Q.held[gun.ID], gun)
+    think()
+    eq("still held while charged", weapon.MaxChargeTime, 0.25)
+    weapon.CurrentChargeTime = 0 -- wound down: the game's update faded the sound
+    think()
+    stats_are("released: the gun's own values", gun, GUN_DEFAULTS)
+    eq("no longer held", Q.held[gun.ID], nil)
+    local writes = ops_matching("set ")
+    think()
+    eq("nothing more", ops_matching("set "), writes)
+end)
+
+test("charge loop: the coil-rifle taken out mid-charge holds the drop too, and it is released later", function()
+    local Q, _, gun, coil = coil_world()
+    local weapon = raw(gun).weapon
+    weapon.CurrentChargeTime = 0.2
+    check("out", put(new_crate(), coil, 1))
+    eq("held", weapon.MaxChargeTime, 0.25)
+    eq("no coil-rifle tracked", next(Q.coil_guns), nil)
+    weapon.CurrentChargeTime = 0
+    think()
+    stats_are("released", gun, GUN_DEFAULTS)
+end)
+
+test("charge loop: power back before the release cancels it; round end and a failure drop at once", function()
+    local Q, arm, gun = coil_world()
+    local weapon = raw(gun).weapon
+    weapon.CurrentChargeTime = 0.1
+    raw(battery(arm)).Condition = 0
+    think()
+    eq("held", Q.held[gun.ID], gun)
+    raw(battery(arm)).Condition = 100
+    think()
+    eq("power back: no longer held", Q.held[gun.ID], nil)
+    weapon.CurrentChargeTime = 0
+    think()
+    stats_are("the coil values stay", gun, COIL_VALUES)
+    weapon.CurrentChargeTime = 0.1
+    fire("roundEnd")
+    stats_are("round end: own values at once (MaxChargeTime is saved)", gun, GUN_DEFAULTS)
+    fire("roundStart")
+    stats_are("round start: coil values", gun, COIL_VALUES)
+    raw(battery(arm)).Condition = 0
+    think()
+    eq("held again", weapon.MaxChargeTime, 0.25)
+    Q.fail("test")
+    stats_are("a failure: own values at once", gun, GUN_DEFAULTS)
+end)
+
+test("charge loop: a charge that cannot be read counts as none", function()
+    local _, arm, gun = coil_world()
+    raw(gun).weapon.CurrentChargeTime = 0.1
+    world.read_fails = "CurrentChargeTime"
+    raw(battery(arm)).Condition = 0
+    think()
+    stats_are("dropped at once", gun, GUN_DEFAULTS)
+end)
+
+test("coil shot: the cost is read through MoonSharp's enumerable wrapper (no GetEnumerator)", function()
+    install_stubs()
+    local player = new_character()
+    local arm = new_arm("diverarmprosthetic", "D", 1)
+    wear(player, arm, "Left")
+    local Q = load_quality()
+    local gun = draw(player, arm, "diverarm_harpoongun")
+    check("in", put(gun, new_harpoon("harpooncoilrifle", "C", 3, "wrapper"), 3))
+    eq("the patch returns nothing", use(gun, true), true)
+    check("the prefab's cost", math.abs(raw(battery(arm)).Condition - (100 + COIL_COST)) < 1e-9,
+        tostring(raw(battery(arm)).Condition))
+    eq("still on", Q.enabled, true)
+    eq("no fallback line", logs_matching("shot cost"), 0)
+end)
+
+test("coil shot: a cost that cannot be read keeps the module on, takes the vanilla cost and logs once", function()
+    for _, why in ipairs({ "raises", "none" }) do
+        install_stubs()
+        local player = new_character()
+        local arm = new_arm("diverarmprosthetic", "D", 1)
+        wear(player, arm, "Left")
+        local Q = load_quality()
+        eq(why .. ": the fallback is the vanilla cost", Q.COIL_COST, COIL_COST)
+        local gun = draw(player, arm, "diverarm_harpoongun")
+        local coil = new_harpoon("harpooncoilrifle", "C", 3)
+        if why == "raises" then
+            world.children_fail = true
+        else
+            raw(coil).Prefab.ConfigElement = config_element(COIL_XML, { { type = "OnUse", target = "This" } })
+        end
+        check(why .. ": in", put(gun, coil, 3))
+        use(gun, true)
+        check(why .. ": the vanilla cost", math.abs(raw(battery(arm)).Condition - (100 + COIL_COST)) < 1e-9,
+            tostring(raw(battery(arm)).Condition))
+        eq(why .. ": still on", Q.enabled, true)
+        eq(why .. ": no off line", logs_matching("arm quality off"), 0)
+        eq(why .. ": one line", logs_matching("arm quality: cannot read the harpooncoilrifle's shot cost"), 1)
+        use(gun, true)
+        check(why .. ": again", math.abs(raw(battery(arm)).Condition - (100 + 2 * COIL_COST)) < 1e-9,
+            tostring(raw(battery(arm)).Condition))
+        eq(why .. ": still one line", logs_matching("shot cost"), 1)
+        stats_are(why .. ": the coil values stay", gun, COIL_VALUES)
+        local crate = new_crate()
+        check(why .. ": the coil-rifle still comes out", put(crate, coil, 1))
+        check(why .. ": and goes back in", put(gun, coil, 3))
+    end
+end)
+
+test("with the module off a stored gun still comes out (into a crate or a hand); none goes in", function()
+    local Q, _, gun, coil, player = coil_world()
+    Q.fail("test")
+    raw(gun).gun_related.JoinedExcludedIdentifiers = "" -- as if left open: only the patch refuses
+    check("out into a crate", put(new_crate(), coil, 1))
+    eq("the gun's slot is empty", raw(gun).OwnInventory.slots[3], nil)
+    eq("the coil-rifle back in is refused", put(gun, coil, 3), false)
+    eq("a Harpoon Gun too", put(gun, new_harpoon("harpoongun", "H", 1), 3), false)
+    place(gun, coil, 3)
+    to_hand(player, "RightHand", coil) -- a hand is a CharacterInventory, which the ItemInventory patch never sees
+    eq("out into a hand", player.Inventory.limbs.RightHand, coil)
+    eq("the slot empty again", raw(gun).OwnInventory.slots[3], nil)
+    stats_are("the gun keeps its own values", gun, GUN_DEFAULTS)
 end)
 
 test("coil power: no flashlight in the arm (flashlight mode, or none) is no battery", function()
@@ -1322,6 +1627,28 @@ test("launcher look: a module failure puts every launcher back to plain", functi
     Q.fail("test")
     eq("off: plain", look(launcher), false)
     stats_are("the gun's own values too", gun, GUN_DEFAULTS)
+end)
+
+test("a failure gives a powered coil gun its own values and look and the launcher the plain look first", function()
+    for _, broken in ipairs({ "nothing", "item list", "slot" }) do
+        local Q, arm, launcher, gun = launcher_world()
+        local coil = new_harpoon("harpooncoilrifle", "C", 2)
+        check(broken .. ": in", put(gun, coil, 3))
+        stats_are(broken .. ": powered", gun, COIL_VALUES)
+        eq(broken .. ": the coil look", look(launcher), true)
+        if broken == "item list" then world.itemlist_fails = true end
+        if broken == "slot" then raw(gun).OwnInventory.Container.AllSubContainableItems = nil end
+        Q.fail("test")
+        stats_are(broken .. ": the gun's own values and look", gun, GUN_DEFAULTS)
+        eq(broken .. ": the launcher plain", look(launcher), false)
+        if broken ~= "slot" then
+            eq(broken .. ": the slot closed", raw(gun).gun_related.JoinedExcludedIdentifiers,
+                "harpoongun,harpooncoilrifle")
+        end
+        eq(broken .. ": one off line", logs_matching("arm quality off"), 1)
+        eq(broken .. ": the coil-rifle stays stored", raw(gun).OwnInventory.slots[3], coil)
+        eq(broken .. ": its arm", Q.arm_of(gun), arm)
+    end
 end)
 
 test("launcher guard: loaded, the arm is not sold or deconstructed, in the arm or in the hand; empty it is", function()

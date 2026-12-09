@@ -21,13 +21,20 @@ LuaCs, ``Lua/quality.lua`` hands each arm's level to its tools:
   (its texture and source rectangle) tinted ``OVERLAY_COLOR``, and the slats
   (``SLAT_RECT``) cut from the installed coil-rifle's own sprite on its texture; both
   drawn just in front of the gun's sprite (depth lower, by at most ``DEPTH_STEP``);
+* the gun's coil-rifle sounds replace the harpoon gun's plain OnUse ``<Sound>`` children
+  (``<ClearAll><Sound/></ClearAll>``) with a ``<ChargeSound>`` matching the installed
+  coil-rifle's (silent when MaxChargeTime is 0) and two OnUse StatusEffects on ``This``
+  with ``forceplaysounds="true"`` (after the preserved index-0 Explosion StatusEffect):
+  ``HoldTrigger="false"`` plays the installed harpoon gun's OnUse sounds, and
+  ``HoldTrigger="true"`` plays the installed coil-rifle's, so the two sets never play
+  together;
 * the flare launcher (``LAUNCHER_ID``) wears that look: its Sprite's texture and source
   rectangle are the gun's, and its two DecorativeSprites equal the gun's but for their one
   Conditional, ``LAUNCHER_LOOK_CONDITION`` (its Holdable's SwingWhenUsing, set by
   Lua/quality.lua; the Holdable has no ``swingamount``, so the flag moves nothing).
 
-``undo_quality`` and ``undo_gun_slot`` give the drift checks the element as it was
-before this change.
+``undo_quality``, ``undo_gun_slot`` and ``undo_gun_sounds`` give the drift checks the
+element as it was before this change.
 """
 
 import copy
@@ -84,6 +91,7 @@ SLAT_RECT = [267, 389, 25, 10]
 # sprite's; within this step it stays in front of the gun and behind anything else.
 DEPTH_STEP = 1e-6
 LOOK_CONDITION = {"holdtrigger": "true", "targetitemcomponent": "rangedweapon"}
+PLAIN_SOUND_CONDITION = {"holdtrigger": "false", "targetitemcomponent": "rangedweapon"}
 # The flare launcher wears the gun's look; with no RangedWeapon, its DecorativeSprites test
 # its Holdable's SwingWhenUsing, which Lua/quality.lua sets with the gun's coil values.
 LAUNCHER_ID = "diverarm_flarelauncher"
@@ -294,6 +302,135 @@ def lowered(element: ET.Element) -> dict[str, str]:
     return {key.lower(): value for key, value in element.attrib.items()}
 
 
+def on_use_sounds(weapon: ET.Element) -> list[tuple[str, float | None]]:
+    """Return a RangedWeapon's OnUse ``<Sound>`` children as ``(file, range)`` pairs."""
+    return [
+        ((attr(sound, "file") or "").lower(), parse_float(attr(sound, "range")))
+        for sound in children(weapon, "Sound")
+        if (attr(sound, "type") or "").lower() == "onuse"
+    ]
+
+
+def effect_sounds(effect: ET.Element) -> list[tuple[str, float | None]]:
+    """Return a StatusEffect's ``<Sound>`` children as ``(file, range)`` pairs."""
+    return [
+        ((attr(sound, "file") or "").lower(), parse_float(attr(sound, "range")))
+        for sound in children(effect, "Sound")
+    ]
+
+
+def check_gun_sounds(
+    merged: ET.Element, index: GameIndex, label: str
+) -> Iterator[str]:
+    """Yield problems unless the merged gun carries the charge and conditional shot sounds."""
+    weapons = children(merged, "RangedWeapon")
+    if len(weapons) != 1:
+        return
+    weapon = weapons[0]
+    plain = [
+        sound
+        for sound in children(weapon, "Sound")
+        if (attr(sound, "type") or "").lower() == "onuse"
+    ]
+    if plain:
+        yield (
+            f"{label}: merged RangedWeapon keeps {len(plain)} unconditional OnUse "
+            "<Sound> child(ren); clear them so harpoon and coil sounds never both play"
+        )
+    harpoon = index.items.get("harpoongun")
+    coil = index.items.get(COIL_ID)
+    harpoon_weapons = children(harpoon, "RangedWeapon") if harpoon is not None else []
+    coil_weapons = children(coil, "RangedWeapon") if coil is not None else []
+    if len(harpoon_weapons) != 1 or len(coil_weapons) != 1:
+        yield f"{label}: cannot read installed harpoongun and {COIL_ID} RangedWeapons"
+        return
+    harpoon_weapon, coil_weapon = harpoon_weapons[0], coil_weapons[0]
+
+    want_charge = children(coil_weapon, "ChargeSound")
+    got_charge = children(weapon, "ChargeSound")
+    if len(want_charge) != 1:
+        yield f"{label}: installed {COIL_ID} has {len(want_charge)} ChargeSound(s), want 1"
+    elif len(got_charge) != 1 or (
+        (attr(got_charge[0], "file") or "").lower()
+        != (attr(want_charge[0], "file") or "").lower()
+        or parse_float(attr(got_charge[0], "range"))
+        != parse_float(attr(want_charge[0], "range"))
+    ):
+        yield (
+            f"{label}: RangedWeapon ChargeSound does not match installed {COIL_ID}'s "
+            f"{attr(want_charge[0], 'file')} (range {attr(want_charge[0], 'range')})"
+        )
+
+    effects = [
+        effect
+        for effect in children(weapon, "StatusEffect")
+        if (attr(effect, "type") or "").lower() == "onuse"
+    ]
+    explosions = [
+        effect
+        for effect in effects
+        if children(effect, "Explosion") and not children(effect, "Conditional")
+    ]
+    if len(explosions) != 1:
+        yield (
+            f"{label}: want one unconditional OnUse StatusEffect with <Explosion> "
+            f"(preserved from harpoongun), found {len(explosions)}"
+        )
+
+    sound_effects = [effect for effect in effects if children(effect, "Sound")]
+    if len(sound_effects) != 2:
+        yield (
+            f"{label}: want two OnUse sound StatusEffects (harpoon and coil), "
+            f"found {len(sound_effects)}"
+        )
+        return
+
+    want_sets = (
+        ("plain", PLAIN_SOUND_CONDITION, on_use_sounds(harpoon_weapon)),
+        ("coil", LOOK_CONDITION, on_use_sounds(coil_weapon)),
+    )
+    matched: dict[str, ET.Element] = {}
+    for effect in sound_effects:
+        if (attr(effect, "target") or attr(effect, "targettype") or "").lower() != "this":
+            yield f'{label}: OnUse sound StatusEffect wants target="This"'
+        if not is_true(attr(effect, "forceplaysounds")):
+            yield f'{label}: OnUse sound StatusEffect wants forceplaysounds="true"'
+        conditionals = children(effect, "Conditional")
+        cond_map = (
+            {key: value.lower() for key, value in lowered(conditionals[0]).items()}
+            if len(conditionals) == 1
+            else {}
+        )
+        if cond_map == PLAIN_SOUND_CONDITION and "plain" not in matched:
+            matched["plain"] = effect
+        elif cond_map == LOOK_CONDITION and "coil" not in matched:
+            matched["coil"] = effect
+        else:
+            yield (
+                f"{label}: OnUse sound StatusEffect wants one Conditional "
+                'HoldTrigger="false" or "true" on targetitemcomponent="RangedWeapon"'
+            )
+    for name, _, want_sounds in want_sets:
+        effect = matched.get(name)
+        if effect is None:
+            yield f"{label}: missing OnUse sound StatusEffect for {name} mode"
+            continue
+        if not want_sounds:
+            yield f"{label}: installed {name} weapon has no OnUse sounds to match"
+            continue
+        if effect_sounds(effect) != want_sounds:
+            yield (
+                f"{label}: {name} OnUse sound StatusEffect sounds {effect_sounds(effect)} "
+                f"do not match installed {want_sounds}"
+            )
+        for sound in children(effect, "Sound"):
+            if attr(sound, "type") is not None:
+                yield (
+                    f"{label}: <Sound> inside OnUse StatusEffect should not set type="
+                    f'"{attr(sound, "type")}"'
+                )
+
+
 def check_launcher_look(launcher: ET.Element, gun: ET.Element, label: str) -> Iterator[str]:
     """Yield problems unless the launcher wears the gun's sprite and coil-rifle look."""
     sprites, gun_sprites = children(launcher, "Sprite"), children(gun, "Sprite")
@@ -346,6 +483,7 @@ def check_quality(ids: Iterable[str], defined: Defined, index: GameIndex) -> Ite
             gun = defined[identifier][1]
             yield from check_gun_slot(gun, merged, label)
             yield from check_gun_look(gun, merged, index, label)
+            yield from check_gun_sounds(merged, index, label)
         if identifier == LAUNCHER_ID and GUN_ID in defined:
             yield from check_launcher_look(defined[identifier][1], defined[GUN_ID][1], label)
 
@@ -374,4 +512,23 @@ def undo_gun_slot(gun: ET.Element) -> None:
     for container in children(gun, "ItemContainer"):
         if slot in list(container):
             container.remove(slot)
+
+
+def undo_gun_sounds(gun: ET.Element) -> None:
+    """Remove the coil-rifle sound edits from ``gun``'s RangedWeapon (a copy), in place.
+
+    Removes ``<ClearAll>`` (when it clears only ``Sound``), ``<ChargeSound>``, and the
+    OnUse ``<StatusEffect>`` elements added for conditional shot sounds (and the empty
+    index-0 ``<StatusEffect type="OnUse" target="This"/>`` placeholder).
+    """
+    for weapon in children(gun, "RangedWeapon"):
+        for child in list(weapon):
+            tag = child.tag.lower()
+            if tag == "clearall" and [c.tag.lower() for c in child] == ["sound"]:
+                weapon.remove(child)
+            elif tag == "chargesound":
+                weapon.remove(child)
+            elif tag == "statuseffect" and (attr(child, "type") or "").lower() == "onuse":
+                if not list(child) or children(child, "Sound"):
+                    weapon.remove(child)
 
