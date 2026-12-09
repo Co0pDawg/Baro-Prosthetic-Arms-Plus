@@ -1,5 +1,5 @@
 -- Tests for the bundle's start-up file (Lua/Autorun/init.lua): one suite of tests/run_tests.lua.
--- It loads the real init.lua, with all ten features, in each game mode against stubs that let every
+-- It loads the real init.lua, with all eleven features, in each game mode against stubs that let every
 -- feature register, and checks which hooks and patches each mode gets (the matrix in init.lua's
 -- header). A hosted game is two of these: its own game is a multiplayer client, its server process a
 -- dedicated server. The stubs only record:
@@ -7,7 +7,7 @@
 --     names one hook whose Add raises); Hook.Patch records the identifier.
 --   * LuaUserData has the members the installs call (RegisterType, MakeFieldAccessible,
 --     MakeMethodAccessible, MakePropertyAccessible, CreateEnumTable, CreateStatic); nothing is checked
---     about them here.
+--     about them here (CreateEnumTable's table names each member by itself, for the harness cap's stat).
 --   * Game.RoundStarted is false, so the upgrade step's load-time scan does not run.
 --   * Networking.Receive(name, fn) records the message name (the arm light's switch and answer).
 --   * Character.CharacterList is empty (the arm in front's load-time pass finds nobody).
@@ -67,7 +67,7 @@ local function reset_world(mode)
         MakeFieldAccessible = function() end,
         MakeMethodAccessible = function() end,
         MakePropertyAccessible = function() end,
-        CreateEnumTable = function() return {} end,
+        CreateEnumTable = function() return setmetatable({}, { __index = function(_, key) return key end }) end,
         CreateStatic = function()
             return setmetatable({ IsDialogOpen = false }, { __call = function() return {} end })
         end,
@@ -110,24 +110,26 @@ local QUALITY_USE = ",ProstheticsPlus.qualityUse"
 local BATTERY_PATCHES = "ProstheticsPlus.batteryContained,ProstheticsPlus.batteryHitAfter,"
     .. "ProstheticsPlus.batteryHitBefore,ProstheticsPlus.batteryRemoved,ProstheticsPlus.batteryUseAfter,"
     .. "ProstheticsPlus.batteryUseBefore,"
+-- The harness cap's two patches (Lua/chest.lua), in every mode.
+local CHEST_PATCHES = "ProstheticsPlus.chestResetTalents,ProstheticsPlus.chestWearables,"
 
 -- What each mode registers (init.lua's matrix), by event and identifier.
 local WANT = {
     ["single player"] = {
         think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,"
-            .. "ProstheticsPlus.batteryThink,ProstheticsPlus.flareThink,ProstheticsPlus.mountThink,"
-            .. "ProstheticsPlus.qualityThink,ProstheticsPlus.sawThink,ProstheticsPlus.think",
+            .. "ProstheticsPlus.batteryThink,ProstheticsPlus.chestThink,ProstheticsPlus.flareThink,"
+            .. "ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,ProstheticsPlus.sawThink,ProstheticsPlus.think",
         ["item.created"] = "ProstheticsPlus.flareItemCreated,ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated,"
             .. "ProstheticsPlus.qualityItemCreated",
         roundStart = "ProstheticsPlus.armDepthRoundStart,ProstheticsPlus.armLightRoundStart,"
-            .. "ProstheticsPlus.batteryRoundStart,ProstheticsPlus.flareRoundStart,ProstheticsPlus.mountRoundStart,"
-            .. "ProstheticsPlus.qualityRoundStart,ProstheticsPlus.roundStart",
+            .. "ProstheticsPlus.batteryRoundStart,ProstheticsPlus.chestRoundStart,ProstheticsPlus.flareRoundStart,"
+            .. "ProstheticsPlus.mountRoundStart,ProstheticsPlus.qualityRoundStart,ProstheticsPlus.roundStart",
         roundEnd = "ProstheticsPlus.armDepthRoundEnd,ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,"
-            .. "ProstheticsPlus.batteryRoundEnd,ProstheticsPlus.flareRoundEnd,ProstheticsPlus.qualityRoundEnd,"
-            .. "ProstheticsPlus.roundEnd",
-        stop = "ProstheticsPlus.armDepthStop",
+            .. "ProstheticsPlus.batteryRoundEnd,ProstheticsPlus.chestRoundEnd,ProstheticsPlus.flareRoundEnd,"
+            .. "ProstheticsPlus.qualityRoundEnd,ProstheticsPlus.roundEnd",
+        stop = "ProstheticsPlus.armDepthStop,ProstheticsPlus.chestStop",
         patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld," .. BATTERY_PATCHES
-            .. "ProstheticsPlus.freeHands,"
+            .. CHEST_PATCHES .. "ProstheticsPlus.freeHands,"
             .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,ProstheticsPlus.mountRemoved,"
             .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSetModeAfter,ProstheticsPlus.mountSetModeBefore,"
             .. "ProstheticsPlus.mountSlots,ProstheticsPlus.picked,ProstheticsPlus.putItem"
@@ -139,14 +141,16 @@ local WANT = {
         light_provider = true,
     },
     ["joined client (and a host's own game)"] = {
-        think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.qualityThink,"
-            .. "ProstheticsPlus.sawThink",
+        think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.chestThink,"
+            .. "ProstheticsPlus.qualityThink,ProstheticsPlus.sawThink",
         ["item.created"] = "ProstheticsPlus.mountItemCreated,ProstheticsPlus.qualityItemCreated",
-        roundStart = "ProstheticsPlus.armDepthRoundStart,ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart,"
-            .. "ProstheticsPlus.qualityRoundStart",
-        roundEnd = "ProstheticsPlus.armDepthRoundEnd,ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.qualityRoundEnd",
-        stop = "ProstheticsPlus.armDepthStop",
-        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld,ProstheticsPlus.freeHands,"
+        roundStart = "ProstheticsPlus.armDepthRoundStart,ProstheticsPlus.armLightRoundStart,ProstheticsPlus.chestRoundStart,"
+            .. "ProstheticsPlus.mountRoundStart,ProstheticsPlus.qualityRoundStart",
+        roundEnd = "ProstheticsPlus.armDepthRoundEnd,ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.chestRoundEnd,"
+            .. "ProstheticsPlus.qualityRoundEnd",
+        stop = "ProstheticsPlus.armDepthStop,ProstheticsPlus.chestStop",
+        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld," .. CHEST_PATCHES
+            .. "ProstheticsPlus.freeHands,"
             .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountListAfter,ProstheticsPlus.mountListBefore,"
             .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSlots,ProstheticsPlus.putItem"
             .. QUALITY_PATCHES .. ",ProstheticsPlus.takeItem",
@@ -158,17 +162,20 @@ local WANT = {
     },
     ["dedicated server (and a host's server process)"] = {
         think = "ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,ProstheticsPlus.batteryThink,"
-            .. "ProstheticsPlus.flareThink,ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,ProstheticsPlus.think",
+            .. "ProstheticsPlus.chestThink,ProstheticsPlus.flareThink,ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,"
+            .. "ProstheticsPlus.think",
         ["item.created"] = "ProstheticsPlus.flareItemCreated,ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated,"
             .. "ProstheticsPlus.qualityItemCreated",
-        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.batteryRoundStart,ProstheticsPlus.flareRoundStart,"
-            .. "ProstheticsPlus.mountRoundStart,ProstheticsPlus.qualityRoundStart,ProstheticsPlus.roundStart",
+        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.batteryRoundStart,ProstheticsPlus.chestRoundStart,"
+            .. "ProstheticsPlus.flareRoundStart,ProstheticsPlus.mountRoundStart,ProstheticsPlus.qualityRoundStart,"
+            .. "ProstheticsPlus.roundStart",
         roundEnd = "ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,ProstheticsPlus.batteryRoundEnd,"
-            .. "ProstheticsPlus.flareRoundEnd,ProstheticsPlus.qualityRoundEnd,ProstheticsPlus.roundEnd",
-        stop = "",
-        patches = BATTERY_PATCHES .. "ProstheticsPlus.freeHands,ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,"
-            .. "ProstheticsPlus.mountRemoved,ProstheticsPlus.mountSellable,ProstheticsPlus.mountSetModeAfter,"
-            .. "ProstheticsPlus.mountSetModeBefore,ProstheticsPlus.picked,ProstheticsPlus.putItem"
+            .. "ProstheticsPlus.chestRoundEnd,ProstheticsPlus.flareRoundEnd,ProstheticsPlus.qualityRoundEnd,"
+            .. "ProstheticsPlus.roundEnd",
+        stop = "ProstheticsPlus.chestStop",
+        patches = BATTERY_PATCHES .. CHEST_PATCHES .. "ProstheticsPlus.freeHands,ProstheticsPlus.mountCanPut,"
+            .. "ProstheticsPlus.mountContained,ProstheticsPlus.mountRemoved,ProstheticsPlus.mountSellable,"
+            .. "ProstheticsPlus.mountSetModeAfter,ProstheticsPlus.mountSetModeBefore,ProstheticsPlus.picked,ProstheticsPlus.putItem"
             .. QUALITY_PATCHES .. QUALITY_USE .. ",ProstheticsPlus.takeItem",
         receives = "ProstheticsPlus.armLight.set",
         commands = "pp_armquality",
@@ -198,6 +205,9 @@ for _, mode in ipairs(MODES) do
         check("its on line where authoritative only",
             logged("[ProstheticsPlus] flare launcher on") == not (mode.client and mode.multiplayer))
         check("no flare launcher off line", not logged("flare launcher off"))
+        eq("the harness cap is on", ProstheticsPlus.Chest.enabled, true)
+        check("its on line in every mode", logged("[ProstheticsPlus] chest cap on"))
+        check("no chest cap off line", not logged("chest cap off"))
         check("no command failure line", not logged("no pp_armquality command"))
         eq("wheel", ArmWheel and ArmWheel.active, want.wheel_active)
         eq("the arm light's provider", ArmWheel and ArmWheel.light_providers.ProstheticsPlus ~= nil, want.light_provider)
@@ -300,6 +310,16 @@ test("the flare launcher loads after core and auto hand and installs before the 
     local install = source:find("PAP.Flare.install(is_mp_client ~= true)", 1, true)
     local mp_return = source:find("if is_mp_client then", 1, true)
     check("flare.lua after autohand.lua", hand ~= nil and flare ~= nil and flare > hand)
+    check("installed before the return", install ~= nil and mp_return ~= nil and install < mp_return)
+end)
+
+test("the harness cap loads after core and installs before the multiplayer-client return", function()
+    local source = assert(io.open(init_path, "r")):read("*a")
+    local core = source:find('dofile(PAP.Path .. "/Lua/core.lua")', 1, true)
+    local chest = source:find('dofile(PAP.Path .. "/Lua/chest.lua")', 1, true)
+    local install = source:find("PAP.Chest.install()", 1, true)
+    local mp_return = source:find("if is_mp_client then", 1, true)
+    check("chest.lua after core.lua", core ~= nil and chest ~= nil and chest > core)
     check("installed before the return", install ~= nil and mp_return ~= nil and install < mp_return)
 end)
 

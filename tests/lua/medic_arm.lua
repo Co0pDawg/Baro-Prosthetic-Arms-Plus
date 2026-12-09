@@ -255,7 +255,7 @@ local function reset_world(opts)
         MakeFieldAccessible = function(_, name) world.accessible[#world.accessible + 1] = name end,
         MakeMethodAccessible = function(_, name) world.accessible[#world.accessible + 1] = name end,
         MakePropertyAccessible = function(_, name) world.accessible[#world.accessible + 1] = name end,
-        CreateEnumTable = function() return { Inherit = 0, No = 1, Yes = 2 } end,
+        CreateEnumTable = function() return { Inherit = 0, No = 1, Yes = 2, FlowResistance = 3 } end,
         -- ConversationAction gives the dialog flag, Sprite and Rectangle their constructors; anything
         -- else is the callable event data type.
         CreateStatic = function(name)
@@ -354,7 +354,8 @@ end
 
 -- The utility arm's hooks and patches (upgrade step and auto hand), the arm light's hooks, the
 -- weapon mount's hooks and patches (Lua/mount.lua), arm quality's (Lua/quality.lua), the arm in
--- front's (Lua/armdepth.lua) and the flare launcher's (Lua/flare.lua), registered by the same init.lua.
+-- front's (Lua/armdepth.lua), the flare launcher's (Lua/flare.lua) and the harness cap's (Lua/chest.lua),
+-- registered by the same init.lua.
 local UTILITY_PART = {
     ["ProstheticsPlus.think"] = true, ["ProstheticsPlus.itemCreated"] = true,
     ["ProstheticsPlus.roundStart"] = true, ["ProstheticsPlus.roundEnd"] = true,
@@ -385,6 +386,9 @@ local UTILITY_PART = {
     ["ProstheticsPlus.batteryRoundEnd"] = true,
     ["ProstheticsPlus.flareThink"] = true, ["ProstheticsPlus.flareItemCreated"] = true,
     ["ProstheticsPlus.flareRoundStart"] = true, ["ProstheticsPlus.flareRoundEnd"] = true,
+    ["ProstheticsPlus.chestThink"] = true, ["ProstheticsPlus.chestRoundStart"] = true,
+    ["ProstheticsPlus.chestRoundEnd"] = true, ["ProstheticsPlus.chestStop"] = true,
+    ["ProstheticsPlus.chestWearables"] = true, ["ProstheticsPlus.chestResetTalents"] = true,
 }
 
 local function hook_count(event)

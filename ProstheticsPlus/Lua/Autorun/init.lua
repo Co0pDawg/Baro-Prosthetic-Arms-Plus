@@ -1,8 +1,9 @@
 -- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams and the texts are
--- XML. This one start-up file loads ten Lua features; without LuaCs the rest of the mod works (the
+-- XML. This one start-up file loads eleven Lua features; without LuaCs the rest of the mod works (the
 -- flashlight mode too; the beams stay off; the Security Arm's weapon mount and the Diver's Arm gun's gun
 -- slot stay closed; the flare launcher loads and unloads flares but fires nothing; tools keep their own
--- quality and their own battery slot at the full cost; a prosthetic arm is drawn as the game draws it):
+-- quality and their own battery slot at the full cost; a prosthetic arm is drawn as the game draws it; the
+-- harness implant and a worn Safety Harness reach the game's 100% flow resistance):
 --   * the upgrade step (Lua/core.lua): an arm of the package saved with fewer tools gets the missing
 --     ones it gained since (the utility arms' plasma cutter, crowbar and flashlight, every other arm's
 --     flashlight, the Diver's Arm's flare launcher), in their own slots; new arms get all their tools from
@@ -27,7 +28,9 @@
 --   * the arm in front (Lua/armdepth.lua): a character wearing an arm prosthetic has its left arm drawn
 --     in front of the body while it faces right and its right arm while it faces left, held items with it;
 --   * the flare launcher (Lua/flare.lua): the Diver's Arm's flare launcher fires its loaded flares, lit,
---     a tap for a short lob and a held shot up to a second for a far one.
+--     a tap for a short lob and a held shot up to a second for a far one;
+--   * the harness cap (Lua/chest.lua): the Integrated Safety Harness implant worn with a vanilla Safety
+--     Harness gives 95% water-flow resistance from the two, not 100%; the implant alone keeps its 60%.
 --
 -- Lua/Autorun (STANDARDS.md): runs only while the mod is enabled. CLIENT is true in single player and
 -- on a multiplayer client, false on a dedicated server; a hosted game is a multiplayer client of its
@@ -50,16 +53,17 @@
 --   arm battery: moves, use cost     yes            no             yes               server process
 --   arm in front                     yes            yes            no                game (client)
 --   flare launcher (think, hooks)    yes            no             yes               server process
+--   harness cap (patches, hooks)     yes            yes            yes               both processes
 --   pp_armquality command            yes            to the server  yes (admins)      server process
 --
--- Order: the nine scripts only define functions while they load (core, auto hand, mount, quality, saw,
--- arm light, arm battery, arm in front, flare launcher; nothing calls the game). Then the features register:
--- auto hand, the mount, arm quality, saw surgery, the tool wheel, the arm light (after the wheel, whose light
--- provider it registers), the arm battery, the arm in front and the flare launcher, whose installs are
--- wrapped and never raise; then the multiplayer-client return; then the upgrade step's own hooks.
+-- Order: the ten scripts only define functions while they load (core, auto hand, mount, quality, saw,
+-- arm light, arm battery, arm in front, flare launcher, harness cap; nothing calls the game). Then the features
+-- register: auto hand, the mount, arm quality, saw surgery, the tool wheel, the arm light (after the wheel, whose
+-- light provider it registers), the arm battery, the arm in front, the flare launcher and the harness cap, whose
+-- installs are wrapped and never raise; then the multiplayer-client return; then the upgrade step's own hooks.
 -- Those Hook.Add calls are not wrapped, so they come last: a failure there cannot keep the client-side
 -- features from loading, and a joined client reaches the mount, arm quality, the saw, the wheel, the arm
--- light's slice and the arm in front before the return (tests/lua/bundle.lua checks both).
+-- light's slice, the arm in front and the harness cap before the return (tests/lua/bundle.lua checks both).
 
 ProstheticsPlus = {}
 ProstheticsPlus.Path = ...
@@ -80,6 +84,7 @@ dofile(PAP.Path .. "/Lua/armlight.lua")
 dofile(PAP.Path .. "/Lua/battery.lua")
 dofile(PAP.Path .. "/Lua/armdepth.lua")
 dofile(PAP.Path .. "/Lua/flare.lua")
+dofile(PAP.Path .. "/Lua/chest.lua")
 
 PAP.reset_state()
 
@@ -124,6 +129,10 @@ PAP.ArmDepth.install(CLIENT == true)
 -- process); a multiplayer client registers nothing (the server's drop, launch and light are synced). Its
 -- install never raises.
 PAP.Flare.install(is_mp_client ~= true)
+
+-- The harness cap: on every process (single player, a multiplayer client, a server process), each from the
+-- inventories it already has; nothing is sent. Its install never raises.
+PAP.Chest.install()
 
 if is_mp_client then
     PAP.Log("loaded (v" .. PAP.VERSION .. ", multiplayer client): the server upgrades the arms.")

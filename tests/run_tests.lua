@@ -11,12 +11,14 @@
 --   battery      the arm battery (Lua/battery.lua): the moves, the reads and the use cost by quality
 --   arm_depth    the arm in front (Lua/armdepth.lua): the depth swap by facing and the held items
 --   flare        the flare launcher (Lua/flare.lua): the charge, the shot, the stacks, the interrupts
+--   chest        the harness cap (Lua/chest.lua): the implant and a worn harness at 95%, either alone as the game
+--                has it
 --   bundle       the start-up file: what each game mode registers, and armwheel.lua unchanged
 
 local script_dir = (arg and arg[0] or ""):match("^(.*)[/\\][^/\\]*$") or "."
 local mod_dir = script_dir .. "/../ProstheticsPlus"
 local SUITES = { "utility_arm", "medic_arm", "arm_light", "security_arm", "quality", "battery", "arm_depth", "flare",
-    "bundle" }
+    "chest", "bundle" }
 
 local real_print = print
 local original_globals = {}

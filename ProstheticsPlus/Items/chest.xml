@@ -87,6 +87,9 @@
     0,0,1,1, transparent) that hides nothing. The original hides the arms behind its own sleeves; this does not.
     The original's recipe needs the Safety First talent (TalentsMechanic.xml:644-650); this one does not, since
     it takes a harness in (a harness also comes from a crewmate with the talent or the DLC story event).
+    FlowResistance stays 0.60 here. Worn together with a safetyharness (0.9 in its OuterClothes slot), the game would
+    sum the two to 1.5 and clamp it to 1 (Ragdoll.cs:1815); with LuaCs, Lua/chest.lua gives the wearer -0.55 while
+    both are worn, so the pair gives 0.95. Without LuaCs the pair reaches the game's 1.0.
   -->
   <Item identifier="chestimplant_safetyharness" category="Equipment" Tags="smallitem,prosthetic" Scale="1" cargocontaineridentifier="metalcrate" impactsoundtag="impact_soft" InventoryIconColor="255,190,120,255" SpriteColor="255,190,120,255">
     <Price baseprice="420" sold="false"/>
