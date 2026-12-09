@@ -64,6 +64,12 @@
   <entitydescription.thermallighteyes>Eye prosthetics with thermal vision and a built in flashlight: hold the aim key to light the beam. Made from flashlight eyes and thermal eyes.</entitydescription.thermallighteyes>
   <entityname.medicscannereyes>Ocular Medical Scanners</entityname.medicscannereyes>
   <entitydescription.medicscannereyes>Eye prosthetics with a built in health scanner: shows the health of nearby characters while worn, leaving the head slot free.</entitydescription.medicscannereyes>
+  <entityname.chestimplant_bodyarmor>Subdermal Body Armor</entityname.chestimplant_bodyarmor>
+  <entitydescription.chestimplant_bodyarmor>Body armor plating set under the skin, with two thirds of a body armor's protection. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_bodyarmor>
+  <entityname.chestimplant_bodyarmordescendant>Subdermal Descendant Armor</entityname.chestimplant_bodyarmordescendant>
+  <entitydescription.chestimplant_bodyarmordescendant>Descendant armor plating set under the skin, with two thirds of a Descendant body armor's protection. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_bodyarmordescendant>
+  <entityname.chestimplant_safetyharness>Integrated Safety Harness</entityname.chestimplant_safetyharness>
+  <entitydescription.chestimplant_safetyharness>A safety harness built into the body, with two thirds of a safety harness's protection and flow resistance. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_safetyharness>
   <entityname.scooterleg_descendant>Cybernetic Descendant Scooter Leg</entityname.scooterleg_descendant>
   <entitydescription.scooterleg_descendant>A Descendant leg prosthetic with an underwater scooter motor attached. Walks and swims faster while it holds a charged battery cell.</entitydescription.scooterleg_descendant>
   <!-- The DLC's arm description names three tools; this lists all six (DLC Content/Texts/English/EnglishDLCFinal.xml). -->

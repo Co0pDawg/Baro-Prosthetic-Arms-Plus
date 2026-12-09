@@ -6,7 +6,7 @@ The first release of **Prosthetics Plus**, for Barotrauma 1.15.34.1 with the Hom
 
 ### The bundle
 
-- One package, `ProstheticsPlus`, named **Prosthetics Plus**: it holds eyes and a leg as well as arms. While in development (not released) it was named **Prosthetic Arms Plus**, in a `ProstheticArmsPlus` folder, with the global table and log prefix `ProstheticArmsPlus`. Its filelist lists the old names **Prosthetic Arms Plus**, **Utility Arm Plus** and **Medic Arm** in `altnames`, so a local copy also answers to them and saves made with the old mods keep loading. Don't enable an old copy next to it.
+- One package, `ProstheticsPlus`, named **Prosthetics Plus**: it holds eyes, chest implants and a leg as well as arms. While in development (not released) it was named **Prosthetic Arms Plus**, in a `ProstheticArmsPlus` folder, with the global table and log prefix `ProstheticArmsPlus`. Its filelist lists the old names **Prosthetic Arms Plus**, **Utility Arm Plus** and **Medic Arm** in `altnames`, so a local copy also answers to them and saves made with the old mods keep loading. Don't enable an old copy next to it.
 - One text file with both mods' texts, and one Lua start-up file (`Lua/Autorun/init.lua`) for the ten Lua features, with one global table, `ProstheticsPlus`, and one log prefix, `[ProstheticsPlus]` (the tool wheel keeps `[ArmWheel]`). Each feature registers in the same game modes as before.
 - One test command for the Lua (`lua tests/run_tests.lua`), one checker for the whole package (`python tests/check_xml.py`) and one unit-test command for it, with every test of both mods kept, plus checks for the bundle (the old names, the registered files, no id or text key defined twice) and a test that keeps the shared `armwheel.lua` unchanged.
 
@@ -66,6 +66,14 @@ The first release of **Prosthetics Plus**, for Barotrauma 1.15.34.1 with the Hom
 - The Ocular Medical Scanners lose the `provocative` tag: they have no AI target, so it did nothing, and the vanilla health scanner does not have it. The Ocular Thermal Illuminators keep it.
 - The checker pins each new item's tags, scale, category, cargo crate, impact sound and deconstruct time to the DLC item it was copied from, and the medic eyes' tags and category, which differ on purpose, to fixed values.
 - A test now keeps the arm light's "no battery" text key in `Lua/armlight.lua` and `Texts/English.xml` in step.
+
+### Chest implants
+
+- **Subdermal Body Armor**, **Subdermal Descendant Armor** and **Integrated Safety Harness** (`Items/chest.xml`): the vanilla body armor, the DLC's Descendant body armor and the vanilla safety harness as implants worn in the health interface slot (the eye slot), installed and removed in the health window like the eyes, no surgery. The slot holds one item: one chest implant, one eye prosthetic or the gene splicer; the separate Health Interface Second Slot mod (optional, not required) adds a second.
+- Two thirds of the original's protection: each damage multiplier `m` becomes `1 - (1 - m) * 2/3` (body armors: burns 0.93, blunt trauma, lacerations and gunshot wounds 0.53, bite wounds and explosions 0.67, bleeding 0.47; harness: lacerations and burns 0.40, stun 0.50) and the harness's flow resistance 0.9 becomes 0.60. The harness implant protects the torso, arms and hands, as the harness does, through blank sprites on those limbs; the armor implants protect the torso.
+- The look: a small metal port on the chest (the DLC arm joint disc), tinted per implant, with a faint glow (range 12) that draws no monsters; in the uniform's layer (the one put on last is in front), under a vest, hidden by a diving suit. Its numbers are in the top comment of `Items/chest.xml`.
+- Made from the original and two titanium-aluminium alloy at the original's fabricator (the Descendant fabricator for the Descendant one) and time, weapons 50 (harness: mechanical 50), no research or talent; deconstructed back into the original. No store sells them; base prices 780, 800 and 420. Never loot.
+- None needs Lua, and none has been run in game. `tests/checks/chest.py` works every protection value out from the installed original, so a game update that changes one fails.
 
 ### Arm light
 

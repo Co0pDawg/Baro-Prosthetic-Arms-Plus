@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Items>
+  <!--
+    Chest implants: the vanilla Body Armor, the Home & Harbor DLC's Descendant Body Armor and the vanilla Safety
+    Harness as new items (no override) worn in the health interface slot, the slot of the eye prosthetics and the
+    gene splicer (Human.xml has one), installed and removed by hand in the health window. That slot is not a
+    prosthetic limb slot, so wearing one severs and hides no limb (Wearable.cs:562-575). Wearable.Equip returns
+    early unless the item sits in every non-Any slot it lists (Wearable.cs:548-560), so the slots are
+    "Any,HealthInterface" only. Damage modifiers act on each limb that carries one of the Wearable's sprites
+    (Limb.cs:932-934); StatValues count from every slot but Any and the hands (Character.cs:6601-6632).
+    Protection is two thirds of the original's: a damage multiplier m becomes 1 - (1 - m) * 2/3 and a stat value
+    v becomes v * 2/3, rounded to two decimals; every other modifier attribute is the original's.
+    tests/checks/chest.py computes them from the installed originals.
+    Fabricate: the original plus two titanium-aluminium alloy at the original's fabricator and time; deconstructs
+    back to the original at the original's deconstruct time. Price: the original's base price plus the alloy's,
+    sold="false", no store entry, not loot. No requiresrecipe: the original goes in, so whoever has one can make it.
+    Inventory icon: the original's, tinted. Floor sprite: the worn port at Scale 1.
+    Root: the original's category, cargo crate and impact sound; tags smallitem,prosthetic (no armor or clothing
+    tag, which nothing reads; no provocative tag and no AiTarget, so the glow draws no monster).
+
+    LOOK (tune here, untested in game): each item wears one small port on the torso, the DLC arm joint disc
+    Prosthetics.png sourcerect="166,1,15,13", at scale="0.8" (about 6 by 5 world pixels on the 56 by 96 torso),
+    placed on the chest by origin="-0.333,2.808" (5 px forward, 12 px up from the torso centre; the x mirrors with
+    the facing), tinted by the item's SpriteColor, with a faint glow: the sprite's LightComponent range="12"
+    (the flashlight's is 800, the DLC eyes' face glow 2), no shadows, in the item's lightcolor.
+    Depth: the sprite inherits the torso's depth; non-OuterClothes wearables draw before OuterClothes ones and
+    in descending sprite depth (Wearable.cs:318-333, client Limb.cs:1003-1030). A sprite's depth is clamped to
+    0.001-0.999 (Sprite.cs:78) and most uniforms' torso sprites sit at 0.001, so the port's 0.001 ties with the
+    uniform and the two draw in the order they were put on: a uniform put on after the implant covers the port.
+    Body armor (OuterClothes) always draws over it; a diving suit's torso sprite hides other wearables, so a suit
+    hides the port (its glow still shows).
+  -->
+  <!-- Subdermal Body Armor: bodyarmor (Content/Items/Jobgear/Security/securityofficer_gear.xml:221-251). -->
+  <Item identifier="chestimplant_bodyarmor" category="Equipment" Tags="smallitem,prosthetic" Scale="1" cargocontaineridentifier="metalcrate" impactsoundtag="impact_soft" InventoryIconColor="170,205,255,255" SpriteColor="170,205,255,255">
+    <Price baseprice="780" sold="false"/>
+    <Fabricate suitablefabricators="fabricator" requiredtime="30">
+      <RequiredSkill identifier="weapons" level="50" />
+      <RequiredItem identifier="bodyarmor" />
+      <RequiredItem identifier="titaniumaluminiumalloy" amount="2" />
+    </Fabricate>
+    <Deconstruct time="40">
+      <Item identifier="bodyarmor" />
+    </Deconstruct>
+    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="960,256,64,64" origin="0.5,0.5" />
+    <Sprite name="Chest Implant Port" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="166,1,15,13" depth="0.6" origin="0.5,0.5" />
+    <Body width="15" height="13" density="15" />
+    <Wearable limbtype="Torso" slots="Any,HealthInterface" msg="ItemMsgPickUpSelect">
+      <damagemodifier afflictiontypes="burn" armorsector="0.0,360.0" damagemultiplier="0.93" />
+      <damagemodifier afflictionidentifiers="blunttrauma,lacerations,gunshotwound" armorsector="0.0,360.0" damagemultiplier="0.53" damagesound="LimbArmor" deflectprojectiles="true" />
+      <damagemodifier afflictionidentifiers="bitewounds,explosiondamage" armorsector="0.0,360.0" damagemultiplier="0.67" damagesound="LimbArmor" deflectprojectiles="true" />
+      <damagemodifier afflictiontypes="bleeding" armorsector="0.0,360.0" damagemultiplier="0.47" damagesound="LimbArmor" deflectprojectiles="true" />
+      <sprite name="Chest Implant Port" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" limb="Torso" hidelimb="false" hideotherwearables="false" inheritlimbdepth="true" depth="0.001" inheritscale="true" scale="0.8" inheritorigin="false" inheritsourcerect="false" sourcerect="166,1,15,13" origin="-0.333,2.808">
+        <LightComponent range="12" lightcolor="120,180,255,150" castshadows="false" allowingameediting="false" />
+      </sprite>
+    </Wearable>
+  </Item>
+
+  <!-- Subdermal Descendant Armor: bodyarmordescendant (DLC Content/Items/Jobgear/Security/DescendantSecurityOfficerGear.xml:71-99), a variant of bodyarmor. -->
+  <Item identifier="chestimplant_bodyarmordescendant" category="Equipment" Tags="smallitem,prosthetic" Scale="1" cargocontaineridentifier="metalcrate" impactsoundtag="impact_soft" InventoryIconColor="205,180,255,255" SpriteColor="205,180,255,255">
+    <Price baseprice="800" sold="false"/>
+    <Fabricate suitablefabricators="descendantfabricator" requiredtime="30">
+      <RequiredSkill identifier="weapons" level="50" />
+      <RequiredItem identifier="bodyarmordescendant" />
+      <RequiredItem identifier="titaniumaluminiumalloy" amount="2" />
+    </Fabricate>
+    <Deconstruct time="40">
+      <Item identifier="bodyarmordescendant" />
+    </Deconstruct>
+    <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Jobgear/Security/SecurityGears.png" sourcerect="128,0,128,128" origin="0.5,0.5" />
+    <Sprite name="Chest Implant Port" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="166,1,15,13" depth="0.6" origin="0.5,0.5" />
+    <Body width="15" height="13" density="15" />
+    <Wearable limbtype="Torso" slots="Any,HealthInterface" msg="ItemMsgPickUpSelect">
+      <damagemodifier afflictiontypes="burn" armorsector="0.0,360.0" damagemultiplier="0.93" />
+      <damagemodifier afflictionidentifiers="blunttrauma,lacerations,gunshotwound" armorsector="0.0,360.0" damagemultiplier="0.53" damagesound="LimbArmor" deflectprojectiles="true" />
+      <damagemodifier afflictionidentifiers="bitewounds,explosiondamage" armorsector="0.0,360.0" damagemultiplier="0.67" damagesound="LimbArmor" deflectprojectiles="true" />
+      <damagemodifier afflictiontypes="bleeding" armorsector="0.0,360.0" damagemultiplier="0.47" damagesound="LimbArmor" deflectprojectiles="true" />
+      <sprite name="Chest Implant Port" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" limb="Torso" hidelimb="false" hideotherwearables="false" inheritlimbdepth="true" depth="0.001" inheritscale="true" scale="0.8" inheritorigin="false" inheritsourcerect="false" sourcerect="166,1,15,13" origin="-0.333,2.808">
+        <LightComponent range="12" lightcolor="153,102,255,150" castshadows="false" allowingameediting="false" />
+      </sprite>
+    </Wearable>
+  </Item>
+
+  <!--
+    Integrated Safety Harness: safetyharness (Content/Items/Jobgear/Mechanic/mechanic_talent_items.xml:123-160).
+    The harness's modifiers act on the torso and on the six arm and hand limbs its sprites cover, so the implant
+    carries a blank 1x1 sprite on each of those limbs (as the DLC prosthetics blank a hand, Prosthetics.png
+    0,0,1,1, transparent) that hides nothing. The original hides the arms behind its own sleeves; this does not.
+    The original's recipe needs the Safety First talent (TalentsMechanic.xml:644-650); this one does not, since
+    it takes a harness in (a harness also comes from a crewmate with the talent or the DLC story event).
+  -->
+  <Item identifier="chestimplant_safetyharness" category="Equipment" Tags="smallitem,prosthetic" Scale="1" cargocontaineridentifier="metalcrate" impactsoundtag="impact_soft" InventoryIconColor="255,190,120,255" SpriteColor="255,190,120,255">
+    <Price baseprice="420" sold="false"/>
+    <Fabricate suitablefabricators="fabricator" requiredtime="30">
+      <RequiredSkill identifier="mechanical" level="50" />
+      <RequiredItem identifier="safetyharness" />
+      <RequiredItem identifier="titaniumaluminiumalloy" amount="2" />
+    </Fabricate>
+    <Deconstruct time="20">
+      <Item identifier="safetyharness" />
+    </Deconstruct>
+    <InventoryIcon texture="Content/Items/JobGear/TalentGear.png" sourcerect="198,132,67,57" origin="0.5,0.5" />
+    <Sprite name="Chest Implant Port" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="166,1,15,13" depth="0.6" origin="0.5,0.5" />
+    <Body width="15" height="13" density="15" />
+    <Wearable limbtype="Torso" slots="Any,HealthInterface" msg="ItemMsgPickUpSelect">
+      <damagemodifier afflictionidentifiers="lacerations" armorsector="0.0,360.0" damagemultiplier="0.40" />
+      <damagemodifier afflictiontypes="burn" armorsector="0.0,360.0" damagemultiplier="0.40" />
+      <damagemodifier afflictiontypes="stun" armorsector="0.0,360.0" damagemultiplier="0.50" />
+      <sprite name="Chest Implant Port" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" limb="Torso" hidelimb="false" hideotherwearables="false" inheritlimbdepth="true" depth="0.001" inheritscale="true" scale="0.8" inheritorigin="false" inheritsourcerect="false" sourcerect="166,1,15,13" origin="-0.333,2.808">
+        <LightComponent range="12" lightcolor="255,160,60,150" castshadows="false" allowingameediting="false" />
+      </sprite>
+      <sprite name="Chest Implant Blank" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" limb="RightHand" hidelimb="false" hideotherwearables="false" inheritsourcerect="false" sourcerect="0,0,1,1" />
+      <sprite name="Chest Implant Blank" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" limb="LeftHand" hidelimb="false" hideotherwearables="false" inheritsourcerect="false" sourcerect="0,0,1,1" />
+      <sprite name="Chest Implant Blank" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" limb="RightArm" hidelimb="false" hideotherwearables="false" inheritsourcerect="false" sourcerect="0,0,1,1" />
+      <sprite name="Chest Implant Blank" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" limb="LeftArm" hidelimb="false" hideotherwearables="false" inheritsourcerect="false" sourcerect="0,0,1,1" />
+      <sprite name="Chest Implant Blank" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" limb="RightForearm" hidelimb="false" hideotherwearables="false" inheritsourcerect="false" sourcerect="0,0,1,1" />
+      <sprite name="Chest Implant Blank" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" limb="LeftForearm" hidelimb="false" hideotherwearables="false" inheritsourcerect="false" sourcerect="0,0,1,1" />
+      <StatValue stattype="FlowResistance" value="0.60" />
+    </Wearable>
+  </Item>
+</Items>

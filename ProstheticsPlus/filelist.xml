@@ -7,5 +7,6 @@
   <Item file="%ModDir%/Items/armlight.xml" />
   <Item file="%ModDir%/Items/eyes.xml" />
   <Item file="%ModDir%/Items/legs.xml" />
+  <Item file="%ModDir%/Items/chest.xml" />
   <Text file="%ModDir%/Texts/English.xml" />
 </contentpackage>

@@ -47,6 +47,7 @@ FILES = (
     ("Item", "%ModDir%/Items/armlight.xml"),
     ("Item", "%ModDir%/Items/eyes.xml"),
     ("Item", "%ModDir%/Items/legs.xml"),
+    ("Item", "%ModDir%/Items/chest.xml"),
     ("Text", "%ModDir%/Texts/English.xml"),
 )
 LINES = [f'  <{tag} file="{file}" />' for tag, file in FILES]
@@ -105,7 +106,7 @@ class BundleTest(unittest.TestCase):
     """Check 7: the name, the old names and the registered files."""
 
     def test_clean_filelist(self) -> None:
-        """The name, the three old names (trimmed) and the eight files pass."""
+        """The name, the three old names (trimmed) and the nine files pass."""
         assert bundle_problems(FILELIST) == []
 
     def test_old_names_must_be_listed_exactly(self) -> None:
@@ -121,7 +122,7 @@ class BundleTest(unittest.TestCase):
         assert len(bundle_problems(FILELIST.replace(ALT, ""))) == 3
 
     def test_name_and_files(self) -> None:
-        """The package name and each of the eight files are required."""
+        """The package name and each of the nine files are required."""
         renamed = FILELIST.replace("Prosthetics Plus", "Medic Arm")
         assert bundle_problems(renamed) == [
             'filelist.xml: name is "Medic Arm", want "Prosthetics Plus"'
