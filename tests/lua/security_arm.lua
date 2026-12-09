@@ -657,7 +657,7 @@ end
 local function load_mount(kind)
     ProstheticsPlus = { Path = mod_dir, VERSION = "test" }
     function ProstheticsPlus.Log(message) print("[ProstheticsPlus] " .. message) end
-    for _, file in ipairs({ "core.lua", "autohand.lua", "mount.lua", "armlight.lua" }) do
+    for _, file in ipairs({ "core.lua", "autohand.lua", "mount.lua", "quality.lua", "armlight.lua", "battery.lua" }) do
         assert(loadfile(mod_dir .. "/Lua/" .. file))()
     end
     ProstheticsPlus.reset_state()
@@ -1521,7 +1521,7 @@ test("the arm light ignores a mounted weapon, stowed or held", function()
     ok, err = pcall(AL.arm_off, arm)
     check("held: the weapon's components never read", ok, tostring(err))
     raw(weapon).trap = false
-    eq("the battery is the flashlight's, not the weapon's", AL.stowed_battery(arm), nil)
+    eq("the battery is the flashlight's, not the weapon's", ProstheticsPlus.Battery.of(arm), nil)
 end)
 
 test("the upgrade step never takes a Security Arm", function()

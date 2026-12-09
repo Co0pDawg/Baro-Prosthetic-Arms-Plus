@@ -495,7 +495,7 @@ end
 local function load_quality()
     ProstheticsPlus = { Path = mod_dir, VERSION = "test" }
     function ProstheticsPlus.Log(message) print("[ProstheticsPlus] " .. message) end
-    for _, file in ipairs({ "core.lua", "autohand.lua", "quality.lua", "armlight.lua" }) do
+    for _, file in ipairs({ "core.lua", "autohand.lua", "quality.lua", "armlight.lua", "battery.lua" }) do
         assert(loadfile(mod_dir .. "/Lua/" .. file))()
     end
     ProstheticsPlus.reset_state()
@@ -944,6 +944,27 @@ test("coil shot: each real shot takes the coil-rifle's prefab cost from the arm'
     stats_are("the shot that empties it turns the coil values off at once", gun, GUN_DEFAULTS)
     use(gun, true)
     eq("a plain shot costs nothing", raw(cell).Condition, 0)
+end)
+
+test("coil shot: with the arm battery on, a shot costs the arm's quality share of the prefab cost", function()
+    local shares = { 1.0, 0.85, 0.70, 0.50 } -- normal, good, excellent, masterwork (Lua/battery.lua)
+    for level = 0, 3 do
+        local _, arm, gun = coil_world()
+        raw(arm).quality = level
+        ProstheticsPlus.Battery.install(true)
+        use(gun, true)
+        check("level " .. level .. ": 100 + " .. COIL_COST .. " x " .. shares[level + 1],
+            math.abs(raw(battery(arm)).Condition - (100 + COIL_COST * shares[level + 1])) < 1e-9,
+            tostring(raw(battery(arm)).Condition))
+    end
+    local _, arm, gun = coil_world()
+    raw(arm).quality = 3
+    raw(gun).quality = 0
+    ProstheticsPlus.Battery.install(true)
+    ProstheticsPlus.Battery.fail("test")
+    use(gun, true)
+    check("the arm battery off: the full cost", math.abs(raw(battery(arm)).Condition - (100 + COIL_COST)) < 1e-9,
+        tostring(raw(battery(arm)).Condition))
 end)
 
 test("coil shot: the cost is read from the coil-rifle prefab's XML, not fixed", function()

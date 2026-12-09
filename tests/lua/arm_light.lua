@@ -355,7 +355,7 @@ end
 local function load_light(kind)
     ProstheticsPlus = { Path = mod_dir, VERSION = "test" }
     function ProstheticsPlus.Log(message) print("[ProstheticsPlus] " .. message) end
-    for _, file in ipairs({ "core.lua", "autohand.lua", "armlight.lua" }) do
+    for _, file in ipairs({ "core.lua", "autohand.lua", "quality.lua", "armlight.lua", "battery.lua" }) do
         assert(loadfile(mod_dir .. "/Lua/" .. file))()
     end
     ProstheticsPlus.reset_state()

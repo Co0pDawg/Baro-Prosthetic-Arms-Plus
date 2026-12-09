@@ -590,6 +590,8 @@ local BY_NAME_PATCHES = {
     ["ProstheticsPlus.mountListAfter"] = true, ["ProstheticsPlus.qualitySellable"] = true,
     ["ProstheticsPlus.qualitySaveAndQuit"] = true, -- arm quality's Save & Quit restore (Lua/quality.lua)
     ["ProstheticsPlus.takeItem"] = true, -- auto hand's Patch C on TryPutItemWithAutoEquipCheck
+    -- the arm battery's baton hit (Lua/battery.lua): the private MeleeWeapon.HandleImpact, the only one
+    ["ProstheticsPlus.batteryHitBefore"] = true, ["ProstheticsPlus.batteryHitAfter"] = true,
 }
 
 local function install_stubs(opts)
@@ -1043,6 +1045,9 @@ local MOUNT_PATCHES = {
     ["ProstheticsPlus.qualityCanPut"] = true, ["ProstheticsPlus.qualitySellable"] = true,
     ["ProstheticsPlus.qualityContained"] = true, ["ProstheticsPlus.qualityRemoved"] = true,
     ["ProstheticsPlus.qualitySaveAndQuit"] = true, ["ProstheticsPlus.qualityUse"] = true,
+    ["ProstheticsPlus.batteryContained"] = true, ["ProstheticsPlus.batteryRemoved"] = true,
+    ["ProstheticsPlus.batteryHitBefore"] = true, ["ProstheticsPlus.batteryHitAfter"] = true,
+    ["ProstheticsPlus.batteryUseBefore"] = true, ["ProstheticsPlus.batteryUseAfter"] = true,
 }
 -- The arm in front's client hooks (Lua/armdepth.lua), left out of the counts below.
 local DEPTH_HOOKS = {

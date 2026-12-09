@@ -160,8 +160,8 @@
     XML, ItemContainer.cs:358-392). The spear and flashlight slots are untouched. A tool saved before the slot existed
     loads with it empty (ItemContainer.Load restores saved slots by index, ItemContainer.cs:1317-1333). With LuaCs the
     stored gun's quality and, for the coil-rifle while the arm's flashlight battery has charge (each coil shot takes
-    the coil-rifle's own battery cost), its firing values go to this gun (Lua/quality.lua); spear capacity
-    and the shot sound stay this gun's. A stored gun's own spears are fired after this gun's (RangedWeapon.cs:353-379
+    the coil-rifle's own battery cost times the arm's quality share, Lua/battery.lua), its firing values go to this
+    gun (Lua/quality.lua); spear capacity and the shot sound stay this gun's. A stored gun's own spears are fired after this gun's (RangedWeapon.cs:353-379
     reads contained items' contents too); nothing moves them.
     Look with a coil-rifle stored: two DecorativeSprites drawn only while the RangedWeapon's HoldTrigger is true, which
     only Lua/quality.lua sets (the coil-rifle's holdtrigger; the harpoon gun has none): the gun's own sprite again,
@@ -250,6 +250,8 @@
     and the battery ItemContainer (one mobilebattery): it pings, shows and drains a battery as the vanilla sonar
     does while it is out. A battery goes in by drag onto the held sonar, as a tank onto the utility arm's held
     cutter (Inventory.cs:633-658 -> ItemContainer.Combine); auto hand never stows the sonar for an item it can hold.
+    With LuaCs the arm's flashlight cell moves into its empty slot while it is out, and back, and a ping costs the
+    arm's quality share (Lua/battery.lua); the slot and the OnUse cost here are the vanilla ones.
     It has no CustomInterface and is not selectable (characterusable="false"), so it never takes the arm's mode keys
     (client SwappableProsthetic.cs:78-86 yields them only to a selected item's CustomInterface with a fire-mode key).
     A variant inherits the active handheldsonar, so with Mining Sonar Plus on it gets that mod's sonar (README.md).

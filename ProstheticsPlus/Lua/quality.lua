@@ -1,7 +1,8 @@
 -- Prosthetics Plus arm quality: each arm's quality level goes to its built-in tools, and the Diver's Arm harpoon
 -- gun's gun slot (Items/diverarm.xml) gives the gun the stored Harpoon Gun's or Harpoon Coil-Rifle's quality and,
 -- for the coil-rifle, its firing values. Loaded by Lua/Autorun/init.lua after Lua/mount.lua (it uses
--- UAP.identifier_of, UAP.to_array, UAP.hand_item, UAP.is_deconstructor and AutoHand.ARM_TOOLS / is_own_tool);
+-- UAP.identifier_of, UAP.to_array, UAP.hand_item, UAP.is_deconstructor and AutoHand.ARM_TOOLS / is_own_tool, and
+-- Battery.of / share from Lua/battery.lua, loaded before any install);
 -- its state is ProstheticsPlus.Quality.
 --
 -- Nothing is spawned, swapped or saved: every machine that runs the mod's Lua (single player, a server, a
@@ -42,18 +43,20 @@
 --     A stored gun's spears stay in it: the gun fires its own spears first and then the stored gun's
 --     (RangedWeapon.cs:353-379 looks in contained items' contents too).
 --   * Coil power (every process; battery Condition is synced by the game, Item.cs:2601-2618): the coil-rifle's
---     values and look need the arm's one battery, the one in the arm's flashlight inside the arm that feeds the
---     arm light (Lua/armlight.lua: ArmLight.stowed_battery and has_charge, read, not copied). No flashlight, no
---     battery or an empty one: the gun fires with its own values and look, and keeps the stored coil-rifle's
---     quality. A stored Harpoon Gun needs no battery. Re-evaluated whenever the gun is evaluated, and on each
---     think for the guns holding a coil-rifle (a battery going in, out or running out, or the flashlight leaving
---     the arm, fires no patch here; the check is a table lookup and two reads per such gun).
+--     values and look need the arm's one battery, the one that feeds the arm light (Lua/battery.lua: Battery.of,
+--     the cell in the arm's flashlight inside the arm or in the arm's battery tool out; Lua/armlight.lua:
+--     ArmLight.has_charge; read, not copied). No flashlight, no battery or an empty one: the gun fires with its
+--     own values and look, and keeps the stored coil-rifle's quality. A stored Harpoon Gun needs no battery.
+--     Re-evaluated whenever the gun is evaluated, and on each think for the guns holding a coil-rifle (a battery
+--     going in, out or running out, or the flashlight leaving the arm, fires no patch here; the check is a table
+--     lookup and a few reads per such gun).
 --   * The shot's cost (where the game is authoritative: single player, a server process): an After-patch on
 --     RangedWeapon.Use(float, Character) that returned true (a shot: the reload timer set and the charge spent,
 --     RangedWeapon.cs:245-345; false for no user, aim or reload blocking and an uncharged trigger, :248-250, and
 --     Item.UseItemComponent applies the coil-rifle's own OnUse effects only then, Item.cs:3756-3764) takes from
 --     the arm's battery, for a gun with coil values on, what the real coil-rifle's shot takes: the Condition of
---     its prefab's OnUse StatusEffect on a contained item (weapons.xml: -8.3, "12 usages"), read from its XML.
+--     its prefab's OnUse StatusEffect on a contained item (weapons.xml: -8.3, "12 usages"), read from its XML,
+--     times the arm's quality share (Battery.share: 100% normal to 50% masterwork, Lua/battery.lua).
 --     A shot that empties the battery turns the coil values off for the next shot.
 --   * No selling, no deconstructing (every process, public reads only, on while the rest is off): an After-patch
 --     on CargoManager.IsItemSellable refuses a Diver's Arm whose gun holds a stored gun, that gun, and the stored
@@ -259,10 +262,10 @@ function Q.shot_cost(item)
     error("the " .. id .. " prefab has no OnUse battery cost")
 end
 
--- The battery in `arm`'s flashlight inside the arm, or nil (no arm, no flashlight, no battery).
+-- `arm`'s battery (Battery.of: the cell in its flashlight inside it, or in its battery tool out), or nil.
 function Q.battery(arm)
     if arm == nil then return nil end
-    return UAP.ArmLight.stowed_battery(arm)
+    return UAP.Battery.of(arm)
 end
 
 -- True while `arm`'s battery has charge.
@@ -501,8 +504,8 @@ function Q.update()
 end
 
 -- After-patch on RangedWeapon.Use(float, Character), where the game is authoritative: a shot (Use returned
--- true) of a gun with the coil-rifle's values takes the coil-rifle's shot cost from the arm's battery; a shot
--- that empties it turns the coil values off. Returns nothing.
+-- true) of a gun with the coil-rifle's values takes the coil-rifle's shot cost, times the arm's quality share,
+-- from the arm's battery; a shot that empties it turns the coil values off. Returns nothing.
 function Q.on_use(instance, ptable)
     if ptable.OriginalReturnValue ~= true then return end
     guarded(function()
@@ -513,7 +516,8 @@ function Q.on_use(instance, ptable)
         local arm = Q.arm_of(gun)
         local battery = Q.battery(arm)
         if not UAP.ArmLight.has_charge(battery) then return end
-        battery.Condition = math.max(0, (tonumber(battery.Condition) or 0) + Q.shot_cost(stored))
+        local cost = Q.shot_cost(stored) * UAP.Battery.share(arm)
+        battery.Condition = math.max(0, (tonumber(battery.Condition) or 0) + cost)
         if not UAP.ArmLight.has_charge(battery) then Q.apply_gun(gun, arm) end
     end)
 end
@@ -594,9 +598,10 @@ function Q.install(authoritative)
         for _, tools in pairs(UAP.AutoHand.ARM_TOOLS) do
             for _, tool in ipairs(tools) do Q.TOOL_IDS[tool] = true end
         end
-        local light = UAP.ArmLight
-        if light == nil or type(light.stowed_battery) ~= "function" or type(light.has_charge) ~= "function" then
-            error("the arm light's battery reads (Lua/armlight.lua) are missing")
+        local light, battery = UAP.ArmLight, UAP.Battery
+        if light == nil or type(light.has_charge) ~= "function" or battery == nil or type(battery.of) ~= "function"
+            or type(battery.share) ~= "function" then
+            error("the arm's battery reads (Lua/armlight.lua, Lua/battery.lua) are missing")
         end
         make_accessible()
         local after = Hook.HookMethodType.After

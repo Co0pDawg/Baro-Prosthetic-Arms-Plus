@@ -1,7 +1,7 @@
 -- Prosthetics Plus arm light: the switch and the battery for the beams on the arms' tools.
 -- Loaded by Lua/Autorun/init.lua after Lua/core.lua and Lua/autohand.lua (it uses UAP.SIDES,
 -- UAP.to_array, UAP.identifier_of, AutoHand.is_own_tool / tools_of, and AutoHand.ARM_TOOLS while it
--- loads); its state is ProstheticsPlus.ArmLight.
+-- loads, and Battery.of from Lua/battery.lua once installed); its state is ProstheticsPlus.ArmLight.
 --
 -- The light of every arm of the package (Items/armlight.xml): its last tool is the arm flashlight,
 -- which holds the battery and is a vanilla flashlight while it is in the hand; every other tool but the
@@ -16,11 +16,12 @@
 -- removed. Where the game is authoritative (single player, and the server process in multiplayer,
 -- including a host's), a throttled think does, for each arm whose light is wanted:
 --   * the arm's own tool in the arm's own hand (if any, and not the flashlight) has its beam on exactly
---     when the arm's flashlight, inside the arm, holds a battery with charge; every other beam of the
---     arm is off. Bare hand: nothing lit. Flashlight mode: the flashlight lights itself as vanilla does
---     (its Holdable drains its battery); every beam is off and nothing is drained here.
---   * while a beam was lit, the battery in the arm's flashlight loses the vanilla flashlight's 0.2
---     condition per second for that time (tools.xml, flashlight: OnActive Condition="-0.2" times
+--     when the arm's battery (Lua/battery.lua, Battery.of: the cell in the arm's flashlight inside the
+--     arm, or in the arm's own battery tool out, the baton or the sonar) has charge; every other beam of
+--     the arm is off. Bare hand: nothing lit. Flashlight mode: the flashlight lights itself as vanilla
+--     does (its Holdable drains its battery); every beam is off and nothing is drained here.
+--   * while a beam was lit, the battery that fed it loses the vanilla flashlight's 0.2 condition per
+--     second for that time (tools.xml, flashlight: OnActive Condition="-0.2" times
 --     deltaTime, StatusEffect.cs:3250-3255). Item.Condition is set only where the game is authoritative
 --     (a client's setter returns, Item.cs:2538); the server syncs it (Item.cs:2601-2618).
 --   * a battery that runs out or is taken out puts the beam out; a fresh one lights it again with no
@@ -165,15 +166,6 @@ local function battery_in(flashlight)
     return flashlight.OwnInventory.GetItemAt(0)
 end
 
--- The battery in the arm's flashlight while it is inside the arm (another tool or the bare hand is
--- out), or nil.
-function AL.stowed_battery(arm)
-    for _, tool in ipairs(stowed_tools(arm)) do
-        if AL.is_flashlight(tool) then return battery_in(tool) end
-    end
-    return nil
-end
-
 function AL.has_charge(battery)
     return battery ~= nil and (tonumber(battery.Condition) or 0) > 0
 end
@@ -232,7 +224,7 @@ function AL.apply(rec, elapsed)
     end
     local held = held_tool(arm, worn)
     if held ~= nil and AL.is_flashlight(held) then held = nil end -- flashlight mode: vanilla lights it
-    local battery = AL.stowed_battery(arm)
+    local battery = UAP.Battery.of(arm)
     local lit = held ~= nil and AL.beam_of(held) ~= nil and AL.has_charge(battery)
     for _, tool in ipairs(stowed_tools(arm)) do set_beam(tool, false) end
     if held ~= nil then set_beam(held, lit) end
@@ -356,10 +348,10 @@ end
 
 -- Client: the wheel's light provider -----------------------------------------------------------------
 
--- The battery in the arm's flashlight, wherever the flashlight is (inside the arm, or in the arm's
--- own hand in flashlight mode).
+-- The arm's battery (Battery.of), or in flashlight mode the battery in the flashlight in the arm's
+-- own hand.
 local function any_battery(arm, worn)
-    local battery = AL.stowed_battery(arm)
+    local battery = UAP.Battery.of(arm)
     if battery ~= nil then return battery end
     local held = held_tool(arm, worn)
     if AL.is_flashlight(held) then return battery_in(held) end
@@ -472,6 +464,9 @@ function AL.install(authoritative, client)
     AL.enabled = true
     AL.mp_client = client and not authoritative
     local ok, err = pcall(function()
+        if UAP.Battery == nil or type(UAP.Battery.of) ~= "function" then
+            error("the arm's battery read (Lua/battery.lua) is missing", 0)
+        end
         if authoritative then
             Hook.Add("think", "ProstheticsPlus.armLightThink", AL.update)
             Hook.Add("roundEnd", "ProstheticsPlus.armLightRoundEnd", AL.on_round_end)

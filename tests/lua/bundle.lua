@@ -1,5 +1,5 @@
 -- Tests for the bundle's start-up file (Lua/Autorun/init.lua): one suite of tests/run_tests.lua.
--- It loads the real init.lua, with all eight features, in each game mode against stubs that let every
+-- It loads the real init.lua, with all nine features, in each game mode against stubs that let every
 -- feature register, and checks which hooks and patches each mode gets (the matrix in init.lua's
 -- header). A hosted game is two of these: its own game is a multiplayer client, its server process a
 -- dedicated server. The stubs only record:
@@ -96,19 +96,26 @@ local MODES = {
 local QUALITY_PATCHES = ",ProstheticsPlus.qualityCanPut,ProstheticsPlus.qualityContained,ProstheticsPlus.qualityRemoved,"
     .. "ProstheticsPlus.qualitySaveAndQuit,ProstheticsPlus.qualitySellable"
 local QUALITY_USE = ",ProstheticsPlus.qualityUse"
+-- The arm battery's six patches (Lua/battery.lua), only where the game is authoritative.
+local BATTERY_PATCHES = "ProstheticsPlus.batteryContained,ProstheticsPlus.batteryHitAfter,"
+    .. "ProstheticsPlus.batteryHitBefore,ProstheticsPlus.batteryRemoved,ProstheticsPlus.batteryUseAfter,"
+    .. "ProstheticsPlus.batteryUseBefore,"
 
 -- What each mode registers (init.lua's matrix), by event and identifier.
 local WANT = {
     ["single player"] = {
         think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,"
-            .. "ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,ProstheticsPlus.sawThink,ProstheticsPlus.think",
+            .. "ProstheticsPlus.batteryThink,ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,"
+            .. "ProstheticsPlus.sawThink,ProstheticsPlus.think",
         ["item.created"] = "ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated,ProstheticsPlus.qualityItemCreated",
-        roundStart = "ProstheticsPlus.armDepthRoundStart,ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart,"
-            .. "ProstheticsPlus.qualityRoundStart,ProstheticsPlus.roundStart",
+        roundStart = "ProstheticsPlus.armDepthRoundStart,ProstheticsPlus.armLightRoundStart,"
+            .. "ProstheticsPlus.batteryRoundStart,ProstheticsPlus.mountRoundStart,ProstheticsPlus.qualityRoundStart,"
+            .. "ProstheticsPlus.roundStart",
         roundEnd = "ProstheticsPlus.armDepthRoundEnd,ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,"
-            .. "ProstheticsPlus.qualityRoundEnd,ProstheticsPlus.roundEnd",
+            .. "ProstheticsPlus.batteryRoundEnd,ProstheticsPlus.qualityRoundEnd,ProstheticsPlus.roundEnd",
         stop = "ProstheticsPlus.armDepthStop",
-        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld,ProstheticsPlus.freeHands,"
+        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld," .. BATTERY_PATCHES
+            .. "ProstheticsPlus.freeHands,"
             .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,ProstheticsPlus.mountRemoved,"
             .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSetModeAfter,ProstheticsPlus.mountSetModeBefore,"
             .. "ProstheticsPlus.mountSlots,ProstheticsPlus.picked,ProstheticsPlus.putItem"
@@ -134,15 +141,15 @@ local WANT = {
         light_provider = true,
     },
     ["dedicated server (and a host's server process)"] = {
-        think = "ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,ProstheticsPlus.mountThink,"
-            .. "ProstheticsPlus.qualityThink,ProstheticsPlus.think",
+        think = "ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,ProstheticsPlus.batteryThink,"
+            .. "ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,ProstheticsPlus.think",
         ["item.created"] = "ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated,ProstheticsPlus.qualityItemCreated",
-        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.mountRoundStart,ProstheticsPlus.qualityRoundStart,"
-            .. "ProstheticsPlus.roundStart",
-        roundEnd = "ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,ProstheticsPlus.qualityRoundEnd,"
-            .. "ProstheticsPlus.roundEnd",
+        roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.batteryRoundStart,ProstheticsPlus.mountRoundStart,"
+            .. "ProstheticsPlus.qualityRoundStart,ProstheticsPlus.roundStart",
+        roundEnd = "ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,ProstheticsPlus.batteryRoundEnd,"
+            .. "ProstheticsPlus.qualityRoundEnd,ProstheticsPlus.roundEnd",
         stop = "",
-        patches = "ProstheticsPlus.freeHands,ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,"
+        patches = BATTERY_PATCHES .. "ProstheticsPlus.freeHands,ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,"
             .. "ProstheticsPlus.mountRemoved,ProstheticsPlus.mountSellable,ProstheticsPlus.mountSetModeAfter,"
             .. "ProstheticsPlus.mountSetModeBefore,ProstheticsPlus.picked,ProstheticsPlus.putItem"
             .. QUALITY_PATCHES .. QUALITY_USE .. ",ProstheticsPlus.takeItem",

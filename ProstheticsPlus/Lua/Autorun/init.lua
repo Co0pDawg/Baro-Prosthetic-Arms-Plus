@@ -1,7 +1,8 @@
 -- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams and the texts are
--- XML. This one start-up file loads eight Lua features; without LuaCs the rest of the mod works (the
+-- XML. This one start-up file loads nine Lua features; without LuaCs the rest of the mod works (the
 -- flashlight mode too; the beams stay off; the Security Arm's weapon mount and the Diver's Arm gun's gun
--- slot stay closed; tools keep their own quality; a prosthetic arm is drawn as the game draws it):
+-- slot stay closed; tools keep their own quality and their own battery slot at the full cost; a prosthetic
+-- arm is drawn as the game draws it):
 --   * the upgrade step (Lua/core.lua): utility arms saved with fewer tools get the missing ones (the
 --     plasma cutter, crowbar and flashlight; new arms get all six tools from the XML);
 --   * auto hand (Lua/autohand.lua): picking up something that needs the hand of one of the package's
@@ -10,13 +11,16 @@
 --     one-handed weapon the arm's last mode, and an unmounted one a plain weapon again;
 --   * arm quality (Lua/quality.lua): each arm's quality level goes to its built-in tools, and the Diver's
 --     Arm gun's gun slot gives the gun a stored Harpoon Gun's or Harpoon Coil-Rifle's quality (and the
---     coil-rifle's firing values and look, on the arm's flashlight battery);
+--     coil-rifle's firing values and look, on the arm's battery);
 --   * saw surgery (Lua/saw.lua): with the health window open, a double-click on a medic arm's saw in
 --     its hand slot applies it like a vanilla bone saw;
 --   * the tool wheel (Lua/armwheel.lua, shared unchanged with other arm mods, global ArmWheel): hold
 --     an arm's mode key to pick a mode;
 --   * the arm light (Lua/armlight.lua): the wheel's light slice switches the beam on the arm's tool in
---     hand, fed by the battery in the arm's flashlight;
+--     hand, fed by the arm's battery;
+--   * the arm battery (Lua/battery.lua): the battery in the arm's flashlight moves into the arm's stun
+--     baton or sonar while it is out and back after, and a baton hit, a sonar ping or a coil shot costs
+--     less battery on a better arm (100% normal to 50% masterwork);
 --   * the arm in front (Lua/armdepth.lua): a character wearing an arm prosthetic has its left arm drawn
 --     in front of the body while it faces right and its right arm while it faces left, held items with it.
 --
@@ -38,12 +42,13 @@
 --   tool wheel                       yes            yes            no                game (client)
 --   arm light: beams, drain, switch  yes            no             yes (net message) server process
 --   arm light: wheel slice           yes (direct)   yes (message)  no                game (client)
+--   arm battery: moves, use cost     yes            no             yes               server process
 --   arm in front                     yes            yes            no                game (client)
 --
--- Order: the seven scripts only define functions while they load (core, auto hand, mount, quality, saw,
--- arm light, arm in front; nothing calls the game). Then the features register: auto hand, the mount, arm
--- quality, saw surgery, the tool wheel, the arm light (after the wheel, whose light provider it
--- registers) and the arm in front, whose installs are wrapped and never raise; then the
+-- Order: the eight scripts only define functions while they load (core, auto hand, mount, quality, saw,
+-- arm light, arm battery, arm in front; nothing calls the game). Then the features register: auto hand,
+-- the mount, arm quality, saw surgery, the tool wheel, the arm light (after the wheel, whose light provider
+-- it registers), the arm battery and the arm in front, whose installs are wrapped and never raise; then the
 -- multiplayer-client return; then the upgrade step's own hooks.
 -- Those Hook.Add calls are not wrapped, so they come last: a failure there cannot keep the client-side
 -- features from loading, and a joined client reaches the mount, arm quality, the saw, the wheel, the arm
@@ -65,6 +70,7 @@ dofile(PAP.Path .. "/Lua/mount.lua")
 dofile(PAP.Path .. "/Lua/quality.lua")
 dofile(PAP.Path .. "/Lua/saw.lua")
 dofile(PAP.Path .. "/Lua/armlight.lua")
+dofile(PAP.Path .. "/Lua/battery.lua")
 dofile(PAP.Path .. "/Lua/armdepth.lua")
 
 PAP.reset_state()
@@ -96,6 +102,11 @@ end
 -- The arm light: its think and switch where the game is authoritative (single player, a server
 -- process), its wheel slice on a client (single player, a multiplayer client).
 PAP.ArmLight.install(is_mp_client ~= true, CLIENT == true)
+
+-- The arm battery: its moves and use cost where the game is authoritative (single player, a server
+-- process); a multiplayer client registers nothing (the server's moves and charges are synced). Its
+-- install never raises.
+PAP.Battery.install(is_mp_client ~= true)
 
 -- The arm in front: drawing state, so client-side only (single player, a multiplayer client, a host's
 -- own game); a dedicated server registers nothing.

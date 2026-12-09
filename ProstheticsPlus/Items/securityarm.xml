@@ -92,8 +92,9 @@
     Mode 1: the arm's stun baton. A variant of the vanilla stunbaton (Content/Items/Weapons/weapons.xml), so it keeps
     its MeleeWeapon with the Attack and every OnUse effect, held as vanilla holds it, and its one-slot ItemContainer
     that takes a mobilebattery (the shock needs a battery inside, as on the vanilla baton). A battery goes in by drag
-    onto the held baton, as onto the arm's held flashlight. Only the MeleeWeapon's slots change: the vanilla
-    "Any,RightHand,LeftHand" loses Any. It carries the arm light's glow (it swings; Items/armlight.xml). It keeps the
+    onto the held baton, as onto the arm's held flashlight; with LuaCs the arm's flashlight cell moves into its empty
+    slot while it is out, and back, and a hit costs the arm's quality share (Lua/battery.lua). Only the
+    MeleeWeapon's slots change: the vanilla "Any,RightHand,LeftHand" loses Any. It carries the arm light's glow (it swings; Items/armlight.xml). It keeps the
     baton's Quality (StrikingPowerMultiplier 0.25 per level); with LuaCs its level is the arm's.
   -->
   <Item identifier="securityarm_stunbaton" variantof="stunbaton" hideinmenus="true">

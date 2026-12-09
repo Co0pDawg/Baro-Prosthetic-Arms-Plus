@@ -378,6 +378,11 @@ local UTILITY_PART = {
     ["ProstheticsPlus.qualitySaveAndQuit"] = true, ["ProstheticsPlus.qualityUse"] = true,
     ["ProstheticsPlus.qualityItemCreated"] = true, ["ProstheticsPlus.qualityThink"] = true,
     ["ProstheticsPlus.qualityRoundStart"] = true, ["ProstheticsPlus.qualityRoundEnd"] = true,
+    ["ProstheticsPlus.batteryContained"] = true, ["ProstheticsPlus.batteryRemoved"] = true,
+    ["ProstheticsPlus.batteryHitBefore"] = true, ["ProstheticsPlus.batteryHitAfter"] = true,
+    ["ProstheticsPlus.batteryUseBefore"] = true, ["ProstheticsPlus.batteryUseAfter"] = true,
+    ["ProstheticsPlus.batteryThink"] = true, ["ProstheticsPlus.batteryRoundStart"] = true,
+    ["ProstheticsPlus.batteryRoundEnd"] = true,
 }
 
 local function hook_count(event)
