@@ -59,6 +59,16 @@
   <entitydescription.securityarm_stunbaton>The built-in stun baton of a security arm prosthetic. Runs on a battery cell.</entitydescription.securityarm_stunbaton>
   <armwheel.securityarmprosthetic.mode1>Stun Baton</armwheel.securityarmprosthetic.mode1>
   <armwheel.securityarmprosthetic.mode2>Flashlight</armwheel.securityarmprosthetic.mode2>
+  <armwheel.flamerarmprosthetic.mode1>Flamer</armwheel.flamerarmprosthetic.mode1>
+  <armwheel.flamerarmprosthetic.mode2>Flashlight</armwheel.flamerarmprosthetic.mode2>
+  <armwheel.prosthetichmgarm.mode1>HMG</armwheel.prosthetichmgarm.mode1>
+  <armwheel.prosthetichmgarm.mode2>Flashlight</armwheel.prosthetichmgarm.mode2>
+  <armwheel.kinetichammerprosthetic.mode1>Kinetic Hammer</armwheel.kinetichammerprosthetic.mode1>
+  <armwheel.kinetichammerprosthetic.mode2>Flashlight</armwheel.kinetichammerprosthetic.mode2>
+  <armwheel.armbladeprosthetic.mode1>Armblade</armwheel.armbladeprosthetic.mode1>
+  <armwheel.armbladeprosthetic.mode2>Flashlight</armwheel.armbladeprosthetic.mode2>
+  <armwheel.prosthetic_propulsionarm.mode1>Propulsor</armwheel.prosthetic_propulsionarm.mode1>
+  <armwheel.prosthetic_propulsionarm.mode2>Flashlight</armwheel.prosthetic_propulsionarm.mode2>
   <prostheticsplus.light.nobattery>no battery</prostheticsplus.light.nobattery>
   <entityname.thermallighteyes>Ocular Thermal Illuminators</entityname.thermallighteyes>
   <entitydescription.thermallighteyes>Eye prosthetics with thermal vision and a built in flashlight: hold the aim key to light the beam. Made from flashlight eyes and thermal eyes.</entitydescription.thermallighteyes>
@@ -75,5 +85,13 @@
   <!-- The DLC's arm description names three tools; this lists all six (DLC Content/Texts/English/EnglishDLCFinal.xml). -->
   <Override>
     <entitydescription.utilityarmprosthetic>An arm prosthetic with a built in wrench, screwdriver, welding tool, plasma cutter, crowbar and flashlight.</entitydescription.utilityarmprosthetic>
+  </Override>
+  <!-- The DLC's Flamer, HMG and Kinetic Hammer arms (and the hammer itself) "replace the hand"; Items/descendantarms.xml
+       gives them a working hand in mode 0 and a flashlight, so these say so (DLC Content/Texts/English/EnglishDLCFinal.xml). -->
+  <Override>
+    <entitydescription.flamerarmprosthetic>An arm prosthetic with a working hand, a built in flamethrower and a flashlight.</entitydescription.flamerarmprosthetic>
+    <entitydescription.prosthetichmgarm>An arm prosthetic with a working hand, a built in heavy machine gun and a flashlight.</entitydescription.prosthetichmgarm>
+    <entitydescription.kinetichammerprosthetic>An arm prosthetic with a working hand, a built in kinetic hammer and a flashlight, to turn the wielder into a walking weapon. The hammer can be fueled by raw phosphorus for extra damage.</entitydescription.kinetichammerprosthetic>
+    <entitydescription.kinetichammer>A powerful kinetic hammer built into a prosthetic arm, which hides the arm's hand while the hammer is out. Can be fueled by raw phosphorus for extra damage.</entitydescription.kinetichammer>
   </Override>
 </infotexts>

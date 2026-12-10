@@ -28,7 +28,14 @@ BATTERY_LUA = PACKAGE / "Lua" / "battery.lua"
 AUTOHAND_LUA = PACKAGE / "Lua" / "autohand.lua"
 LUA_SUITE = REPO / "tests" / "lua" / "battery.lua"
 GAME_DIR = Path(os.environ.get("BAROTRAUMA_DIR", check_xml.DEFAULT_GAME_DIR))
-FILES = ("utilityarm.xml", "medicarm.xml", "diverarm.xml", "securityarm.xml", "armlight.xml")
+FILES = (
+    "utilityarm.xml",
+    "medicarm.xml",
+    "diverarm.xml",
+    "securityarm.xml",
+    "descendantarms.xml",
+    "armlight.xml",
+)
 FLASHLIGHT = "armflashlight"
 BATTERY = "mobilebattery"
 

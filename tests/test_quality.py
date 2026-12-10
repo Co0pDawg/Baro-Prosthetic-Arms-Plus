@@ -28,7 +28,14 @@ REPO = Path(__file__).resolve().parent.parent
 PACKAGE = REPO / "ProstheticsPlus"
 GAME_DIR = Path(os.environ.get("BAROTRAUMA_DIR", check_xml.DEFAULT_GAME_DIR))
 LUA_SUITE = REPO / "tests" / "lua" / "quality.lua"
-FILES = ("utilityarm.xml", "medicarm.xml", "diverarm.xml", "securityarm.xml", "armlight.xml")
+FILES = (
+    "utilityarm.xml",
+    "medicarm.xml",
+    "diverarm.xml",
+    "securityarm.xml",
+    "descendantarms.xml",
+    "armlight.xml",
+)
 GUN = quality.GUN_ID
 DLC = "%ModDir:Home &amp; Harbor Expansion%/Content"
 
@@ -105,7 +112,7 @@ class ArmQualityTest(unittest.TestCase):
     """Each arm has one Quality component with no stats and a skill in its recipe."""
 
     def test_every_arm_has_one(self) -> None:
-        """All five arms, as written."""
+        """All ten arms, as written."""
         defined = mod_items()
         for arm_id in quality.ARM_IDS:
             assert arm_id in defined, arm_id
@@ -576,6 +583,9 @@ class InstalledGameTest(unittest.TestCase):
                 ("repairtoolstructuredamagemultiplier", 0.1),
             ],
             "utilityarm_crowbar": [("strikingpowermultiplier", 0.1)],
+            "prosthetichmgarm_hmg": [("firepowermultiplier", 0.1)],
+            "kinetichammer": [("strikingpowermultiplier", 0.1)],
+            "armblade_blade": [("strikingpowermultiplier", 0.1)],
         }
         defined = mod_items()
         for tool, stats in want.items():

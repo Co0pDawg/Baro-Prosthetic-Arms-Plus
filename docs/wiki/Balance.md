@@ -13,6 +13,11 @@ Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel,
 | **Advanced Medic Arm Prosthetic** | Left or Right Hand Prosthetic | Medical Fabricator | 20 s | Medical 50 | 1 Medic Arm Prosthetic, 1 Advanced Syringe Gun | Not sold; no loot | 1000 | 15 s -> 1 Medic Arm Prosthetic |
 | **Diver's Arm Prosthetic** | Left or Right Hand Prosthetic | Fabricator | 20 s | Weapons 50 | 1 Harpoon Gun Arm Prosthetic, 1 Diving Knife, 1 Handheld Sonar | Not sold; no loot | 1000 | 15 s -> 1 Harpoon Gun Arm Prosthetic |
 | **Security Arm Prosthetic** | Left or Right Hand Prosthetic | Fabricator (Descendants) | 20 s | Weapons 50 | 3 Titanium-Aluminum Alloy, 2 Steel Bar, 1 Stun Baton | Not sold; no loot | 900 | 15 s -> 2 Alloy, 1 Steel Bar |
+| **Flamer Arm Prosthetic** (DLC override) | Left or Right Hand Prosthetic | Fabricator (Descendants), research required | 20 s | Weapons 50 | 4 Titanium-Aluminum Alloy, 2 Physicorium, 2 Rubber | Descendant armory merchant (min 2); DLC med cabinet loot (0.2) | 1200 | 15 s -> 3 Alloy, 1 Physicorium, 1 Rubber |
+| **HMG Arm Prosthetic** (DLC override) | Left or Right Hand Prosthetic | Fabricator (Descendants), research required | 20 s | Weapons 50 | 5 Titanium-Aluminum Alloy, 3 Physicorium | Descendant armory merchant (1-2); DLC med cabinet loot (0.2) | 1500 | 15 s -> 3 Alloy, 2 Physicorium |
+| **Kinetic Hammer Prosthetic** (DLC override) | Left or Right Hand Prosthetic | Fabricator (Descendants), research required | 20 s | Weapons 50 | 4 Titanium-Aluminum Alloy, 2 Physicorium | Descendant armory merchant (min 2); DLC med cabinet loot (0.1) | 1200 | 15 s -> 3 Alloy, 1 Physicorium |
+| **Armblade Prosthetic** (DLC override) | Left or Right Hand Prosthetic | Fabricator (Descendants), research required | 20 s | Weapons 50 | 3 Titanium-Aluminum Alloy, 3 Steel Bar | Descendant armory merchant (min 2); DLC med cabinet loot (0.2) | 800 | 15 s -> 2 Alloy, 2 Steel Bar |
+| **Propulsion Arm** (DLC override) | Left or Right Hand Prosthetic | Fabricator, research required | 20 s | Weapons 50 | 4 Titanium-Aluminum Alloy, 1 Physicorium, 1 Incendium Fuel Tank | Not sold; no loot | 1200 | 15 s -> 3 Alloy |
 | **Ocular Thermal Illuminators** | Health Interface | Fabricator (Descendants) | 10 s | Mechanical 25 | 1 Ocular Illuminators, 1 Ocular Thermal Sensors | Not sold; no loot | 1050 | 20 s -> 1 Aluminum, 1 Light Component, 1 Copper, 2 Plastic, 1 Fulgurium |
 | **Ocular Medical Scanners** | Health Interface | Medical Fabricator or Fabricator (Descendants) | 20 s | Medical 40 | 1 Health Scanner HUD, 1 FPGA Circuit, 2 Plastic | Not sold; no loot | 250 | 20 s -> 1 FPGA Circuit, 1 Plastic |
 | **Cybernetic Descendant Scooter Leg** | Left or Right Leg Prosthetic | Fabricator (Descendants) | 20 s | Medical 50 | 1 Cybernetic Descendant Leg, 1 Underwater Scooter Leg Prosthetic | Not sold; no loot | 1200 | 15 s -> 2 Alloy, 2 Steel Bar, 1 FPGA Circuit |
@@ -180,6 +185,37 @@ See [Security Arm](Security-Arm.md).
 | Quality bonus | +25% striking power per level | Identical (via arm quality with LuaCs) | Matches vanilla quality scaling |
 | Arm light | None | Range-200 round glow (LuaCs, -0.2/s from arm battery) | Avoids a beam swinging with the baton |
 
+## Descendant arms and tools
+
+See [Descendant Arms](Descendant-Arms.md). The five DLC weapon arms keep their DLC price, ingredients, stores, loot, research and deconstruct output (listed in the overview above). Each one gains the arm flashlight as mode 2, a Weapons 50 recipe skill and a Quality component. The crude versions are not changed.
+
+### Flamer, HMG, and Kinetic Hammer arms
+
+| Stat | Home & Harbor DLC | This mod | Why |
+|---|---|---|---|
+| Modes | 1 (the weapon, always out; no hand) | 3 (bare hand, weapon, flashlight) | A working hand without taking the arm off |
+| Weapon stats | DLC values | Unchanged | Same weapons, reached through a mode switch |
+| Crafting skill | None | Weapons 50 | Allows the fabricator to roll arm quality levels; still 20 s at skill 50 |
+| Description | "replaces the hand" | Names the working hand and the flashlight | The old text is no longer true |
+
+### Armblade Prosthetic and Propulsion Arm
+
+| Stat | Home & Harbor DLC | This mod | Why |
+|---|---|---|---|
+| Modes | 2 (bare hand, armblade or propulsor) | 3 (+ flashlight) | Adds the arm flashlight |
+| Left Armblade hand | No hand in the bare-hand mode (the hand sprite set to blade mode) | Hand in bare-hand and flashlight modes, hidden in blade mode, as on the right | A visible left hand for the bare hand and the flashlight |
+| Crafting skill | None | Weapons 50 | Allows the fabricator to roll arm quality levels |
+
+### Descendant arm weapons
+
+| Weapon | DLC quality | This mod's quality bonus (LuaCs) | Arm light (LuaCs) | Other change |
+|---|---|---|---|---|
+| Flamer (Flamer Arm) | Cleared; the vanilla Flamer has none | None | Range-480 beam | None |
+| HMG (HMG Arm) | Cleared | +10% firepower per level (vanilla HMG) | Range-480 beam | Vanilla HMG flashlight slot removed (the arm's flashlight mode replaces it) |
+| Kinetic Hammer | Cleared | +10% striking power per level (vanilla Diving Knife) | Range-200 glow | None |
+| Armblade | Cleared | +10% striking power per level (vanilla Diving Knife) | Range-200 glow | None |
+| Propulsor (Propulsion Arm) | None | None | Range-200 glow | None |
+
 ## Arm light, flashlight, and battery scaling
 
 See [Arm Light and Battery](Arm-Light-and-Battery.md) and [Quality](Quality.md).
@@ -189,8 +225,8 @@ See [Arm Light and Battery](Arm-Light-and-Battery.md) and [Quality](Quality.md).
 | Light | Vanilla reference | This mod | Battery drain | Why |
 |---|---|---|---|---|
 | **Arm Flashlight** (flashlight mode on every arm) | Vanilla Flashlight: range 800, directional cone, slots Any/Head/Hands | Range 800, directional cone, slots LeftHand/RightHand only | -0.2 condition/s while held (not scaled by quality) | Full flashlight performance in flashlight mode; holds the arm's battery |
-| **Tool beam** (welding tool, plasma cutter, both syringe guns, harpoon gun, flare launcher; LuaCs) | Vanilla Flashlight: range 800 | Range 480 (60% of flashlight), directional cone | -0.2 condition/s while lit (not scaled by quality) | Keeps flashlight mode stronger while giving aimed tools a practical beam |
-| **Tool glow** (crowbar, bone saw, medicine pouch, diving knife, wrist sonar, stun baton; LuaCs) | Vanilla Diving Suit helmet light: range 200 | Range 200, round point light | -0.2 condition/s while lit (not scaled by quality) | Lights close work without a beam flailing as tools swing or hang |
+| **Tool beam** (welding tool, plasma cutter, both syringe guns, harpoon gun, flare launcher, flamer, HMG; LuaCs) | Vanilla Flashlight: range 800 | Range 480 (60% of flashlight), directional cone | -0.2 condition/s while lit (not scaled by quality) | Keeps flashlight mode stronger while giving aimed tools a practical beam |
+| **Tool glow** (crowbar, bone saw, medicine pouch, diving knife, wrist sonar, stun baton, kinetic hammer, armblade, propulsor; LuaCs) | Vanilla Diving Suit helmet light: range 200 | Range 200, round point light | -0.2 condition/s while lit (not scaled by quality) | Lights close work without a beam flailing as tools swing or hang |
 
 ### One-battery use cost by arm quality (LuaCs)
 

@@ -10,6 +10,7 @@ Every arm in this mod includes **Arm Flashlight** as a built-in mode:
 - **Medic Arm Prosthetic** and **Advanced Medic Arm Prosthetic:** mode 4
 - **Diver's Arm Prosthetic:** mode 4
 - **Security Arm Prosthetic:** mode 2
+- **Flamer Arm**, **HMG Arm**, **Kinetic Hammer**, **Armblade**, and **Propulsion Arm** ([Descendant Arms](Descendant-Arms.md)): mode 2
 
 The flashlight starts empty. Switch to flashlight mode and drag a **Battery Cell** (100 charge) or **Fulgurium Battery Cell** (200 charge) onto the held flashlight in your hand slot.
 
@@ -35,8 +36,8 @@ While shining, a tool light drains the arm's battery at 0.2 condition per second
 | Light type | Shape and range | Tools |
 |---|---|---|
 | Flashlight mode | Directional cone, range 800 | Arm Flashlight on every arm of the mod |
-| Aimed tool beam | Directional cone, range 480 (60% of flashlight) | Utility Arm (Welding Tool), Utility Arm (Plasma Cutter), Medic Arm (Syringe Gun), Medic Arm (Advanced Syringe Gun), Diver's Arm (Harpoon Gun), Diver's Arm (Flare Launcher) |
-| Swinging or hanging glow | Round glow, range 200 (matches Diving Suit helmet light) | Utility Arm (Crowbar), Medic Arm (Bone Saw), Medic Arm (Medicine Pouch), Diver's Arm (Diving Knife), Diver's Arm (Sonar), Security Arm (Stun Baton) |
+| Aimed tool beam | Directional cone, range 480 (60% of flashlight) | Utility Arm (Welding Tool), Utility Arm (Plasma Cutter), Medic Arm (Syringe Gun), Medic Arm (Advanced Syringe Gun), Diver's Arm (Harpoon Gun), Diver's Arm (Flare Launcher), Flamer Arm (Flamer), HMG Arm (HMG) |
+| Swinging or hanging glow | Round glow, range 200 (matches Diving Suit helmet light) | Utility Arm (Crowbar), Medic Arm (Bone Saw), Medic Arm (Medicine Pouch), Diver's Arm (Diving Knife), Diver's Arm (Sonar), Security Arm (Stun Baton), Kinetic Hammer, Armblade, Propulsion Arm (Propulsor) |
 | No light | None | Bare hand, Utility Arm (Screwdriver), Utility Arm (Wrench), Security Arm mounted weapon |
 
 The DLC screwdriver and wrench have no physics body in the game, so a light on them cannot shine; use flashlight mode instead.
@@ -86,4 +87,4 @@ Flashlight mode and tool lights always drain 0.2 per second at every quality lev
 - The game recalculates moving-light shadows every frame only for the vanilla flashlight item, so shadows from Arm Flashlight and tool beams may update slightly less often while moving.
 - Earlier tool beams were run once in single player (which led to changing swinging and hanging tools to glows). Flashlight mode, tool glows, battery drain, one battery per arm, quality battery savings, and multiplayer syncing have not been tested in game.
 
-Source: ProstheticsPlus/Items/armlight.xml, ProstheticsPlus/Items/utilityarm.xml, ProstheticsPlus/Items/medicarm.xml, ProstheticsPlus/Items/diverarm.xml, ProstheticsPlus/Items/securityarm.xml, ProstheticsPlus/Lua/armlight.lua, ProstheticsPlus/Lua/battery.lua, ProstheticsPlus/Texts/English.xml
+Source: ProstheticsPlus/Items/armlight.xml, ProstheticsPlus/Items/utilityarm.xml, ProstheticsPlus/Items/medicarm.xml, ProstheticsPlus/Items/diverarm.xml, ProstheticsPlus/Items/securityarm.xml, ProstheticsPlus/Items/descendantarms.xml, ProstheticsPlus/Lua/armlight.lua, ProstheticsPlus/Lua/battery.lua, ProstheticsPlus/Texts/English.xml

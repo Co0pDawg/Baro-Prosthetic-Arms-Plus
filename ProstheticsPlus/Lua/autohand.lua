@@ -1,5 +1,6 @@
 -- Prosthetics Plus auto hand: when the wearer of one of the package's arms (AH.ARM_TOOLS: the
--- utility arms, the medic arms, the Diver's Arm and the Security Arm) picks something up that needs the arm's hand
+-- utility arms, the medic arms, the Diver's Arm, the Security Arm and the five DLC weapon arms of
+-- Items/descendantarms.xml) picks something up that needs the arm's hand
 -- while one of the arm's tools is in it, the tool is stowed so the pickup works, and it goes back to
 -- the hand once that hand is free again. Loaded by Lua/Autorun/init.lua after Lua/core.lua (it uses
 -- UAP.ALL_TOOLS, UAP.identifier_of, UAP.to_array, UAP.swappable_of and UAP.SIDES); its state is
@@ -62,6 +63,11 @@ AH.ARM_TOOLS = {
         "diverarm_harpoongun", "diverarm_knife", "diverarm_sonar", "armflashlight", "diverarm_flarelauncher",
     },
     securityarmprosthetic = { "securityarm_stunbaton", "armflashlight" },
+    flamerarmprosthetic = { "flamerarm_flamer", "armflashlight" },
+    prosthetichmgarm = { "prosthetichmgarm_hmg", "armflashlight" },
+    kinetichammerprosthetic = { "kinetichammer", "armflashlight" },
+    armbladeprosthetic = { "armblade_blade", "armflashlight" },
+    prosthetic_propulsionarm = { "prosthetic_propulsionarm_propulsionitem", "armflashlight" },
 }
 AH.CHECK_INTERVAL = 0.25 -- seconds between switch-back checks
 AH.PUT_TRIES = 3 -- failed attempts to put a tool back before the switch-back is given up
