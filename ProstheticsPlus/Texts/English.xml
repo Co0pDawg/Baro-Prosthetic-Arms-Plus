@@ -49,7 +49,7 @@
   <armwheel.medicarmprosthetic_advanced.mode4>Flashlight</armwheel.medicarmprosthetic_advanced.mode4>
   <armwheel.diverarmprosthetic.mode4>Flashlight</armwheel.diverarmprosthetic.mode4>
   <entityname.diverarm_flarelauncher>Diver's Arm (Flare Launcher)</entityname.diverarm_flarelauncher>
-  <entitydescription.diverarm_flarelauncher>The built-in flare launcher of a diver's arm prosthetic. Load it with up to two stacks of flares or glow sticks; aim and tap fire for a short lob, or hold fire up to a second to launch it far.</entitydescription.diverarm_flarelauncher>
+  <entitydescription.diverarm_flarelauncher>The built-in flare launcher of a diver's arm prosthetic. Load it with up to two stacks of flares or glow sticks; aim and tap fire for a short lob, or hold fire up to a second to launch it far. Firing needs the Lua For Barotrauma mod; without it the launcher only holds flares.</entitydescription.diverarm_flarelauncher>
   <armwheel.diverarmprosthetic.mode5>Flare Launcher</armwheel.diverarmprosthetic.mode5>
   <entityname.armflashlight>Arm Flashlight</entityname.armflashlight>
   <entitydescription.armflashlight>The built-in flashlight of a prosthetic arm. Holds a battery cell, which also powers the lights on the arm's other tools.</entitydescription.armflashlight>
