@@ -15,7 +15,7 @@ The crude versions of these arms are not changed.
 
 Every one of these arms also gets:
 
-- A **Quality** level. The recipe now asks for **Weapons 50**, so the fabricator can roll a higher [Quality](Quality.md). Anyone can still make it.
+- A **Quality** level. The recipe now asks for **Weapons 50**, so the fabricator can roll a higher [Quality](Quality.md). Anyone can still make it. With LuaCs the arm hands its level down to its weapon: the HMG gains the vanilla HMG's +10% firepower per level, and the kinetic hammer and the armblade the vanilla Diving Knife's +10% striking power per level, bonuses the DLC cleared, so up to +30% at Masterwork. The flamer and the propulsor have no quality stats.
 - The [Arm Light](Arm-Light-and-Battery.md) (with LuaCs): a range-480 beam on the flamer and the HMG, and a range-200 glow on the kinetic hammer, the armblade and the propulsor.
 - The [Tool Wheel](Tool-Wheel.md), the automatic hand, and upgrades for arms already in a save (with LuaCs).
 
@@ -60,7 +60,7 @@ Take the battery out of the arm's flashlight before you deconstruct or sell the 
 - **With LuaCs:** An arm saved before this change gets its flashlight as mode 2 within a few seconds of the round starting. This works for an arm in a cabinet and for a worn arm, also when its weapon is out. A worn arm with its weapon out puts the weapon away for a moment and then gives it back. What the weapon holds (fuel, ammunition, phosphorus) is not touched.
 - **Without LuaCs:** A saved arm keeps only its weapon. The Flamer, HMG and Kinetic Hammer arms still gain the bare hand, so they cycle between the bare hand and the weapon.
 - **A worn Flamer, HMG or Kinetic Hammer arm** was always in weapon mode in the DLC. It loads in mode 1, with the weapon out and the hand hidden. Switch to mode 0 for the hand.
-- **A flashlight stored in the HMG's old flashlight slot is not deleted.** On an arm you wear or carry, the game puts it in a duffel bag that it spawns for you. On an arm in a cabinet or on the floor, the game leaves it loose, outside the HMG. This was read from the game's code and not seen in game.
+- **A flashlight stored in the HMG's old flashlight slot is not deleted.** On an arm you wear or carry, the game puts it in a duffel bag that it spawns on the floor of the room you are in, or in the main submarine's cargo area when you are not in one of its rooms. It never goes into your inventory. On an arm in a cabinet or on the floor, the game leaves it loose, outside the HMG. This was read from the game's code and not seen in game.
 
 ## Compared with the DLC
 
@@ -69,8 +69,8 @@ Take the battery out of the arm's flashlight before you deconstruct or sell the 
 | Hand on the Flamer, HMG and Kinetic Hammer arms | None: the weapon is always out | A bare hand in mode 0 | Lets you pick things up and use items without swapping the arm |
 | Modes | 1 (Flamer, HMG, Hammer) or 2 (Armblade, Propulsion Arm) | 3 on every arm | Adds the arm flashlight |
 | Recipe skill and quality | No skill, no quality | Weapons 50, Normal to Masterwork | Lets the fabricator roll arm quality, as on the mod's other arms |
-| HMG quality | Cleared on the arm's HMG | +10% firepower per level (from the vanilla HMG) | Restores the vanilla weapon's quality bonus |
-| Kinetic Hammer and Armblade quality | Cleared | +10% striking power per level (from the vanilla Diving Knife they are built on) | Restores the vanilla quality bonus |
+| HMG quality | Cleared on the arm's HMG | Gains +10% firepower per level, up to +30% at Masterwork (from the vanilla HMG; LuaCs) | Restores the vanilla weapon's quality bonus |
+| Kinetic Hammer and Armblade quality | Cleared | Gain +10% striking power per level, up to +30% at Masterwork (from the vanilla Diving Knife they are built on; LuaCs) | Restores the vanilla quality bonus |
 | Flamer and Propulsor quality | No stats | No stats | The vanilla Flamer has no quality stats |
 | Left Armblade hand | No hand sprite in the bare-hand mode; the hand sprite set to blade mode | Hand in bare-hand and flashlight modes, hidden in blade mode, as on the right side | The left bare hand and the held flashlight need a visible hand |
 | HMG flashlight slot | One slot for a vanilla flashlight on the gun | Removed | The arm's flashlight mode replaces it |
@@ -82,7 +82,7 @@ Take the battery out of the arm's flashlight before you deconstruct or sell the 
 - None of these changes has been run in game.
 - The left Armblade's hand fix (the hand in modes 0 and 2, hidden in mode 1) has not been seen in game.
 - Outpost and enemy NPCs can wear the Armblade. How bots use the added flashlight mode has not been checked.
-- These five arms and their weapons are overrides of the DLC items. Another mod that overrides any of them conflicts with this one, and the mod higher in the load order wins. If another mod's arm wins with only one tool slot, the mod's Lua leaves that arm alone and says so in the console.
+- These five arms and their weapons are overrides of the DLC items: copies of the current DLC items with this mod's changes. A DLC update that changes these arms needs a mod update before it shows up. Another mod that overrides any of them conflicts with this one, and the mod higher in the load order wins. If another mod's arm wins with only one tool slot, the mod's Lua leaves that arm alone and says so in the console.
 - Removing the mod puts the arms back to the DLC versions. The arm flashlight and the battery in it are lost, so take the battery out first.
 
 Source: ProstheticsPlus/Items/descendantarms.xml, ProstheticsPlus/Items/armlight.xml, ProstheticsPlus/Lua/core.lua, ProstheticsPlus/Lua/autohand.lua, ProstheticsPlus/Lua/armlight.lua, ProstheticsPlus/Texts/English.xml

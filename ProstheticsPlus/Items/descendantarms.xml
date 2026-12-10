@@ -67,7 +67,7 @@
         <Sprite name="Flamer Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>
-        <!-- just hides the limb, the actual sprite is on holdable utilityarm_weldingtool -->
+        <!-- just hides the limb, the actual sprite is on holdable flamerarm_flamer (Prosthetics Plus: the DLC comment named utilityarm_weldingtool) -->
         <Sprite name="Flamer Arm Flamer" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.62,0.42" depthlimb="LeftForearm">
           <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>
@@ -82,7 +82,7 @@
         <Sprite name="Flamer Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>
-        <!-- just hides the limb, the actual sprite is on holdable utilityarm_weldingtool -->
+        <!-- just hides the limb, the actual sprite is on holdable flamerarm_flamer (Prosthetics Plus: the DLC comment named utilityarm_weldingtool) -->
         <Sprite name="Flamer Arm Flamer" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.62,0.42" depthlimb="RightForearm">
           <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>

@@ -109,6 +109,7 @@ Before disabling or removing Prosthetics Plus from a campaign save, **take all l
 3. **Diver's Arm:** Remove spears, any stored Harpoon Gun or Harpoon Coil-Rifle, loaded flares, and batteries (sonar and flashlight).
 4. **Security Arm:** Unmount any mounted weapon and remove batteries (stun baton and flashlight).
 5. **Cybernetic Descendant Scooter Leg:** Remove the battery cell.
+6. **Flamer, HMG, Kinetic Hammer, Armblade and Propulsion arms:** Take the battery out of the arm's flashlight. After removal the flashlight is lost, and the Flamer, HMG and Kinetic Hammer arms are locked to their weapon again.
 
 All new items added by the mod (Medic Arms, Diver's Arm, Security Arm, both eye prosthetics, all three chest implants, and the scooter leg) disappear from the save when the mod is removed.
 

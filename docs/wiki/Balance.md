@@ -187,7 +187,7 @@ See [Security Arm](Security-Arm.md).
 
 ## Descendant arms and tools
 
-See [Descendant Arms](Descendant-Arms.md). The five DLC weapon arms keep their DLC price, ingredients, stores, loot, research and deconstruct output (listed in the overview above). Each one gains the arm flashlight as mode 2, a Weapons 50 recipe skill and a Quality component. The crude versions are not changed.
+See [Descendant Arms](Descendant-Arms.md). The five DLC weapon arms keep their DLC price, ingredients, stores, loot, research and deconstruct output (listed in the overview above). Each one gains the arm flashlight as mode 2, a Weapons 50 recipe skill and a Quality component. With LuaCs, which hands the arm's level down to its weapon, the HMG, kinetic hammer and armblade gain the vanilla weapon's quality bonus that the DLC cleared (HMG +10% firepower per level, hammer and armblade +10% striking power per level, so up to +30% at Masterwork). The crude versions are not changed.
 
 ### Flamer, HMG, and Kinetic Hammer arms
 
@@ -268,4 +268,4 @@ See [Chest Implants](Chest-Implants.md) for full details. Every chest implant gi
 
 See also: [Home](Home.md), [Install and Multiplayer](Install-and-Multiplayer.md).
 
-Source: ProstheticsPlus/Items/utilityarm.xml, ProstheticsPlus/Items/medicarm.xml, ProstheticsPlus/Items/diverarm.xml, ProstheticsPlus/Items/securityarm.xml, ProstheticsPlus/Items/armlight.xml, ProstheticsPlus/Items/eyes.xml, ProstheticsPlus/Items/legs.xml, ProstheticsPlus/Items/chest.xml, ProstheticsPlus/Lua/battery.lua, ProstheticsPlus/Lua/flare.lua, ProstheticsPlus/Lua/chest.lua, ProstheticsPlus/Lua/armlight.lua, ProstheticsPlus/Lua/quality.lua, ProstheticsPlus/Texts/English.xml
+Source: ProstheticsPlus/Items/utilityarm.xml, ProstheticsPlus/Items/medicarm.xml, ProstheticsPlus/Items/diverarm.xml, ProstheticsPlus/Items/securityarm.xml, ProstheticsPlus/Items/descendantarms.xml, ProstheticsPlus/Items/armlight.xml, ProstheticsPlus/Items/eyes.xml, ProstheticsPlus/Items/legs.xml, ProstheticsPlus/Items/chest.xml, ProstheticsPlus/Lua/battery.lua, ProstheticsPlus/Lua/flare.lua, ProstheticsPlus/Lua/chest.lua, ProstheticsPlus/Lua/armlight.lua, ProstheticsPlus/Lua/quality.lua, ProstheticsPlus/Texts/English.xml

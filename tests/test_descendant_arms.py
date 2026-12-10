@@ -10,6 +10,7 @@ the Lua sources) and asserts that the change is named.
 """
 
 import copy
+import dataclasses
 import os
 import sys
 import unittest
@@ -184,9 +185,52 @@ class InstalledGameTest(unittest.TestCase):
         change(defined[identifier][1])
         return self.run_part(defined)
 
+    def installed_changed(self, identifier: str, change) -> list[str]:
+        """Return the part's problems on the real file after ``change(item)`` on a copy of one installed item."""
+        items = dict(self.index.items)
+        items[identifier] = copy.deepcopy(items[identifier])
+        change(items[identifier])
+        index = dataclasses.replace(self.index, items=items)
+        return list(descendant_arms.check_part(package_items(), GAME_DIR, PACKAGE, index))
+
     def test_clean(self) -> None:
         """The real file passes."""
         assert self.run_part(package_items()) == []
+
+    def test_parent_hmg_taking_another_item_fails(self) -> None:
+        """The vanilla hmg's SubContainer taking something else than a flashlight is named, though its SlotIcon stays."""
+        def other(hmg: ET.Element) -> None:
+            for containable in hmg.iter("Containable"):
+                if containable.get("items") == "flashlight":
+                    containable.set("items", "flare")
+        problems = self.installed_changed("hmg", other)
+        assert has(problems, f"{HMG}: the installed tool has 1 SubContainers, 0 taking flashlight"), problems
+
+    def test_parent_hmg_without_its_slot_icon_fails(self) -> None:
+        """The vanilla hmg without the flashlight slot's SlotIcon is named on its own."""
+        def no_icon(hmg: ET.Element) -> None:
+            container = hmg.find("ItemContainer")
+            for icon in container.findall("SlotIcon"):
+                if icon.get("slotindex") == "1":
+                    container.remove(icon)
+        problems = self.installed_changed("hmg", no_icon)
+        assert has(problems, f"{HMG}: the installed tool has 0 SlotIcons for slot 1"), problems
+
+    def test_upstream_capacity_change_fails(self) -> None:
+        """An installed DLC arm whose capacity is no longer 1 is named."""
+        problems = self.installed_changed(
+            FLAMER_ARM, lambda arm: arm.find("ItemContainer").set("capacity", "2")
+        )
+        assert has(problems, f"{FLAMER_ARM}: the installed arm's capacity is 2, not 1"), problems
+
+    def test_upstream_swap_attribute_fails(self) -> None:
+        """An attribute added to an installed DLC arm's SwappableProsthetic is named."""
+        for arm_id in ("kinetichammerprosthetic", "armbladeprosthetic"):
+            with self.subTest(arm=arm_id):
+                problems = self.installed_changed(
+                    arm_id, lambda arm: arm.find("SwappableProsthetic").set("hidelimb", "true")
+                )
+                assert has(problems, f"{arm_id}: the installed arm's SwappableProsthetic is not"), problems
 
     def test_force_mode_back_fails(self) -> None:
         """ForceMode="1" on a locked arm again (no hand) is named."""

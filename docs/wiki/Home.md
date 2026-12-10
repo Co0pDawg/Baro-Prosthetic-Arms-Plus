@@ -11,7 +11,7 @@ Download it from the [Steam Workshop](https://steamcommunity.com/sharedfiles/fil
 - Gives five DLC weapon arms (**Flamer Arm**, **HMG Arm**, **Kinetic Hammer**, **Armblade**, and **Propulsion Arm**) a flashlight mode, and gives the Flamer, HMG, and Kinetic Hammer arms a bare hand.
 - Adds two eye prosthetics (**Ocular Thermal Illuminators**, **Ocular Medical Scanners**), three chest implants (**Subdermal Body Armor**, **Subdermal Descendant Armor**, **Integrated Safety Harness**), and one leg (**Cybernetic Descendant Scooter Leg**).
 - Gives every arm in the mod a built-in flashlight mode and quality levels. With LuaCs, every arm also gets tool lights, one shared battery, a tool wheel, an automatic hand, and arm-in-front drawing.
-- With LuaCs, single arms get their own features: the Security Arm's weapon mount, the Diver's Arm's gun slot and flare launcher, the medic arms' bone saw surgery, and upgrades for Utility Arms already in a save.
+- With LuaCs, single arms get their own features: the Security Arm's weapon mount, the Diver's Arm's gun slot and flare launcher, the medic arms' bone saw surgery, and upgrades for arms already in a save.
 
 ## Changes from Utility Arm Plus and Medic Arm
 

@@ -12,7 +12,7 @@
 -- Each arm whose tool blocks is asked on its own: its SwappableProsthetic.AttemptToFreeHands(item,
 -- true) stows the tool through ResetMode (SwappableProsthetic.cs:313-324, 413-443). The inventory-wide
 -- CharacterInventory.AttemptToFreeHandsFor(item, true) is not used, because it asks every worn item
--- (CharacterInventory.cs:333-343) and would also stow an arm blade or the other arm. A tool is
+-- (CharacterInventory.cs:333-343) and would also stow a crude arm blade or the other arm. A tool is
 -- never dropped or removed: it deletes itself one second after leaving every inventory.
 --
 -- Patch A (single player and server): after a failed Pickable.OnPicked by a player, stow and retry

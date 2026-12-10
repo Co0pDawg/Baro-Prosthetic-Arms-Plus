@@ -73,7 +73,7 @@ With **Arm in Front** (client-only LuaCs; server needs nothing):
 ## Known limits and testing status
 
 - **Tool Wheel:** Version 1 was run once in single player on a Medic Arm. The updated visual layout, Shift + mode key, the Light slice on the current tool lights, and multiplayer mode requests have not been tested in game. If multiplayer mode requests fail with a red console error about the arm's network event, disable LuaCs to restore vanilla mode cycling.
-- **Automatic Hand:** Floor pickups were played through on the Utility Arm in single player. Taking items from containers, medic/diver/security arms, and multiplayer have not been tested in game.
+- **Automatic Hand:** Floor pickups were played through on the Utility Arm in single player. Taking items from containers, medic/diver/security arms, the five Descendant Arms, and multiplayer have not been tested in game.
 - **Arm in Front:** The first build (swapping while facing left) was run once in single player on 2026-12-07. This flipped version (swapping while facing right) and held-item depth have not been tested in game. Known visual limits read from game code:
   - Back-worn items inheriting LeftArm depth (such as Grenade Launcher, HMG, and some talent items) draw in front of the body while facing right.
   - Diving suit sleeves follow their arms, but elbow overlap can look different facing right.

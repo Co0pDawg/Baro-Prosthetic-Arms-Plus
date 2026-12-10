@@ -4,7 +4,7 @@
 --   lua tests/run_tests.lua            (Lua 5.2+; written to 5.2 semantics like the mod)
 -- Loads the real Lua/core.lua and Lua/autohand.lua (init.lua's wiring is tests/lua/bundle.lua's) against
 -- stub game globals, and drives the upgrade step (UAP.update) on arms saved before the change, with their
--- one DLC tool:
+-- one DLC tool, and auto hand on an upgraded arm (a crate pickup, fuel or ammunition dragged onto the weapon):
 --   * An item has ID, Prefab.Identifier, Removed, ParentInventory, OwnInventory and Components (a fresh
 --     1-based table copy). An arm's one component is its SwappableProsthetic: linkedItems (the tools it
 --     had at load) and AttemptToFreeHands, which puts the tool in the arm's own hand back into the arm's
@@ -164,6 +164,10 @@ local function new_arm(case, capacity)
     local tool = new_item(case.tool, case.content and 1 or nil)
     local content = nil
     if case.content then
+        -- What the weapon's Containable takes (ItemContainer.CanBeContained(Item), ItemContainer.cs:568-572).
+        tool.OwnInventory.Container = {
+            CanBeContained = function(item) return tostring(item.Prefab.Identifier) == case.content end,
+        }
         content = new_item(case.content)
         put_in(tool.OwnInventory, content)
     end
@@ -211,7 +215,9 @@ local function slot_ids(arm)
     return table.concat(out, ",")
 end
 
-local stub_globals = { "LuaUserData", "InvSlotType", "Entity", "ItemPrefab", "Game", "Item", "ProstheticsPlus" }
+local stub_globals = {
+    "LuaUserData", "InvSlotType", "Entity", "ItemPrefab", "Game", "Item", "Character", "Hook", "ProstheticsPlus",
+}
 
 local function install_stubs()
     world = {
@@ -223,15 +229,17 @@ local function install_stubs()
     }
     InvSlotType = {}
     for name, value in pairs(SLOT) do InvSlotType[name] = value end
-    Entity = { Spawner = { AddItemToSpawnQueue = function(prefab, inventory, condition, quality, on_spawned,
-            spawn_if_full, ignore_limbs, slot)
+    -- Counts the arguments really passed (select("#", ...)), so a dropped trailing one is seen.
+    Entity = { Spawner = { AddItemToSpawnQueue = function(...)
+        local prefab, inventory, _, _, _, spawn_if_full = ...
         world.queue[#world.queue + 1] = {
-            id = prefab.Identifier, inventory = inventory, args = select("#", prefab, inventory, condition,
-                quality, on_spawned, spawn_if_full, ignore_limbs, slot), spawn_if_full = spawn_if_full,
+            id = prefab.Identifier, inventory = inventory, args = select("#", ...), spawn_if_full = spawn_if_full,
         }
     end } }
     ItemPrefab = { GetItemPrefab = function(id) return { Identifier = id } end }
-    Game = { RoundStarted = true }
+    Game = { RoundStarted = true, IsMultiplayer = false }
+    Character = setmetatable({}, { __index = function(_, key) if key == "Controlled" then return world.controlled end end })
+    Hook = { HookMethodType = { Before = 1, After = 2 }, Patch = function() end, Add = function() end }
     Item = setmetatable({}, { __index = function(_, key) if key == "ItemList" then return copy(world.items) end end })
     print = function(message) world.logs[#world.logs + 1] = tostring(message) end
 end
@@ -388,6 +396,135 @@ for _, case in ipairs(ARMS) do
         eq("nothing queued", #world.queue, 0)
         eq("no line", count_logged("ProstheticsPlus"), 0)
         eq("dropped", UAP.candidate_count(), 0)
+    end)
+end
+
+-- Auto hand (Lua/autohand.lua) on the DLC arms, as tests/lua/utility_arm.lua drives it on the Diver's and
+-- Security arms: Patch A's After-patch on Pickable.OnPicked and Patch B's Before-patch on
+-- CharacterInventory.AttemptToFreeHandsFor are called as LuaCs would call them, and the switch-back by
+-- its think hook (AH.update).
+
+local CRATE_SLOTS = { SLOT.RightHand + SLOT.LeftHand } -- metalcrate: slots="RightHand+LeftHand"
+local ONE_HANDED = { 1, SLOT.RightHand, SLOT.LeftHand } -- Any, RightHand, LeftHand
+
+local function find_case(id)
+    for _, case in ipairs(ARMS) do
+        if case.id == id then return case end
+    end
+end
+
+-- A player in single player wearing an upgraded arm (weapon in slot 1, flashlight in slot 2) on the right
+-- with its weapon out, and auto hand installed as Lua/Autorun/init.lua does outside a multiplayer client.
+local function setup_auto_hand(case)
+    local UAP = load_mod()
+    UAP.AutoHand.install(false)
+    local arm, tool, content = new_arm(case)
+    put_in(arm.OwnInventory, new_item(FLASH), 2)
+    local wearer = new_character()
+    wear(wearer, arm, "Right")
+    hold(wearer, tool, "Right")
+    world.controlled = wearer
+    world.pick_calls = 0
+    return UAP, wearer, arm, tool, content
+end
+
+-- An item on the floor whose Pickable allows `slots`. Its OnPicked fills every hand one slot entry needs
+-- when they are all free (vanilla), then runs Patch A's After-patch, whose value, when it returns one,
+-- replaces the result (LuaPatcherService.cs:550-580).
+local function new_pickup(id, slots)
+    local item = new_item(id)
+    local pickable = { Name = "Pickable", Item = item, AllowedSlots = slots }
+    function pickable.OnPicked(picker, pick_stack, play_sound)
+        world.pick_calls = world.pick_calls + 1
+        local limbs, result = picker.Inventory.limbs, false
+        for _, slot in ipairs(slots) do
+            local hands = {}
+            for _, hand in ipairs({ "RightHand", "LeftHand" }) do
+                if math.floor(slot / SLOT[hand]) % 2 == 1 then hands[#hands + 1] = hand end
+            end
+            local free = #hands > 0
+            for _, hand in ipairs(hands) do free = free and limbs[hand] == nil end
+            if free then
+                for _, hand in ipairs(hands) do limbs[hand] = item end
+                item.ParentInventory = picker.Inventory
+                result = true
+                break
+            end
+        end
+        local replaced = ProstheticsPlus.AutoHand.on_picked(pickable, {
+            OriginalReturnValue = result, picker = picker, pickDroppedStack = pick_stack, playSound = play_sound,
+        })
+        if replaced ~= nil then return replaced end
+        return result
+    end
+    item.components[1] = pickable
+    return item, pickable
+end
+
+-- Runs auto hand's think hook for `seconds`, in frames of 0.1 s.
+local function hand_tick(seconds)
+    for _ = 1, math.floor(seconds * 10 + 0.5) do ProstheticsPlus.AutoHand.update(0.1) end
+end
+
+local function pending_switch_backs()
+    local n = 0
+    for _ in pairs(ProstheticsPlus.AutoHand.pending) do n = n + 1 end
+    return n
+end
+
+-- A drag of `item` onto the wearer's `side` hand slot, which holds an item: the client first calls
+-- AttemptToFreeHandsFor(item, false) (Inventory.cs:1476-1480; Patch B runs before it), then, the slot
+-- still taken, combines the item into what is held there when that takes it and has room
+-- (Inventory.cs:633-643 -> ItemContainer.Combine). Returns true when the item went in.
+local function drag_onto_hand(wearer, item, side)
+    ProstheticsPlus.AutoHand.on_free_hands(wearer.Inventory, { itemToEquip = item, force = false })
+    local held = wearer.Inventory.limbs[side .. "Hand"]
+    if held == nil or held.OwnInventory == nil or held.OwnInventory.Container == nil then return false end
+    if not held.OwnInventory.Container.CanBeContained(item) or first_free(held.OwnInventory) == nil then
+        return false
+    end
+    put_in(held.OwnInventory, item)
+    return true
+end
+
+for _, id in ipairs({ "flamerarmprosthetic", "armbladeprosthetic" }) do
+    local case = find_case(id)
+    test(id .. ": a crate picked with the weapon out stows it, and it comes back once the crate is put down", function()
+        local _, wearer, arm, tool = setup_auto_hand(case)
+        local crate, pickable = new_pickup("metalcrate", CRATE_SLOTS)
+        eq("the pickup succeeds", pickable.OnPicked(wearer, false, true), true)
+        eq("tried twice (original and retry)", world.pick_calls, 2)
+        eq("stowed once", world.stow_calls, 1)
+        check("the crate is in both hands", wearer.Inventory.limbs.RightHand == crate
+            and wearer.Inventory.limbs.LeftHand == crate)
+        eq("the weapon is inside the arm", slot_ids(arm), case.tool .. "," .. FLASH)
+        eq("one switch-back pending", pending_switch_backs(), 1)
+        hand_tick(1)
+        eq("still carrying: no switch-back", wearer.Inventory.limbs.RightHand, crate)
+        detach(crate)
+        hand_tick(0.3)
+        eq("the weapon is back in the arm's hand", wearer.Inventory.limbs.RightHand, tool)
+        eq("the flashlight stays in the arm", slot_ids(arm), "-," .. FLASH)
+        eq("nothing pending", pending_switch_backs(), 0)
+    end)
+end
+
+for _, id in ipairs({ "flamerarmprosthetic", "prosthetichmgarm" }) do
+    local case = find_case(id)
+    test(id .. ": Patch B: " .. case.content .. " dragged onto the held weapon goes in; the weapon stays out", function()
+        local _, wearer, _, tool, content = setup_auto_hand(case)
+        detach(content) -- spent: the weapon's slot is empty
+        local refill = new_item(case.content)
+        refill.components[1] = { Name = "Pickable", AllowedSlots = ONE_HANDED }
+        eq("it goes into the weapon", drag_onto_hand(wearer, refill, "Right"), true)
+        eq("no stow", world.stow_calls, 0)
+        eq("the weapon stays in the hand", wearer.Inventory.limbs.RightHand, tool)
+        eq("in the weapon", tool.OwnInventory.slots[1], refill)
+        local wrench = new_item("wrench")
+        wrench.components[1] = { Name = "Pickable", AllowedSlots = ONE_HANDED }
+        eq("a wrench does not go in", drag_onto_hand(wearer, wrench, "Right"), false)
+        eq("a wrench the weapon cannot take stows it", world.stow_calls, 1)
+        eq("stowed", wearer.Inventory.limbs.RightHand, nil)
     end)
 end
 

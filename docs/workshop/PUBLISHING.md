@@ -123,6 +123,9 @@ Give Mod Support Bot the Workshop link.
    the `steamworkshopid` on its filelist.
 3. "Mods", "Publish" tab, select the item under "Published". Check "Mod version": the game adds 1 to the
    last number when the version equals the Workshop copy's (`PublishTab.cs:249-254`). Paste the new
-   CHANGELOG entry as the "Change note" and press "Update" (`EnglishVanilla.xml:314`).
-4. After a game or DLC update, run `python tests/check_xml.py` first: it fails when the DLC's Utility
-   Arm no longer matches this mod's copy.
+   CHANGELOG entry as the "Change note". If `docs/workshop/prosthetics-plus.bbcode` changed, paste all of it
+   into "Description" (`EnglishVanilla.xml:202`), as in section 2. Press "Update" (`EnglishVanilla.xml:314`).
+4. After a game or DLC update, run `python tests/check_xml.py` first: it fails when one of the DLC items this
+   mod overrides no longer matches this mod's copy: the Utility Arm and its welding tool, and the Flamer, HMG,
+   Kinetic Hammer, Armblade and Propulsion arms and their flamer, HMG, kinetic hammer, armblade and
+   propulsor.
