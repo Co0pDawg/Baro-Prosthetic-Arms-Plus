@@ -79,8 +79,8 @@ Take the battery out of the arm's flashlight before you deconstruct or sell the 
 
 ## Known limits and testing status
 
-- None of these changes has been run in game.
-- The left Armblade's hand fix (the hand in modes 0 and 2, hidden in mode 1) has not been seen in game.
+- Run in game on 2026-12-10 (single player, Barotrauma 1.15.38.1, LuaCs on, version 1.0.3) with no fault found: the Flamer, HMG, Armblade and Propulsion arms' modes and look, the HMG loading its magazine with no flashlight slot, the flashlight mode, the tool wheel, the automatic hand and the arm light.
+- Not run in game: the Kinetic Hammer on its own, the quality bonus, crafting, the old-save rows (X6 to X8) and deconstructing (X9).
 - Outpost and enemy NPCs can wear the Armblade. How bots use the added flashlight mode has not been checked.
 - These five arms and their weapons are overrides of the DLC items: copies of the current DLC items with this mod's changes. A DLC update that changes these arms needs a mod update before it shows up. Another mod that overrides any of them conflicts with this one, and the mod higher in the load order wins. If another mod's arm wins with only one tool slot, the mod's Lua leaves that arm alone and says so in the console.
 - Removing the mod puts the arms back to the DLC versions. The arm flashlight and the battery in it are lost, so take the battery out first.

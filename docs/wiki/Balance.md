@@ -2,7 +2,7 @@
 
 This page collects every item in Prosthetics Plus and compares its stats, crafting cost, value, and trade-offs against the vanilla Barotrauma or Home & Harbor DLC item it extends or matches.
 
-Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel, an earlier arm-light build, and the first direction of arm-in-front have been run in game; most items and Lua features listed here have not been run in game yet.
+Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel, an earlier arm-light build, and the first direction of arm-in-front have been run in game, and on 2026-12-10 the DLC weapon arms (except the Kinetic Hammer on its own) and the chest implants; most items and Lua features listed here have not been run in game yet.
 
 ## Overview of all craftable and wearable items
 
