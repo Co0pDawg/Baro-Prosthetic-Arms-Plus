@@ -4,7 +4,7 @@ This page covers requirements, installation, what requires Lua For Barotrauma (L
 
 ## Requirements
 
-- **Barotrauma** with the **Home & Harbor** DLC. The mod uses the DLC's art and will not load without it. (The package targets Barotrauma 1.15.34.1; vanilla and DLC numbers in this wiki were verified against game version 1.15.38.1.)
+- **Barotrauma** with the **Home & Harbor** DLC. The mod uses the DLC's art and will not load without it. (The package targets Barotrauma 1.15.38.1; vanilla and DLC numbers in this wiki were read from that version.)
 - **Optional: Lua For Barotrauma (LuaCs)**, Steam Workshop id `2559634234`. Only Lua is required; **Enable CSharp** can stay off. Every item in the mod loads and works without LuaCs, while eleven extra features use Lua.
 
 ## Installing the mod

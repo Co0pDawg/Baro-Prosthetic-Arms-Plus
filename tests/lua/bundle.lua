@@ -217,12 +217,12 @@ for _, mode in ipairs(MODES) do
         check("its on line on a client only", logged("[ProstheticsPlus] arm depth on") == mode.client)
         check("no arm depth off line", not logged("arm depth off"))
         eq("one global table", type(ProstheticsPlus), "table")
-        eq("one version", ProstheticsPlus.VERSION, "1.0.0")
-        check("saw line", logged(mode.client and "[ProstheticsPlus] arm saw surgery on (v1.0.0)"
+        eq("one version", ProstheticsPlus.VERSION, "1.0.3")
+        check("saw line", logged(mode.client and "[ProstheticsPlus] arm saw surgery on (v1.0.3)"
             or "[ProstheticsPlus] arm saw surgery is client-side"))
         check("auto hand line", logged("[ProstheticsPlus] auto hand on"))
         check("loaded line", logged(mode.client and mode.multiplayer
-            and "[ProstheticsPlus] loaded (v1.0.0, multiplayer client)" or "[ProstheticsPlus] loaded (v1.0.0)"))
+            and "[ProstheticsPlus] loaded (v1.0.3, multiplayer client)" or "[ProstheticsPlus] loaded (v1.0.3)"))
     end)
 end
 
@@ -234,7 +234,7 @@ test("the upgrade step's think failing to register leaves the saw, the wheel and
         tostring(err))
     local think = world.hooks.think or {}
     check("saw surgery installed", think["ProstheticsPlus.sawThink"] ~= nil)
-    check("saw line", logged("[ProstheticsPlus] arm saw surgery on (v1.0.0)"))
+    check("saw line", logged("[ProstheticsPlus] arm saw surgery on (v1.0.3)"))
     check("the wheel installed", think["ArmWheel.think"] ~= nil and ArmWheel ~= nil and ArmWheel.active == true)
     check("the arm light installed", think["ProstheticsPlus.armLightThink"] ~= nil
         and ProstheticsPlus.ArmLight.enabled == true and ArmWheel.light_providers.ProstheticsPlus ~= nil)

@@ -33,7 +33,7 @@ You switch modes with an arm's mode keys, as with the DLC arms: the previous and
 
 ## Requirements
 
-- Barotrauma **1.15.34.1** with the **Home & Harbor** DLC. The mod uses the DLC's arm art and needs the DLC to load.
+- Barotrauma **1.15.38.1** with the **Home & Harbor** DLC. The mod uses the DLC's arm art and needs the DLC to load.
 - Optional: **Lua For Barotrauma (LuaCs)**, Workshop id 2559634234, Lua only ("Enable CSharp" can stay off). Everything else works without it. It is needed for:
   - upgrading arms that were already in a save (on the server, or your own game in single player); without it every new arm still has all its modes, while arms already in your save keep the modes they had;
   - firing the Diver's Arm's [flare launcher](#the-flare-launcher) (the server, or your own game in single player); without it the launcher loads and unloads flares but fires nothing;
@@ -221,7 +221,7 @@ The saw stays in the arm's hand the whole time. Dragging the saw onto the limb s
 - **Why a script:** an arm's tool is locked in its hand, so the game ignores drags and double-clicks on it. The script watches for a double-click on the arm's saw while the health window is open, and then makes the same call the game makes for a double-clicked medical item.
 - **Multiplayer:** only the player doing the surgery needs LuaCs and the mod's Lua. The server needs neither: it receives the same treatment request a vanilla saw sends.
 - **Without LuaCs:** double-clicking the arm's saw does nothing. Use a vanilla bone saw for surgery.
-- **Console:** at load the console (F3) shows `[ProstheticsPlus] arm saw surgery on (v1.0.0): ...`. If something in the game does not behave as the script expects, it shows `[ProstheticsPlus] arm saw surgery off: <reason>` once and turns only this feature off.
+- **Console:** at load the console (F3) shows `[ProstheticsPlus] arm saw surgery on (v1.0.3): ...`. If something in the game does not behave as the script expects, it shows `[ProstheticsPlus] arm saw surgery off: <reason>` once and turns only this feature off.
 
 ### Not in this version
 

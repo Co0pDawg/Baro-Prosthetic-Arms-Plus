@@ -58,8 +58,8 @@ finds this one.
 | "Preview Image", "Browse..." | `EnglishVanilla.xml:205-206` | `docs/workshop/previews/prosthetics-plus.png` |
 | "Title" | `EnglishVanilla.xml:201` | Leave it: `Prosthetics Plus` |
 | "Description" | `EnglishVanilla.xml:202` | Paste all of `docs/workshop/prosthetics-plus.bbcode` |
-| "Mod version" | `EnglishVanilla.xml:283` | Check it reads `1.0.0`, the filelist's `modversion` |
-| "Change note" | `EnglishVanilla.xml:211` | The 1.0.0 section of `CHANGELOG.md`, without the `#` marks |
+| "Mod version" | `EnglishVanilla.xml:283` | Check it reads the filelist's `modversion` (the game may raise it when you publish; then copy the new number back into the repo's `filelist.xml` and `Lua/Autorun/init.lua`) |
+| "Change note" | `EnglishVanilla.xml:211` | The newest section of `CHANGELOG.md`, without the `#` marks |
 | "Tags" | `EnglishVanilla.xml:240`, `9471-9472` | "Item", "Equipment" |
 | "Visibility" | `EnglishVanilla.xml:259`, `263` | "Hidden" |
 
@@ -96,9 +96,9 @@ description says it is required.
    so it should already be listed. Subscribe on Steam only if it is missing (the owner can see Hidden
    items). Enable the Workshop copy.
 3. Start a round and check the console shows `[ProstheticsPlus] auto hand on`,
-   `[ProstheticsPlus] arm saw surgery on (v1.0.0): ...`, `[ProstheticsPlus] weapon mount on`,
+   `[ProstheticsPlus] arm saw surgery on (v1.0.3): ...`, `[ProstheticsPlus] weapon mount on`,
    `[ProstheticsPlus] arm depth on`, `[ArmWheel] tool wheel on (v4): ...` and
-   `[ProstheticsPlus] loaded (v1.0.0)`, with no `arm light off` line; that a Utility Arm cycles through
+   `[ProstheticsPlus] loaded (v1.0.3)`, with no `arm light off` line; that a Utility Arm cycles through
    seven modes and its description lists six tools, that a Medic Arm and a Diver's Arm each cycle
    through five, and that a Security Arm with nothing mounted cycles through three. The mod list shows one entry, **Prosthetics Plus**.
 4. Disable the Workshop copy and enable the LocalMods copy again for development.
