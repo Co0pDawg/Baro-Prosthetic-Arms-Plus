@@ -47,6 +47,24 @@ You switch modes with an arm's mode keys, as with the DLC arms: the previous and
 
 Copy the `ProstheticsPlus` folder to `<Barotrauma install>\LocalMods\ProstheticsPlus`. Then enable **Prosthetics Plus** in **Settings → Mods**, and enable **Lua For Barotrauma** too if you have it. If you had Utility Arm Plus or Medic Arm installed, or a development copy of this mod in a `ProstheticArmsPlus` folder, remove their folders from `LocalMods` first. Saves made with them keep their arms: the item ids are unchanged, and a local copy of this mod also answers to the three old package names (Prosthetic Arms Plus, Utility Arm Plus and Medic Arm).
 
+## Documentation
+
+Player-facing guides live in [the wiki](docs/wiki/Home.md):
+
+- [Home](docs/wiki/Home.md) — overview and index
+- [Utility Arm](docs/wiki/Utility-Arm.md) — plasma cutter, crowbar, flashlight, and saved-arm upgrades
+- [Medic Arm](docs/wiki/Medic-Arm.md) — Medic Arm, Advanced Medic Arm, bone saw surgery, syringe guns, and pouch
+- [Diver's Arm](docs/wiki/Divers-Arm.md) — harpoon gun, gun slot, diving knife, wrist sonar, and flare launcher
+- [Security Arm](docs/wiki/Security-Arm.md) — stun baton and one-handed weapon mount
+- [Tool Wheel](docs/wiki/Tool-Wheel.md) — radial tool wheel, automatic hand, and arm in front
+- [Arm Light and Battery](docs/wiki/Arm-Light-and-Battery.md) — flashlight mode, tool beams and glows, and one battery per arm
+- [Quality](docs/wiki/Quality.md) — arm quality levels, scaling, and `pp_armquality`
+- [Eyes](docs/wiki/Eyes.md) — Ocular Thermal Illuminators and Ocular Medical Scanners
+- [Leg](docs/wiki/Leg.md) — Cybernetic Descendant Scooter Leg
+- [Chest Implants](docs/wiki/Chest-Implants.md) — Subdermal Body Armor, Subdermal Descendant Armor, Integrated Safety Harness, and harness cap
+- [Install and Multiplayer](docs/wiki/Install-and-Multiplayer.md) — requirements, LuaCs breakdown, commands, compatibility, and multiplayer
+- [Balance](docs/wiki/Balance.md) — full comparison against vanilla and Home & Harbor DLC items
+
 ## Utility Arm
 
 The DLC's arm keeps its screwdriver, wrench and welding tool, and gets three more modes:
