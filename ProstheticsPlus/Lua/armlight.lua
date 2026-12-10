@@ -69,6 +69,8 @@ AL.BEAM_TOOLS = {
     medicarm_bonesaw = true, medicarm_syringegun = true, medicarm_advancedsyringegun = true,
     medicarm_pouch = true, diverarm_harpoongun = true, diverarm_knife = true, diverarm_sonar = true,
     diverarm_flarelauncher = true, securityarm_stunbaton = true,
+    flamerarm_flamer = true, prosthetichmgarm_hmg = true, kinetichammer = true, armblade_blade = true,
+    prosthetic_propulsionarm_propulsionitem = true,
 }
 -- Every tool identifier of every arm auto hand serves (AutoHand.ARM_TOOLS), built once at load.
 AL.PACKAGE_TOOLS = {}

@@ -753,7 +753,7 @@ scenario("both arm ids are candidates, other ids are not", function()
     local function item(id) return { ID = 1, Prefab = { Identifier = id } } end
     check("utilityarmprosthetic", UAP.is_arm(item("utilityarmprosthetic")))
     check("utilityarmprosthetic_damaged", UAP.is_arm(item("utilityarmprosthetic_damaged")))
-    for _, id in ipairs({ "utilityarm_wrench", "utilityarm_plasmacutter", "armbladeprosthetic",
+    for _, id in ipairs({ "utilityarm_wrench", "utilityarm_plasmacutter", "armbladeprosthetic_crude",
         "utilityarmprosthetic2", "xutilityarmprosthetic", "" }) do
         check("not an arm: " .. id, not UAP.is_arm(item(id)))
     end
@@ -2052,9 +2052,10 @@ scenario("two arms: a crate stows both tools and both come back", function()
     eq("right screwdriver back", in_hand(wearer, "Right"), ORIGINALS[1])
 end)
 
--- An arm blade (a swappable prosthetic without ForceMode, DLC Prosthetics.xml:279) worn with its blade out.
+-- A crude arm blade (a swappable prosthetic without ForceMode, DLC Prosthetics.xml:279 and its crude variant; the
+-- arm blade itself is one of the package's arms, Items/descendantarms.xml) worn with its blade out.
 local function wear_blade(character, side)
-    local blade_arm = new_arm("armbladeprosthetic", { "armblade" }, { capacity = 1 })
+    local blade_arm = new_arm("armbladeprosthetic_crude", { "armblade" }, { capacity = 1 })
     blade_arm.OwnInventory.slots[1].stuck = true
     wear(character, blade_arm, side)
     hold(character, blade_arm, 1, side)
@@ -2351,7 +2352,7 @@ scenario("a throwing patch registration turns auto hand off and the upgrade stil
     tick(1.0)
     eq("upgraded", slot_ids(arm), table.concat({ ORIGINALS[1], "-", ORIGINALS[3], CUTTER, CROWBAR, FLASH }, ","))
     eq("wrench handed back", in_hand(wearer, "Left"), ORIGINALS[2])
-    check("loaded", printed("[ProstheticsPlus] loaded (v1.0.0)"))
+    check("loaded", printed("[ProstheticsPlus] loaded (v1.0.3)"))
 end)
 
 scenario("a throwing engine call inside the patch turns auto hand off once", function()
@@ -3111,13 +3112,14 @@ scenario("patch A: an item another mod's retry already put in the picker's inven
     eq("the arm is untouched", slot_ids(arm), "-,diverarm_knife,diverarm_sonar," .. FLASH .. "," .. LAUNCHER)
 end)
 
-scenario("auto hand serves exactly the package's six arms, each with its tools in mode order", function()
+scenario("auto hand serves exactly the package's eleven arms, each with its tools in mode order", function()
     load_mod()
     local ids = {}
     for id in pairs(ProstheticsPlus.AutoHand.ARM_TOOLS) do ids[#ids + 1] = id end
     table.sort(ids)
     eq("the arms", table.concat(ids, ","),
-        "diverarmprosthetic,medicarmprosthetic,medicarmprosthetic_advanced,securityarmprosthetic,"
+        "armbladeprosthetic,diverarmprosthetic,flamerarmprosthetic,kinetichammerprosthetic,medicarmprosthetic,"
+        .. "medicarmprosthetic_advanced,prosthetic_propulsionarm,prosthetichmgarm,securityarmprosthetic,"
         .. "utilityarmprosthetic,utilityarmprosthetic_damaged")
     eq("the Diver's Arm's tools", table.concat(ProstheticsPlus.AutoHand.ARM_TOOLS.diverarmprosthetic, ","), DIVER_SLOTS)
     eq("the utility arm's tools", table.concat(ProstheticsPlus.AutoHand.ARM_TOOLS.utilityarmprosthetic, ","), SIX_IN_ORDER)
@@ -3135,6 +3137,11 @@ local UPGRADES = {
     { id = "medicarmprosthetic_advanced", tools = MEDIC_TOOLS.medicarmprosthetic_advanced, base = 3 },
     { id = DIVER_ID, tools = DIVER_TOOLS, base = 3 },
     { id = "securityarmprosthetic", tools = { "securityarm_stunbaton", FLASH }, base = 1 },
+    { id = "flamerarmprosthetic", tools = { "flamerarm_flamer", FLASH }, base = 1 },
+    { id = "prosthetichmgarm", tools = { "prosthetichmgarm_hmg", FLASH }, base = 1 },
+    { id = "kinetichammerprosthetic", tools = { "kinetichammer", FLASH }, base = 1 },
+    { id = "armbladeprosthetic", tools = { "armblade_blade", FLASH }, base = 1 },
+    { id = "prosthetic_propulsionarm", tools = { "prosthetic_propulsionarm_propulsionitem", FLASH }, base = 1 },
 }
 
 local function first(list, n)
@@ -3155,8 +3162,9 @@ scenario("the step's own lists are each arm's tools in mode order, base first", 
     local ids = {}
     for id in pairs(UAP.ARMS) do ids[#ids + 1] = id end
     table.sort(ids)
-    eq("the arms", table.concat(ids, ","), "diverarmprosthetic,medicarmprosthetic,medicarmprosthetic_advanced,"
-        .. "securityarmprosthetic,utilityarmprosthetic,utilityarmprosthetic_damaged")
+    eq("the arms", table.concat(ids, ","), "armbladeprosthetic,diverarmprosthetic,flamerarmprosthetic,"
+        .. "kinetichammerprosthetic,medicarmprosthetic,medicarmprosthetic_advanced,prosthetic_propulsionarm,"
+        .. "prosthetichmgarm,securityarmprosthetic,utilityarmprosthetic,utilityarmprosthetic_damaged")
     for _, case in ipairs(UPGRADES) do
         local kind = UAP.ARMS[case.id]
         eq(case.id .. ": tools", table.concat(kind.tools, ","), table.concat(case.tools, ","))

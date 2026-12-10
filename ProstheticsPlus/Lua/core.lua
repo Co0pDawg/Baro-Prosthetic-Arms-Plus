@@ -7,6 +7,8 @@
 --   Advanced Medic Arm   base bone saw, advanced syringe gun, pouch  added flashlight
 --   Diver's Arm          base harpoon gun, knife, sonar           added flashlight, flare launcher
 --   Security Arm         base stun baton                          added flashlight
+--   the DLC's Flamer, HMG, Kinetic Hammer, Arm Blade and Propulsion arms (Items/descendantarms.xml)
+--                        base the DLC arm's one tool               added flashlight
 -- An arm saved before the mod was enabled holds only the three DLC tools and gets the plasma cutter,
 -- the crowbar and the arm flashlight; a Diver's Arm saved before the flare launcher gets it as mode 5.
 -- Each tool goes to its own slot (tool N in slot N), so the modes an old arm already has keep their
@@ -44,6 +46,11 @@ UAP.ARMS = {
         added = { FLASHLIGHT, "diverarm_flarelauncher" },
     },
     securityarmprosthetic = { base = { "securityarm_stunbaton" }, added = { FLASHLIGHT } },
+    flamerarmprosthetic = { base = { "flamerarm_flamer" }, added = { FLASHLIGHT } },
+    prosthetichmgarm = { base = { "prosthetichmgarm_hmg" }, added = { FLASHLIGHT } },
+    kinetichammerprosthetic = { base = { "kinetichammer" }, added = { FLASHLIGHT } },
+    armbladeprosthetic = { base = { "armblade_blade" }, added = { FLASHLIGHT } },
+    prosthetic_propulsionarm = { base = { "prosthetic_propulsionarm_propulsionitem" }, added = { FLASHLIGHT } },
 }
 -- Built from each entry: tools (base then added, mode order), slot (tool identifier -> its slot, 1-based,
 -- = its mode) and count (the number of tools).

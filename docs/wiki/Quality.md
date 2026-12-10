@@ -14,6 +14,8 @@ Every craftable arm in this mod asks for a skill at level 50:
 | Advanced Medic Arm Prosthetic | Medical Fabricator | Medical 50 |
 | Diver's Arm Prosthetic | Fabricator | Weapons 50 |
 | Security Arm Prosthetic | Fabricator (Descendants) | Weapons 50 |
+| Flamer Arm, HMG Arm, Kinetic Hammer, Armblade ([Descendant Arms](Descendant-Arms.md)) | Fabricator (Descendants) | Weapons 50 (added over DLC recipe) |
+| Propulsion Arm ([Descendant Arms](Descendant-Arms.md)) | Fabricator | Weapons 50 (added over DLC recipe) |
 
 - Anyone can still craft an arm below skill 50 (it takes longer: about 4x slower at skill 49, up to 16x slower at skill 0).
 - Skill above 60 adds a chance for **Good** quality; skill above 80 adds a chance for **Excellent**; at skill 100 both bonus rolls are certain, so every arm comes out at least **Excellent**.
@@ -33,6 +35,9 @@ Without LuaCs, tools keep whatever quality level they already have (Normal on ne
 | Diver's Arm (Harpoon Gun) | Firepower +10% | Harpoon Gun |
 | Diver's Arm (Diving Knife) | Striking power +10% | Diving Knife |
 | Security Arm (Stun Baton) | Striking power +25% | Stun Baton |
+| HMG Arm (HMG) | Firepower +10% (gained: the DLC cleared it) | HMG |
+| Kinetic Hammer | Striking power +10% (gained: the DLC cleared it) | Diving Knife (its parent item) |
+| Armblade | Striking power +10% (gained: the DLC cleared it) | Diving Knife (its parent item) |
 
 ### Tools without quality stats
 
@@ -40,6 +45,7 @@ These built-in tools have no quality stats (matching their vanilla counterparts 
 
 - Medic Arm (Bone Saw), Medic Arm (Syringe Gun), Medic Arm (Advanced Syringe Gun), Medic Arm (Medicine Pouch)
 - Diver's Arm (Sonar), Diver's Arm (Flare Launcher)
+- Flamer Arm (Flamer) (the vanilla Flamer has none), Propulsion Arm (Propulsor) (the DLC original has none)
 - Arm Flashlight
 - Utility Arm (Screwdriver), Utility Arm (Wrench) (DLC originals clear quality; in vanilla, repair speed is read from the device being repaired)
 
@@ -76,4 +82,4 @@ pp_armquality <0-3|normal|good|excellent|masterwork> [character name]
 - Arm quality, tool quality hand-down, the Diver's Arm gun slot, the `pp_armquality` console command, and multiplayer syncing have not been tested in game.
 - If the quality script hits an unexpected engine error, it logs `arm quality off` once, closes gun slots, resets coil-rifle guns and flare launchers to plain mode, keeps existing tool quality levels, and keeps the sale and deconstruction protections active.
 
-Source: ProstheticsPlus/Lua/quality.lua, ProstheticsPlus/Lua/battery.lua, ProstheticsPlus/Items/utilityarm.xml, ProstheticsPlus/Items/medicarm.xml, ProstheticsPlus/Items/diverarm.xml, ProstheticsPlus/Items/securityarm.xml
+Source: ProstheticsPlus/Lua/quality.lua, ProstheticsPlus/Lua/battery.lua, ProstheticsPlus/Items/utilityarm.xml, ProstheticsPlus/Items/medicarm.xml, ProstheticsPlus/Items/diverarm.xml, ProstheticsPlus/Items/securityarm.xml, ProstheticsPlus/Items/descendantarms.xml

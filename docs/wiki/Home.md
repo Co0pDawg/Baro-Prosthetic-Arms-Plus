@@ -8,9 +8,10 @@ Download it from the [Steam Workshop](https://steamcommunity.com/sharedfiles/fil
 
 - Expands the DLC **Utility Arm Prosthetic** (and **Worn Utility Arm Prosthetic**) with a plasma cutter, a crowbar, and a flashlight.
 - Adds four new multi-mode arms: **Medic Arm Prosthetic**, **Advanced Medic Arm Prosthetic**, **Diver's Arm Prosthetic**, and **Security Arm Prosthetic**.
+- Gives five DLC weapon arms (**Flamer Arm**, **HMG Arm**, **Kinetic Hammer**, **Armblade**, and **Propulsion Arm**) a flashlight mode, and gives the Flamer, HMG, and Kinetic Hammer arms a bare hand.
 - Adds two eye prosthetics (**Ocular Thermal Illuminators**, **Ocular Medical Scanners**), three chest implants (**Subdermal Body Armor**, **Subdermal Descendant Armor**, **Integrated Safety Harness**), and one leg (**Cybernetic Descendant Scooter Leg**).
 - Gives every arm in the mod a built-in flashlight mode and quality levels. With LuaCs, every arm also gets tool lights, one shared battery, a tool wheel, an automatic hand, and arm-in-front drawing.
-- With LuaCs, single arms get their own features: the Security Arm's weapon mount, the Diver's Arm's gun slot and flare launcher, the medic arms' bone saw surgery, and upgrades for Utility Arms already in a save.
+- With LuaCs, single arms get their own features: the Security Arm's weapon mount, the Diver's Arm's gun slot and flare launcher, the medic arms' bone saw surgery, and upgrades for arms already in a save.
 
 ## Changes from Utility Arm Plus and Medic Arm
 
@@ -30,6 +31,7 @@ Prosthetics Plus is the continuation of two earlier mods by the same author, Uti
 - [Medic Arm](Medic-Arm.md) — Medic Arm and Advanced Medic Arm, loading the syringe gun and medicine pouch, and bone saw surgery.
 - [Diver's Arm](Divers-Arm.md) — Rebuilt Harpoon Gun Arm with working hand, gun slot and coil-rifle mode, diving knife, wrist sonar, and flare launcher.
 - [Security Arm](Security-Arm.md) — Stun baton, flashlight, and one-handed weapon mount.
+- [Descendant Arms](Descendant-Arms.md) — The DLC Flamer, HMG, Kinetic Hammer, Armblade, and Propulsion arms with a flashlight mode, and a bare hand on the first three.
 
 ### Other prosthetics and implants
 
@@ -48,4 +50,4 @@ Prosthetics Plus is the continuation of two earlier mods by the same author, Uti
 - [Install and Multiplayer](Install-and-Multiplayer.md) — Installing, LuaCs vs no-LuaCs features, console commands, compatibility, multiplayer, and safe removal.
 - [Balance](Balance.md) — All mod items compared side by side against their vanilla and Home & Harbor DLC counterparts.
 
-Source: ProstheticsPlus/filelist.xml, ProstheticsPlus/Texts/English.xml, README.md
+Source: ProstheticsPlus/filelist.xml, ProstheticsPlus/Items/descendantarms.xml, ProstheticsPlus/Texts/English.xml, README.md

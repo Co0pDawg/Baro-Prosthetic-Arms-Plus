@@ -28,6 +28,7 @@ FILES = (
     "medicarm.xml",
     "diverarm.xml",
     "securityarm.xml",
+    "descendantarms.xml",
     "armlight.xml",
 )
 
@@ -121,7 +122,8 @@ class ArmTest(unittest.TestCase):
             arm = element(arm_id)
             assert list(arm_light.check_no_arm_light(arm, arm_id)) == [], arm_id
             after = arm_light.AFTER_FLASHLIGHT.get(arm_id, ())
-            assert list(arm_light.check_last_tool(arm, arm_id, after)) == [], arm_id
+            mode0 = arm_light.MODE0_SPRITES.get(arm_id, ())
+            assert list(arm_light.check_last_tool(arm, arm_id, after, mode0)) == [], arm_id
 
     def test_only_the_diver_arm_has_a_tool_after_the_flashlight(self) -> None:
         """The flare launcher follows the flashlight; nothing else, and not before it."""
@@ -271,6 +273,8 @@ class BeamTest(unittest.TestCase):
             "medicarm_advancedsyringegun",
             "diverarm_harpoongun",
             "diverarm_flarelauncher",
+            "flamerarm_flamer",
+            "prosthetichmgarm_hmg",
         )
         assert arm_light.GLOW_TOOLS == (
             "utilityarm_crowbar",
@@ -279,6 +283,9 @@ class BeamTest(unittest.TestCase):
             "diverarm_knife",
             "diverarm_sonar",
             "securityarm_stunbaton",
+            "kinetichammer",
+            "armblade_blade",
+            "prosthetic_propulsionarm_propulsionitem",
         )
 
     def test_a_beam_tool_given_the_glow_fails(self) -> None:

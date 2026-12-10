@@ -3,7 +3,8 @@
 The light of every arm of the package (Items/armlight.xml, Lua/armlight.lua):
 
 * no arm (the utility arm override and the DLC's damaged variant merged onto it, both
-  medic arms, the Diver's Arm, the Security Arm) has a LightComponent or a
+  medic arms, the Diver's Arm, the Security Arm, the five DLC weapon arm overrides of
+  ``checks/descendant_arms.py``) has a LightComponent or a
   CustomInterface of its own: the old forearm light and its always-visible tick box
   are gone;
 * each arm's flashlight is ``armflashlight``, its last tool but for the tools added
@@ -12,7 +13,10 @@ The light of every arm of the package (Items/armlight.xml, Lua/armlight.lua):
   ends with it and those tools and holds it once, the capacity equals the id count,
   and each Wearable has exactly one sprite for the flashlight's mode, a copy of its
   mode 0 hand sprite (the hand shows and holds the flashlight) apart from the
-  sprite's name and mode;
+  sprite's name and mode; on the arms of ``MODE0_SPRITES`` (the DLC arm blade, two mode
+  0 sprites on each side, and the DLC propulsion arm, none) as many as that
+  Wearable's mode 0 sprites, each a copy of the one at the same position, and on a
+  Wearable with none no sprite with a mode at all;
 * ``armflashlight``, merged onto the installed vanilla ``flashlight``, is a variant of
   it, hidden in menus, with exactly one Holdable whose slots are exactly
   ``RightHand,LeftHand`` and that keeps the flashlight's two LightComponents and its
@@ -99,6 +103,11 @@ ARM_IDS = (
     "medicarmprosthetic_advanced",
     "diverarmprosthetic",
     "securityarmprosthetic",
+    "flamerarmprosthetic",
+    "prosthetichmgarm",
+    "kinetichammerprosthetic",
+    "armbladeprosthetic",
+    "prosthetic_propulsionarm",
 )
 UTILITY_ARM_ID = "utilityarmprosthetic"
 DAMAGED_ARM_ID = "utilityarmprosthetic_damaged"
@@ -110,10 +119,22 @@ BEAM_TOOLS = (
     "medicarm_advancedsyringegun",
     "diverarm_harpoongun",
     "diverarm_flarelauncher",
+    "flamerarm_flamer",
+    "prosthetichmgarm_hmg",
 )
 # The tools that come after the flashlight, by arm: added later, after it, so an arm
 # saved before them keeps its mode numbers (Lua/core.lua's upgrade step adds them).
 AFTER_FLASHLIGHT = {"diverarmprosthetic": ("diverarm_flarelauncher",)}
+# The arms whose Wearables do not have one mode 0 sprite each: the number of mode 0
+# sprites of each Wearable, in order, which the flashlight mode copies one for one. The
+# DLC arm blade draws the retracted blade and the hand in mode 0 on both sides (the left
+# hand moved from the DLC's mode 1, checks/descendant_arms.py); the DLC propulsion arm's
+# sprites have no mode at all (it looks the same in every mode, the flashlight's too).
+# Every other arm: one each.
+MODE0_SPRITES = {
+    "armbladeprosthetic": (2, 2),
+    "prosthetic_propulsionarm": (0, 0),
+}
 # The tools that carry the glow: they swing or hang, so a beam on them points wherever
 # the tool does (run in game: it flailed with each swing and pointed down while the
 # tool hung).
@@ -124,6 +145,9 @@ GLOW_TOOLS = (
     "diverarm_knife",
     "diverarm_sonar",
     "securityarm_stunbaton",
+    "kinetichammer",
+    "armblade_blade",
+    "prosthetic_propulsionarm_propulsionitem",
 )
 # The no-light list: the DLC's bodiless screwdriver and wrench.
 NO_BEAM_TOOLS = ("utilityarm_screwdriver", "utilityarm_wrench")
@@ -196,7 +220,10 @@ def check_no_arm_light(arm: ET.Element, label: str) -> Iterator[str]:
 
 
 def check_last_tool(
-    arm: ET.Element, label: str, after: Sequence[str] = ()
+    arm: ET.Element,
+    label: str,
+    after: Sequence[str] = (),
+    mode0: Sequence[int] = (),
 ) -> Iterator[str]:
     """Yield the problems of the arm's flashlight, its last tool but for ``after``.
 
@@ -205,6 +232,10 @@ def check_last_tool(
         label: How to name the arm in messages.
         after: The tools that follow the flashlight, in mode order
             (``AFTER_FLASHLIGHT``).
+        mode0: The number of mode 0 sprites of each Wearable, in order
+            (``MODE0_SPRITES``); empty for one each. The flashlight mode has the same
+            number, each a copy of the mode 0 sprite at the same position; with none, the
+            Wearable has no sprite with a mode at all.
     """
     containers = children(arm, "ItemContainer")
     if len(containers) != 1:
@@ -221,31 +252,46 @@ def check_last_tool(
     if capacity != str(len(ids)):
         yield f"{label}: capacity {capacity} but {len(ids)} spawnwithid ids"
     last = len(ids) - len(after)
-    for position, wearable in enumerate(children(arm, "Wearable")):
+    wearables = children(arm, "Wearable")
+    if mode0 and len(mode0) != len(wearables):
+        yield f"{label}: {len(wearables)} Wearables, want {len(mode0)}"
+        return
+    for position, wearable in enumerate(wearables):
         sprites = children(wearable, "Sprite")
+        want_count = mode0[position] if mode0 else 1
         found = [s for s in sprites if sprite_mode(s) == last]
         hands = [s for s in sprites if sprite_mode(s) == 0]
-        if len(found) != 1 or len(hands) != 1:
+        if len(found) != want_count or len(hands) != want_count:
             yield (
                 f"{label}: Wearable[{position}] has {len(found)} sprite(s) for mode "
-                f"{last} (the flashlight) and {len(hands)} for mode 0, want 1 each"
+                f"{last} (the flashlight) and {len(hands)} for mode 0, want "
+                f"{want_count} each"
             )
             continue
-        if parse_ints(attr(found[0], "sourcerect"), 4) == HIDE_RECT:
-            yield (
-                f"{label}: Wearable[{position}] mode {last} sprite hides the hand; it "
-                "shows the hand holding the flashlight"
-            )
-        want = copy.deepcopy(hands[0])
-        set_attr(want, "name", attr(found[0], "name") or "")
-        for conditional in children(want, "Conditional"):
-            set_attr(conditional, "mode", str(last))
-        difference = diff_elements(found[0], want)
-        if difference is not None:
-            yield (
-                f"{label}: Wearable[{position}] mode {last} sprite is not a copy of "
-                f"its mode 0 hand sprite: {difference}"
-            )
+        if want_count == 0:
+            moded = [s for s in sprites if sprite_mode(s) is not None]
+            if moded:
+                yield (
+                    f"{label}: Wearable[{position}] has {len(moded)} sprite(s) with a mode; "
+                    "this arm looks the same in every mode, the flashlight's too"
+                )
+            continue
+        for found_sprite, hand in zip(found, hands):
+            if parse_ints(attr(found_sprite, "sourcerect"), 4) == HIDE_RECT:
+                yield (
+                    f"{label}: Wearable[{position}] mode {last} sprite hides the hand; it "
+                    "shows the hand holding the flashlight"
+                )
+            want = copy.deepcopy(hand)
+            set_attr(want, "name", attr(found_sprite, "name") or "")
+            for conditional in children(want, "Conditional"):
+                set_attr(conditional, "mode", str(last))
+            difference = diff_elements(found_sprite, want)
+            if difference is not None:
+                yield (
+                    f"{label}: Wearable[{position}] mode {last} sprite is not a copy of "
+                    f"its mode 0 hand sprite: {difference}"
+                )
 
 
 def check_flashlight(
@@ -460,7 +506,9 @@ def check_part(
         source, arm, _ = defined[arm_id]
         label = f"{source}: {arm_id}"
         yield from check_no_arm_light(arm, label)
-        yield from check_last_tool(arm, label, AFTER_FLASHLIGHT.get(arm_id, ()))
+        yield from check_last_tool(
+            arm, label, AFTER_FLASHLIGHT.get(arm_id, ()), MODE0_SPRITES.get(arm_id, ())
+        )
         if arm_id == UTILITY_ARM_ID and DAMAGED_ARM_ID in index.items:
             try:
                 damaged = merge_variant(arm, index.items[DAMAGED_ARM_ID])

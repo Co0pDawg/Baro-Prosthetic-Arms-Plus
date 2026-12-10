@@ -5,7 +5,7 @@ All three require Lua For Barotrauma (LuaCs).
 
 ## Tool Wheel
 
-The Tool Wheel lets you pick any mode directly on any multi-mode prosthetic arm that does not lock its mode (all five arms in this mod, the DLC Armblade, and compatible modded arms).
+The Tool Wheel lets you pick any mode directly on any multi-mode prosthetic arm that does not lock its mode (every arm in this mod, including the five [Descendant Arms](Descendant-Arms.md): Flamer Arm, HMG Arm, Kinetic Hammer, Armblade, and Propulsion Arm; and compatible modded arms).
 It runs on your own game only; multiplayer servers do not need LuaCs for mode switching.
 
 ### Controls
@@ -40,7 +40,7 @@ If another mod ships its own copy of the shared tool wheel script, only the newe
 
 When a tool from a Prosthetics Plus arm is out and you try to pick up something that needs that hand, Automatic Hand stows the tool, lets you take the item, and restores the tool once that hand is free again.
 
-- **Covered arms:** Utility Arm Prosthetic, Worn Utility Arm Prosthetic, Medic Arm Prosthetic, Advanced Medic Arm Prosthetic, Diver's Arm Prosthetic, and Security Arm Prosthetic (including a mounted weapon). It does not stow the DLC Armblade or other mods' arms.
+- **Covered arms:** Utility Arm Prosthetic, Worn Utility Arm Prosthetic, Medic Arm Prosthetic, Advanced Medic Arm Prosthetic, Diver's Arm Prosthetic, Security Arm Prosthetic (including a mounted weapon), and the five [Descendant Arms](Descendant-Arms.md) (Flamer Arm, HMG Arm, Kinetic Hammer, Armblade, and Propulsion Arm). It does not stow the crude DLC arms or other mods' arms.
 - **How it restores:** Checks every 0.25 seconds (up to 3 tries) once the hand is free and re-equips the tool you had out.
 - **When it stays out of the way:**
   - Never acts for bots or for Handcuffs.
@@ -73,7 +73,7 @@ With **Arm in Front** (client-only LuaCs; server needs nothing):
 ## Known limits and testing status
 
 - **Tool Wheel:** Version 1 was run once in single player on a Medic Arm. The updated visual layout, Shift + mode key, the Light slice on the current tool lights, and multiplayer mode requests have not been tested in game. If multiplayer mode requests fail with a red console error about the arm's network event, disable LuaCs to restore vanilla mode cycling.
-- **Automatic Hand:** Floor pickups were played through on the Utility Arm in single player. Taking items from containers, medic/diver/security arms, and multiplayer have not been tested in game.
+- **Automatic Hand:** Floor pickups were played through on the Utility Arm in single player. Taking items from containers, medic/diver/security arms, the five Descendant Arms, and multiplayer have not been tested in game.
 - **Arm in Front:** The first build (swapping while facing left) was run once in single player on 2026-12-07. This flipped version (swapping while facing right) and held-item depth have not been tested in game. Known visual limits read from game code:
   - Back-worn items inheriting LeftArm depth (such as Grenade Launcher, HMG, and some talent items) draw in front of the body while facing right.
   - Diving suit sleeves follow their arms, but elbow overlap can look different facing right.

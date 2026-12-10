@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<contentpackage name="Prosthetics Plus" corepackage="false" modversion="1.0.0" steamworkshopid="3853019943" gameversion="1.15.34.1" altnames="Prosthetic Arms Plus,Utility Arm Plus,Medic Arm">
+<contentpackage name="Prosthetics Plus" corepackage="false" modversion="1.0.3" steamworkshopid="3853019943" gameversion="1.15.38.1" altnames="Prosthetic Arms Plus,Utility Arm Plus,Medic Arm">
   <Item file="%ModDir%/Items/utilityarm.xml" />
   <Item file="%ModDir%/Items/medicarm.xml" />
   <Item file="%ModDir%/Items/diverarm.xml" />
   <Item file="%ModDir%/Items/securityarm.xml" />
+  <Item file="%ModDir%/Items/descendantarms.xml" />
   <Item file="%ModDir%/Items/armlight.xml" />
   <Item file="%ModDir%/Items/eyes.xml" />
   <Item file="%ModDir%/Items/legs.xml" />

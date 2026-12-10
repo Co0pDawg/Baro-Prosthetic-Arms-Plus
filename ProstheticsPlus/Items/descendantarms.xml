@@ -1,0 +1,581 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Items>
+  <!--
+    The Home & Harbor DLC's weapon arms, overridden as Items/utilityarm.xml overrides the Utility Arm: each <Override>
+    is a copy of the installed DLC item (DLC Content/Items/Prosthetics/Prosthetics.xml, DLC 1.29.3.1) with the
+    changes listed here only. DLC file paths use %ModDir:Home &amp; Harbor Expansion% (inside this mod %ModDir% would
+    mean this mod). tests/check_xml.py (checks/descendant_arms.py) builds each override again from the installed DLC
+    item and these changes and fails on any other difference, so a DLC update shows up.
+
+    Every arm:
+      * The arm flashlight (armflashlight, Items/armlight.xml) is the last tool: the ItemContainer holds 2 and its
+        spawnwithid is the DLC tool, then armflashlight (modes: 0 bare hand, 1 the DLC tool, 2 the flashlight). The
+        DLC tool keeps mode 1, so a saved arm keeps its mode; with LuaCs the upgrade step (Lua/core.lua) gives a saved
+        one-tool arm its flashlight in slot 2 (SpawnWithIdOnce never spawns it into a saved arm). A container's
+        capacity is not saved (ItemContainer.cs:65, IsPropertySaveable.No), so a saved arm loads with 2 slots.
+      * A Quality component with no stats after Deconstruct, and a first RequiredSkill weapons 50 in Fabricate (the
+        DLC recipes have none): the fabricator gives a level only to an item with a Quality child and only from the
+        recipe's RequiredSkills and the maker's talents (Fabricator.cs:660-735). With LuaCs, Lua/quality.lua gives the
+        arm's level to its tools. Price, store, ingredients, deconstruct output and loot are the DLC's.
+
+    Flamer Arm, HMG Arm, Kinetic Hammer Arm (DLC :466-505, :533-564, :667-698): locked in weapon mode by the DLC
+    (<SwappableProsthetic ForceMode="1"/>), with no hand. Here a plain SwappableProsthetic with the arm blade's switch
+    sound (DLC :279-281), so mode 0 is a bare hand, as the Diver's Arm (Items/diverarm.xml) is built from the locked
+    harpoon arm. The look is the Diver's Arm's: the forearm cut at the wrist (sourcerect 321,99,21,54 for the DLC's
+    321,99,21,73, origin 0.48,0.54 for 0.48,0.4: the same top position on the limb; the full sprite's rounded end
+    covers the hand), each side keeping its DLC scale (the flamer's right forearm is 1, the rest 1.1). Modes 0 and 2
+    draw the arm blade's bare hand ("Armblade Hand Extended", DLC :257, :270) on the hand limb; mode 1 keeps the DLC's
+    1x1 sprite that hides the hand (the weapon draws itself). On the HMG and hammer arms that 1x1 sprite had no
+    Conditional (always on); here it has mode 1. The HMG arm gets the multimodeprosthetic tag the other DLC arms have
+    (the game's on-equip hint for switching modes, HintManager.cs:461-464; tests/test_tool_lists.py finds arms by it).
+
+    Arm Blade, Propulsion Arm (DLC :233-282, :1067-1099): already a bare hand in mode 0; modes 0 and 1 are drawn as the
+    DLC draws them, but for one Conditional: the DLC's left Wearable shows "Armblade Hand Extended" in mode 1 (:257),
+    so its bare hand (mode 0) has no hand sprite while the right side shows it in mode 0 (:270); here the left one is
+    mode 0, as on the right, so both sides draw the hand in mode 0 and hide it in mode 1. The flashlight mode (2) is
+    drawn as each arm's own mode 0: on the arm blade a copy of each mode 0 sprite with mode 2 (on each side the
+    retracted blade and the hand); the propulsion arm's sprites have no mode Conditional, so they show in every mode
+    and nothing is added.
+  -->
+  <Override>
+    <Item identifier="flamerarmprosthetic" category="Weapon" tags="smallitem,prosthetic,multimodeprosthetic,weapon" scale="0.55" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_heavy">
+      <PreferredContainer primary="medcab" secondary="medcab"/>
+      <PreferredContainer secondary="descendantmedcabinet" amount="1" spawnprobability="0.2"/>
+      <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="6,2"/>
+      <Sprite name="Flamer" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="287,208,145,58" origin="0.5,0.5" depth="0.6"/>
+      <Body width="140" height="45" density="15"/>
+      <Price baseprice="1200" requiredfaction="descendants">
+        <Price storeidentifier="merchantarmorydescendants" minavailable="2">
+          <Reputation faction="descendants" min="40"/>
+        </Price>
+      </Price>
+      <Fabricate suitablefabricators="descendantfabricator" requiredtime="20" requiresrecipe="true">
+        <RequiredSkill identifier="weapons" level="50"/>
+        <RequiredItem identifier="titaniumaluminiumalloy" amount="4" />
+        <RequiredItem identifier="physicorium" amount="2" />
+        <RequiredItem identifier="rubber" amount="2" />
+      </Fabricate>
+      <Deconstruct time="15">
+        <Item identifier="titaniumaluminiumalloy" amount="3" />
+        <Item identifier="physicorium" />
+        <Item identifier="rubber" />
+      </Deconstruct>
+      <Quality/>
+      <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
+        <Sprite name="Flamer Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54"/>
+        <!-- Prosthetics Plus: mode 0, the arm blade's bare hand -->
+        <Sprite name="Flamer Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+          <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <!-- just hides the limb, the actual sprite is on holdable flamerarm_flamer (Prosthetics Plus: the DLC comment named utilityarm_weldingtool) -->
+        <Sprite name="Flamer Arm Flamer" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.62,0.42" depthlimb="LeftForearm">
+          <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <!-- Prosthetics Plus: mode 2 shows the hand (a copy of mode 0); the held armflashlight draws itself in it -->
+        <Sprite name="Flamer Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+          <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+      </Wearable>
+      <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
+        <Sprite name="Flamer Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54"/>
+        <Sprite name="Flamer Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+          <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <!-- just hides the limb, the actual sprite is on holdable flamerarm_flamer (Prosthetics Plus: the DLC comment named utilityarm_weldingtool) -->
+        <Sprite name="Flamer Arm Flamer" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.62,0.42" depthlimb="RightForearm">
+          <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <Sprite name="Flamer Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+          <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+      </Wearable>
+      <ItemContainer capacity="2" maxstacksize="1" locked="true" drawinventory="false" showcontainedstateindicator="false" removecontaineditemsondeconstruct="true" spawnwithid="flamerarm_flamer,armflashlight" spawnwithidonce="true" allowdraganddrop="false" allowswappingcontaineditems="false"/>
+      <SwappableProsthetic>
+        <SwapSound file="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/OTHER_prostheticBladeSwitch.ogg" range="500"/>
+      </SwappableProsthetic>
+    </Item>
+  </Override>
+
+  <Override>
+    <Item name="" identifier="prosthetichmgarm" scale="0.55" category="Weapon" tags="smallitem,prosthetic,multimodeprosthetic,weapon" description="" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_heavy">
+      <PreferredContainer primary="medcab" secondary="medcab"/>
+      <PreferredContainer secondary="descendantmedcabinet" amount="1" spawnprobability="0.2"/>
+      <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="7,1" />
+      <Sprite name="Prosthetic HMG" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="61,390,230,55" origin="0.5,0.5" depth="0.6"/>
+      <Body width="225" height="45" density="15" />
+      <Price baseprice="1500" requiredfaction="descendants" minleveldifficulty="50">
+        <Price storeidentifier="merchantarmorydescendants" minavailable="1" maxavailable="2">
+          <Reputation faction="descendants" min="60"/>
+        </Price>
+      </Price>
+      <Fabricate suitablefabricators="descendantfabricator" requiredtime="20" requiresrecipe="true">
+        <RequiredSkill identifier="weapons" level="50"/>
+        <RequiredItem identifier="titaniumaluminiumalloy" amount="5" />
+        <RequiredItem identifier="physicorium" amount="3" />
+      </Fabricate>
+      <Deconstruct time="15">
+        <Item identifier="titaniumaluminiumalloy" amount="3" />
+        <Item identifier="physicorium" amount="2" />
+      </Deconstruct>
+      <Quality/>
+      <Wearable limbtype="RightForearm" prostheticsLimbTypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
+        <sprite name="Prosthetic HMG Wearable Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54" />
+        <!-- Prosthetics Plus: mode 0, the arm blade's bare hand -->
+        <sprite name="Prosthetic HMG Wearable Bare Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+          <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+        </sprite>
+        <!-- Prosthetics Plus: the DLC's hand sprite, shown in mode 1 only (it hides the hand; the HMG draws itself) -->
+        <sprite name="Prosthetic HMG Wearable Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="RightHand" hidelimb="true" hideotherwearables="true">
+          <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+        </sprite>
+        <!-- Prosthetics Plus: mode 2 shows the hand (a copy of mode 0); the held armflashlight draws itself in it -->
+        <sprite name="Prosthetic HMG Wearable Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+          <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+        </sprite>
+        <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+      </Wearable>
+      <Wearable limbtype="LeftForearm" prostheticsLimbTypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
+        <sprite name="Prosthetic HMG Wearable Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54" />
+        <sprite name="Prosthetic HMG Wearable Bare Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+          <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+        </sprite>
+        <sprite name="Prosthetic HMG Wearable Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="LeftHand" hidelimb="true" hideotherwearables="true">
+          <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+        </sprite>
+        <sprite name="Prosthetic HMG Wearable Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+          <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+        </sprite>
+        <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+      </Wearable>
+      <ItemContainer capacity="2" maxstacksize="1" locked="true" drawinventory="false" showcontainedstateindicator="false" removecontaineditemsondeconstruct="true" spawnwithid="prosthetichmgarm_hmg,armflashlight" spawnwithidonce="true" allowdraganddrop="false" allowswappingcontaineditems="false"/>
+      <SwappableProsthetic>
+        <SwapSound file="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/OTHER_prostheticBladeSwitch.ogg" range="500"/>
+      </SwappableProsthetic>
+    </Item>
+  </Override>
+
+  <Override>
+    <Item identifier="kinetichammerprosthetic" category="Weapon" tags="smallitem,prosthetic,multimodeprosthetic,weapon" scale="0.55" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_heavy">
+      <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="0,3"/>
+      <PreferredContainer secondary="descendantmedcabinet" amount="1" spawnprobability="0.1"/>
+      <Sprite name="Kinetic Hammer" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="320,320,100,64" origin="0.5,0.5" depth="0.6"/>
+      <Body width="96" height="36" density="15"/>
+      <PreferredContainer primary="medcab" secondary="medcab"/>
+      <Price baseprice="1200" requiredfaction="descendants">
+        <Price storeidentifier="merchantarmorydescendants" minavailable="2">
+          <Reputation faction="descendants" min="40"/>
+        </Price>
+      </Price>
+      <Fabricate suitablefabricators="descendantfabricator" requiredtime="20" requiresrecipe="true">
+        <RequiredSkill identifier="weapons" level="50"/>
+        <RequiredItem identifier="titaniumaluminiumalloy" amount="4" />
+        <RequiredItem identifier="physicorium" amount="2" />
+      </Fabricate>
+      <Deconstruct time="15">
+        <Item identifier="titaniumaluminiumalloy" amount="3" />
+        <Item identifier="physicorium" />
+      </Deconstruct>
+      <Quality/>
+      <Wearable limbtype="RightForearm" prostheticsLimbTypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
+        <sprite name="Kinetic HammerWearable Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54" />
+        <!-- Prosthetics Plus: mode 0, the arm blade's bare hand -->
+        <sprite name="Kinetic HammerWearable Bare Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+          <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+        </sprite>
+        <!-- Prosthetics Plus: the DLC's hand sprite, shown in mode 1 only (it hides the hand; the hammer draws itself) -->
+        <sprite name="Kinetic HammerWearable Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="RightHand" hidelimb="true" hideotherwearables="true">
+          <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+        </sprite>
+        <!-- Prosthetics Plus: mode 2 shows the hand (a copy of mode 0); the held armflashlight draws itself in it -->
+        <sprite name="Kinetic HammerWearable Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+          <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+        </sprite>
+        <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+      </Wearable>
+      <Wearable limbtype="LeftForearm" prostheticsLimbTypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
+        <sprite name="Kinetic HammerWearable Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54" />
+        <sprite name="Kinetic HammerWearable Bare Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+          <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+        </sprite>
+        <sprite name="Kinetic HammerWearable Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="LeftHand" hidelimb="true" hideotherwearables="true">
+          <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+        </sprite>
+        <sprite name="Kinetic HammerWearable Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+          <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+        </sprite>
+        <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+      </Wearable>
+      <ItemContainer capacity="2" maxstacksize="1" locked="true" drawinventory="false" showcontainedstateindicator="false" removecontaineditemsondeconstruct="true" spawnwithid="kinetichammer,armflashlight" spawnwithidonce="true" allowdraganddrop="false" allowswappingcontaineditems="false"/>
+      <SwappableProsthetic>
+        <SwapSound file="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/OTHER_prostheticBladeSwitch.ogg" range="500"/>
+      </SwappableProsthetic>
+    </Item>
+  </Override>
+
+  <Override>
+    <Item identifier="armbladeprosthetic" category="Weapon" tags="smallitem,prosthetic,multimodeprosthetic,weapon" scale="0.55" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light">
+      <PreferredContainer primary="medcab" secondary="medcontainer,engcab,outpostcrewcabinet" />
+      <PreferredContainer secondary="descendantmedcabinet" amount="1" spawnprobability="0.2"/>
+      <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="0,2"/>
+      <Sprite texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,22,72" depth="0.6"/>
+      <Body radius="8" height="60" density="15"/>
+      <Price baseprice="800" requiredfaction="descendants">
+        <Price storeidentifier="merchantarmorydescendants" minavailable="2">
+          <Reputation faction="descendants" min="30"/>
+        </Price>
+      </Price>
+      <Fabricate suitablefabricators="descendantfabricator" requiredtime="20" requiresrecipe="true">
+        <RequiredSkill identifier="weapons" level="50"/>
+        <RequiredItem identifier="titaniumaluminiumalloy" amount="3" />
+        <RequiredItem identifier="steel" amount="3" />
+      </Fabricate>
+      <Deconstruct time="15">
+        <Item identifier="titaniumaluminiumalloy" amount="2" />
+        <Item identifier="steel" amount="2"/>
+      </Deconstruct>
+      <Quality/>
+      <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
+        <Sprite name="Armblade Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
+        <Sprite name="Armblade Blade Retracted" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,74,97,19" limb="LeftForearm" inheritlimbdepth="true" relativedepth="0.00001" inheritscale="true" ignorelimbscale="true" scale="1.1" origin="0.2,0.8" rotation="90" canbehiddenbyotherwearables="false">
+          <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <!-- Prosthetics Plus: mode 0, as on the right side (the DLC has mode 1 here, so its left bare hand showed no hand) -->
+        <Sprite name="Armblade Hand Extended" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+          <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <Sprite name="Armblade Hand Retracted" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="LeftHand" hidelimb="true" hideotherwearables="true">
+          <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <!-- Prosthetics Plus: mode 2 (the flashlight) is drawn as this side's mode 0: the retracted blade and the hand -->
+        <Sprite name="Armblade Flashlight Blade Retracted" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,74,97,19" limb="LeftForearm" inheritlimbdepth="true" relativedepth="0.00001" inheritscale="true" ignorelimbscale="true" scale="1.1" origin="0.2,0.8" rotation="90" canbehiddenbyotherwearables="false">
+          <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <Sprite name="Armblade Flashlight Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+          <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+      </Wearable>
+      <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
+        <Sprite name="Armblade Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
+        <Sprite name="Armblade Blade Retracted" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,74,97,19" limb="RightForearm" inheritlimbdepth="true" relativedepth="0.00001" inheritscale="true" ignorelimbscale="true" scale="1.1" origin="0.2,0.8" rotation="90" canbehiddenbyotherwearables="false">
+          <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <Sprite name="Armblade Hand Extended" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+          <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <Sprite name="Armblade Hand Retracted" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="RightHand" hidelimb="true" hideotherwearables="true">
+          <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <!-- Prosthetics Plus: mode 2 (the flashlight) is drawn as this side's mode 0: the retracted blade and the hand -->
+        <Sprite name="Armblade Flashlight Blade Retracted" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,74,97,19" limb="RightForearm" inheritlimbdepth="true" relativedepth="0.00001" inheritscale="true" ignorelimbscale="true" scale="1.1" origin="0.2,0.8" rotation="90" canbehiddenbyotherwearables="false">
+          <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <Sprite name="Armblade Flashlight Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+          <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+        </Sprite>
+        <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+      </Wearable>
+      <ItemContainer capacity="2" maxstacksize="1" locked="true" drawinventory="false" showcontainedstateindicator="false" removecontaineditemsondeconstruct="true" SpawnWithIdOnce="true" spawnwithid="armblade_blade,armflashlight" allowdraganddrop="false" allowswappingcontaineditems="false"/>
+      <SwappableProsthetic>
+        <SwapSound file="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/OTHER_prostheticBladeSwitch.ogg" range="500"/>
+      </SwappableProsthetic>
+    </Item>
+  </Override>
+
+  <Override>
+    <Item identifier="prosthetic_propulsionarm" category="Weapon,Medical" tags="smallitem,prosthetic,multimodeprosthetic,weapon" scale="0.55" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light">
+      <PreferredContainer primary="medcab" secondary="medcontainer,engcab,outpostcrewcabinet" />
+      <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="1,3"/>
+      <Sprite texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="245,0,43,80" depth="0.6"/>
+      <Body radius="8" height="60" density="15"/>
+      <Price baseprice="1200" sold="false" />
+      <Fabricate suitablefabricators="fabricator" requiredtime="20" requiresrecipe="true">
+        <RequiredSkill identifier="weapons" level="50"/>
+        <RequiredItem identifier="physicorium" />
+        <RequiredItem identifier="titaniumaluminiumalloy" amount="4" />
+        <RequiredItem identifier="incendiumfueltank" />
+      </Fabricate>
+      <Deconstruct time="15">
+        <Item identifier="titaniumaluminiumalloy" amount="3" />
+      </Deconstruct>
+      <Quality/>
+      <!-- No mode Conditional on any sprite: the arm looks the same in every mode, the flashlight's (2) too. -->
+      <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
+        <Sprite name="Propulsion Shoulderjet" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="338,0,60,56" limb="Torso" hidelimb="false" inheritlimbdepth="true" relativedepth="0.0001" inheritscale="true" ignorelimbscale="true" scale="1.1" origin="0.85,1.0"/>
+        <Sprite name="Propulsion Upperarm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="245,0,43,80" limb="LeftArm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
+        <Sprite name="Propulsion Propulsor Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="290,0,46,96" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" relativedepth="0.00001" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.4,0.2" canbehiddenbyotherwearables="false" />
+        <Sprite name="Propulsion Hand Extended" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm" relativedepth="0.0001" />
+        <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+      </Wearable>
+      <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
+        <Sprite name="Propulsion Shoulderjet" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="338,0,60,56" limb="Torso" hidelimb="false" inheritlimbdepth="true" relativedepth="0.0001" inheritscale="true" ignorelimbscale="true" scale="1.1" origin="1.0,1.0"/>
+        <Sprite name="Propulsion Upperarm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="245,0,43,80" limb="RightArm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
+        <Sprite name="Propulsion Propulsor Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="290,0,46,96" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" relativedepth="0.00001" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.4,0.2" canbehiddenbyotherwearables="false" />
+        <Sprite name="Propulsion Hand Extended" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm" relativedepth="0.0001" />
+        <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+      </Wearable>
+      <ItemContainer capacity="2" maxstacksize="1" locked="true" drawinventory="false" showcontainedstateindicator="false" removecontaineditemsondeconstruct="true" SpawnWithIdOnce="true" spawnwithid="prosthetic_propulsionarm_propulsionitem,armflashlight" allowdraganddrop="false" allowswappingcontaineditems="false"/>
+      <SwappableProsthetic>
+        <SwapSound file="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/OTHER_prostheticToolSwitch.ogg" range="500"/>
+      </SwappableProsthetic>
+    </Item>
+  </Override>
+
+  <!--
+    The DLC arms' tools, each overridden as the DLC's utilityarm_weldingtool is (Items/utilityarm.xml): a copy of the
+    installed DLC item with only these changes (tests/check_xml.py builds each again from the installed DLC item):
+      * the arm light (Items/armlight.xml) as the last child of the tool's Holdable or MeleeWeapon: the house beam
+        (range 480) on the aimed flamer and HMG, the house glow (range 200) on the swung hammer and blade and on the
+        propulsor; lit with LuaCs from the arm flashlight's battery (Lua/armlight.lua);
+      * <Quality/> no longer in ClearAll where the vanilla parent has quality stats (hmg: FirepowerMultiplier;
+        divingknife, the hammer's and the blade's parent: StrikingPowerMultiplier, 0.1 per level), so with LuaCs the
+        arm's level reaches them (Lua/quality.lua). The vanilla flamer has none, so the flamer's ClearAll is the DLC's;
+        the propulsor is no variant and has none;
+      * the HMG only: the vanilla hmg's flashlight slot is gone. The DLC HMG restates only its ammo Containable, so it
+        kept the hmg's flashlight SubContainer and that slot's SlotIcon (slotindex 1) by the variant merge
+        (IImplementsVariants.cs:72-135); <SlotIcon slotindex="0"/> keeps the ammo SlotIcon, the empty <SlotIcon/> and
+        <SubContainer/> drop the second one and the flashlight slot, as the Diver's Arm gun drops the harpoon gun's
+        (Items/diverarm.xml). The arm has its flashlight mode instead. The ammo slot stays slot 0. No other tool has a
+        flashlight slot (the vanilla flamer and divingknife have none; the propulsor's one slot takes its fuel tank).
+    Names, sprites, attacks, ammo, fuel and phosphorus slots, the Remove effects and every other part are the DLC's.
+  -->
+  <Override>
+    <Item identifier="flamerarm_flamer" variantof="flamer" nameidentifier="flamer" hideinmenus="true">
+      <ClearAll>
+        <PreferredContainer/>
+        <Deconstruct/>
+        <Fabricate/>
+        <Price/>
+        <Quality/>
+        <Upgrade/>
+        <SkillRequirementHint />
+      </ClearAll>
+      <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="6,2"/>
+      <Sprite name="Prosthetic Flamer" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="287,208,145,58" origin="0.5,0.5"/>
+      <Holdable slots="RightHand,LeftHand" handle1="-35,16" handle2="-35,16" holdangle="-45" holdpos="50,-50" aimpos="20,-50">
+        <!-- the arm light's beam (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+          <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+        </LightComponent>
+      </Holdable>
+      <ItemContainer HideItems="true">
+        <Containable items="weldingtoolfuel" />
+      </ItemContainer>
+      <RepairTool fireprobability="0.2" CombatPriority="50" BarrelPos="35,4">
+        <!-- clear skill requirement -->
+        <RequiredSkill />
+      </RepairTool>
+      <ItemComponent>
+        <StatusEffect type="OnNotContained" targettype="This">
+          <Remove />
+        </StatusEffect>
+      </ItemComponent>
+    </Item>
+  </Override>
+
+  <Override>
+    <Item identifier="prosthetichmgarm_hmg" variantof="hmg" nameidentifier="hmg" hideinmenus="true">
+      <ClearAll>
+        <PreferredContainer/>
+        <Deconstruct/>
+        <Fabricate/>
+        <Price/>
+        <Upgrade/>
+        <SkillRequirementHint />
+      </ClearAll>
+      <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="7,1" />
+      <Sprite name="Prosthetic HMG" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="61,390,230,55" origin="0.5,0.5"/>
+      <Holdable slots="RightHand,LeftHand" handle1="-10,13" handle2="-10,13" holdpos="25,-60" aimpos="70,0">
+        <!-- the arm light's beam (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+          <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+        </LightComponent>
+      </Holdable>
+      <RangedWeapon  reload="0.2" spread="2" unskilledspread="6" CombatPriority="60">
+        <StatusEffect target="This" type="OnUse"/>
+        <StatusEffect type="OnUse" target="This">
+          <Explosion force="0.7" />
+        </StatusEffect>
+        <!-- clear the 3 effects that inflict stun on the user based on weapons skill -->
+        <StatusEffect />
+        <StatusEffect />
+        <StatusEffect />
+        <!-- clear skill requirement -->
+        <RequiredSkill />
+      </RangedWeapon>
+      <ItemContainer>
+        <Containable items="hmgammo" />
+        <!-- keep hmg's ammo SlotIcon (index 0), drop its flashlight SlotIcon (index 1) and flashlight SubContainer (IImplementsVariants.cs:72-135) -->
+        <SlotIcon slotindex="0" />
+        <SlotIcon />
+        <SubContainer />
+      </ItemContainer>
+      <ItemComponent>
+        <StatusEffect type="OnUse" target="Character" disabledeltatime="true" comparison="and">
+          <Conditional skillrequirement="true" weapons="lt 70" />
+          <Conditional recoilstabilized="lte 0" />
+          <Affliction identifier="stun" strength="0.3" />
+        </StatusEffect>
+        <StatusEffect type="OnNotContained" targettype="This">
+          <Remove />
+        </StatusEffect>
+      </ItemComponent>
+    </Item>
+  </Override>
+
+  <Override>
+    <Item identifier="kinetichammer" variantof="divingknife" nameidentifier="kinetichammer" hideinmenus="true">
+      <ClearAll>
+        <PreferredContainer/>
+        <Deconstruct/>
+        <Fabricate/>
+        <Price/>
+        <Upgrade/>
+      </ClearAll>
+      <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="0,3"/>
+      <Sprite name="Kinetic Hammer Extended" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="320,320,100,64" origin="0.5,0.5"/>
+      <Body width="100" height="20"/>
+      <MeleeWeapon slots="RightHand,LeftHand" aimpos="40,20" handle1="-20,-5"
+                   EquipRotationDegrees="-90" EquipRotationDuration="0.05"
+                   reload="1.2" range="90" aimangle="45" holdangle="0" msg="ItemMsgPickUpSelect"
+                   CombatPriority="40" preferredcontaineditems="phosphorus">
+        <Attack targetimpulse="20" itemdamage="20" structuredamage="20" severlimbsprobability="0.1" structuresoundtype="StructureBlunt" penetration="0.5">
+          <Affliction identifier="blunttrauma" strength="30" />
+          <Affliction identifier="stun" strength="1.0" />
+
+          <StatusEffect type="OnUse" target="UseTarget">
+            <Conditional entitytype="eq Character" />
+            <sound file="Content/Sounds/Impact/MetalImpactHeavy1.ogg" selectionmode="random" range="500"/>
+            <sound file="Content/Sounds/Impact/MetalImpactHeavy2.ogg" range="500"/>
+            <sound file="Content/Sounds/Impact/MetalImpactHeavy3.ogg" range="500"/>
+            <sound file="Content/Sounds/Impact/MetalImpactHeavy4.ogg" range="500"/>
+          </StatusEffect>
+        </Attack>
+        <StatusEffect type="OnUse" target="Limb" disabledeltatime="true" severlimbsprobability="1.0">
+          <RequiredItem items="phosphorus" type="Contained" msg="ItemMsgPhosphorusRequired" />
+          <Affliction identifier="stun" strength="8.0" penetration="0.8" />
+          <Affliction identifier="blunttrauma" strength="20" penetration="0.8" />
+          <sound file="Content/Items/Weapons/ExplosionSmall1.ogg" selectionmode="random" range="800" />
+          <sound file="Content/Items/Weapons/ExplosionSmall2.ogg" range="800" />
+          <sound file="Content/Items/Weapons/ExplosionSmall3.ogg" range="800" />
+          <Explosion range="80.0" force="30" ignoreuser="true" shockwave="true" smoke="true" flash="true" sparks="false" flames="false" underwaterbubble="false" playtinnitus="false" camerashake="150.0" camerashakerange="300">
+            <Affliction identifier="explosiondamage" strength="50" dividebylimbcount="true" />
+          </Explosion>
+          <!-- Concussion layer: Make the user and anyone nearby feel and hear the blast. Small damage, because tinnitus doesn't work without, and this hammer doesn't seem too safe to use anyway. -->
+          <Explosion range="200.0" showeffects="false" playtinnitus="true">
+            <Affliction identifier="explosiondamage" strength="1" dividebylimbcount="true" />
+          </Explosion>
+          <ParticleEmitter particle="KineticAmmoImpact" copyentityangle="true" anglemin="-45" anglemax="45" particleamount="5" />
+        </StatusEffect>
+        <StatusEffect type="OnUse" target="Contained,UseTarget" Condition="-100" disabledeltatime="true">
+          <RequiredItem items="phosphorus" type="Contained" msg="ItemMsgPhosphorusRequired" />
+          <Conditional entitytype="eq Character" />
+          <Conditional HasStatusTag="!equals outpostsecurity" />
+          <!-- Security doesn't need so much phosphorus if we can prevent their phosphorus from draining (it's magic)-->
+        </StatusEffect>
+        <!-- the arm light's glow (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
+      </MeleeWeapon>
+      <ItemContainer capacity="1" maxstacksize="1" hideitems="true" itempos="30,0" containedstateindicatorstyle="explosive">
+        <SlotIcon slotindex="0" texture="Content/UI/StatusMonitorUI.png" sourcerect="64,384,64,64" origin="0.5,0.5" />
+        <Containable items="phosphorus">
+          <StatusEffect type="OnContaining" target="Contained" interval="5" disabledeltatime="true">
+            <ParticleEmitter particle="mist" copyentityangle="true" anglemin="70" anglemax="110" particleamount="12" scalemin="0.01" scalemax="0.2" velocitymin="60" velocitymax="80" scalemultiplier="1,1" lifetimemultiplier="0.5" colormultiplier="255,255,255,255" />
+          </StatusEffect>
+        </Containable>
+      </ItemContainer>
+      <ItemComponent>
+        <StatusEffect type="OnNotContained" targettype="This">
+          <Remove />
+        </StatusEffect>
+      </ItemComponent>
+    </Item>
+  </Override>
+
+  <Override>
+    <Item identifier="armblade_blade" variantof="divingknife" hideinmenus="true">
+      <ClearAll>
+        <PreferredContainer/>
+        <Deconstruct/>
+        <Fabricate/>
+        <Price/>
+        <Upgrade/>
+      </ClearAll>
+      <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="2,2"/>
+      <Sprite name="Armblade Blade Extended" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,74,97,19" origin="0.1,0.6"/>
+      <Body width="100" height="20"/>
+      <MeleeWeapon slots="RightHand,LeftHand" aimpos="40,20" handle1="5,1"
+                   EquipRotationDegrees="-90" EquipRotationDuration="0.05"
+                   reload="0.8" aimangle="20" holdangle="0" range="80" combatPriority="35" msg="ItemMsgPickUpSelect">
+        <Attack targetimpulse="2" severlimbsprobability="0.4" itemdamage="5" structuredamage="1" structuresoundtype="StructureSlash">
+          <Affliction identifier="lacerations" strength="18"/>
+          <Affliction identifier="bleeding" strength="15"/>
+          <Affliction identifier="stun" strength="0.3"/>
+        </Attack>
+        <!-- the arm light's glow (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
+      </MeleeWeapon>
+      <ItemComponent>
+        <StatusEffect type="OnNotContained" targettype="This" delay="1">
+          <Remove />
+        </StatusEffect>
+      </ItemComponent>
+    </Item>
+  </Override>
+
+  <Override>
+    <Item name="" identifier="prosthetic_propulsionarm_propulsionitem" hideinmenus="true" category="Weapon" Tags="weapon,cuttingequipment" scale="0.1" impactsoundtag="impact_metal_light">
+      <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="2,3"/>
+      <Sprite texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" depth="0.55" sourcerect="290,0,46,96" origin="0.5,0.4" scale="0.5" />
+      <Body radius="1" width="1" />
+      <Holdable slots="RightHand,LeftHand" aimpos="120,0" handle1="0,11" handle2="2,11" holdangle="0" usehandrotationforholdangle="true">
+        <!-- the arm light's glow (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
+      </Holdable>
+      <RepairTool structurefixamount="0" range="120" barrelpos="35,12" targetforce="50" repairmultiple="false" repairthroughwalls="false" maxoverlappingwalldist="0.0" repairthroughholes="true" levelwallfixamount="-20.0" combatpriority="90">
+        <RequiredItems items="incendiumfueltank" type="Contained" msg="ItemMsgIncendiumFuelRequired" />
+        <StatusEffect type="OnUse" targettype="Contained" Condition="-5.0" />
+        <ParticleEmitter particle="propulsionarm" particlespersecond="30" copyentityangle="true" scalemin="0.35" scalemax="0.35" />
+        <ParticleEmitterHitStructure particle="plasmaspark" particlespersecond="100" anglemin="-40" anglemax="40" velocitymin="100" velocitymax="800" />
+        <ParticleEmitterHitStructure particle="plasmasmoke" particlespersecond="3" anglemin="-5" anglemax="5" velocitymin="10" velocitymax="20" />
+        <ParticleEmitterHitStructure particle="shrapnel" particlespersecond="6" anglemin="-25" anglemax="25" velocitymin="500" velocitymax="1000" scalemin="0.2" scalemax="0.5" />
+        <ParticleEmitterHitItem identifiers="door,hatch,ductblock" particle="plasmaspark" particlespersecond="100" anglemin="-40" anglemax="40" velocitymin="100" velocitymax="800" />
+        <ParticleEmitterHitItem identifiers="door,hatch,ductblock" particle="plasmasmoke" particlespersecond="3" anglemin="-5" anglemax="5" velocitymin="10" velocitymax="100" />
+        <ParticleEmitterHitItem identifiers="ore" particle="iceshards" particlespersecond="5" anglemin="-40" anglemax="40" velocitymin="10" velocitymax="300" scalemin="0.5" scalemax="1.0" />
+        <ParticleEmitterHitCharacter particle="fleshsmoke" particlespersecond="3" anglemin="-5" anglemax="5" velocitymin="10" velocitymax="100" />
+        <StatusEffect type="OnUse" target="Limb">
+          <Conditional IsHuman="false" />
+          <Affliction identifier="burn" amount="10" penetration="0.5" />
+          <Affliction identifier="stun" amount="2" probability="0.25" />
+        </StatusEffect>
+        <!-- Less effect on humans -->
+        <StatusEffect type="OnUse" target="Limb">
+          <Conditional IsHuman="true" />
+          <Affliction identifier="burn" amount="2.5" />
+        </StatusEffect>
+        <sound file="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Engine/Sounds/MACHINERY_plasmaThrusterLoop.ogg" type="OnUse" range="1000.0" loop="true" />
+      </RepairTool>
+      <Propulsion force="-5" FixedForce="0,32" MaxVelocity="5" ApplyToHands="false" usablein="air">
+        <StatusEffect type="OnUse" target="Character" targetLimbs="Torso" >
+          <ParticleEmitter particle="propulsionarm" particlespersecond="50" CopyTargetAngle="true" CopyEntityDir="true" anglemin="-170" anglemax="-170" distance="28" scalemin="0.5" scalemax="0.5" />
+          <ParticleEmitter particle="propulsionarmsmoke" particlespersecond="10" CopyTargetAngle="true" CopyEntityDir="true" anglemin="-100" anglemax="-80" velocitymin="500" velocitymax="500" distance="50" />
+        </StatusEffect>
+        <RequiredItems items="incendiumfueltank" type="Contained" />
+        <StatusEffect type="OnUse" target="Character" IsFlyingWithItem="true" />
+      </Propulsion>
+      <Propulsion force="-150" ApplyToHands="false" usablein="water">
+        <RequiredItems items="incendiumfueltank" type="Contained" />
+      </Propulsion>
+      <ItemContainer capacity="1" maxstacksize="1" hideitems="true" SpawnWithId="incendiumfueltank" SpawnWithIdOnce="true">
+        <Containable items="incendiumfueltank" />
+      </ItemContainer>
+      <ItemComponent>
+        <StatusEffect type="OnNotContained" targettype="This" delay="1">
+          <Remove />
+        </StatusEffect>
+      </ItemComponent>
+    </Item>
+  </Override>
+</Items>

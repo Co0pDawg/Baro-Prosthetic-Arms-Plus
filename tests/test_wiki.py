@@ -17,6 +17,7 @@ ARM_PAGES: frozenset[str] = frozenset(
         "Medic-Arm.md",
         "Divers-Arm.md",
         "Security-Arm.md",
+        "Descendant-Arms.md",
         "Tool-Wheel.md",
         "Arm-Light-and-Battery.md",
         "Quality.md",

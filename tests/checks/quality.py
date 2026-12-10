@@ -1,7 +1,8 @@
 """The arm quality checks: each arm's Quality, its tools' quality stats, the gun slot.
 
 Called from each arm's ``check_part`` (``checks/utility_arm.py``, ``medic_arm.py``,
-``diver_arm.py``, ``security_arm.py`` and ``arm_light.py`` for the flashlight); with
+``diver_arm.py``, ``security_arm.py``, ``descendant_arms.py`` and ``arm_light.py`` for the
+flashlight); with
 LuaCs, ``Lua/quality.lua`` hands each arm's level to its tools:
 
 * each arm (``ARM_IDS``) has exactly one Quality component with no stats of its own (the
@@ -62,6 +63,11 @@ ARM_IDS = (
     "medicarmprosthetic_advanced",
     "diverarmprosthetic",
     "securityarmprosthetic",
+    "flamerarmprosthetic",
+    "prosthetichmgarm",
+    "kinetichammerprosthetic",
+    "armbladeprosthetic",
+    "prosthetic_propulsionarm",
 )
 # Each tool that keeps quality stats, and the vanilla item whose stats it has.
 TOOL_COUNTERPARTS = {
@@ -71,6 +77,9 @@ TOOL_COUNTERPARTS = {
     "utilityarm_weldingtool": "weldingtool",
     "utilityarm_plasmacutter": "plasmacutter",
     "utilityarm_crowbar": "crowbar",
+    "prosthetichmgarm_hmg": "hmg",
+    "kinetichammer": "divingknife",
+    "armblade_blade": "divingknife",
 }
 # Each tool with no quality stats, and its vanilla counterpart (which has none either),
 # or None for a tool with no vanilla counterpart.
@@ -82,6 +91,8 @@ NO_STATS = {
     "medicarm_pouch": None,
     "diverarm_sonar": "handheldsonar",
     "diverarm_flarelauncher": None,
+    "flamerarm_flamer": "flamer",
+    "prosthetic_propulsionarm_propulsionitem": None,
 }
 GUN_ID = "diverarm_harpoongun"
 COIL_ID = "harpooncoilrifle"
