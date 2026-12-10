@@ -6,7 +6,8 @@
 --   * An item has ID, Removed and a Prefab with Identifier and ConfigElement. The implant's ConfigElement is
 --     built from its StatValue elements in the real Items/chest.xml; the harness's from HARNESS_FLOW, the
 --     installed game's value (a test pins it to the game's file when the game is installed). GetChildElements
---     hands back a table for the implant and an iterator function for the harness (both shapes LuaCs uses).
+--     hands back a table for the implant and an iterator function for the harness (two of the shapes
+--     UAP.child_elements takes; tests/lua/quality.lua runs it on each, MoonSharp's enumerable wrapper included).
 --   * A character has ID, Removed, an Inventory with GetItemInLimbSlot (by InvSlotType number; world.read_fails
 --     raises) and ChangeStat (adds to its own stat sum, as Character.cs:6638-6648 does; world.ops logs each
 --     call). ResetTalents clears that sum and fires the After-patches (Character.cs:6278-6284).

@@ -48,9 +48,10 @@ beams) is checked by ``checks/arm_light.py``:
 * the gun keeps a RangedWeapon with no skill requirement and a container that takes
   ``harpoonammo``, and its ClearAll, InventoryIcon, Sprite, RangedWeapon, Holdable (its
   beam aside) and ItemContainer equal the installed DLC arm's gun's
-  (``prostheticharpoongun_harpoongun``) once this mod's quality changes are undone (the
-  Quality it keeps and the gun slot, ``checks/quality.py``, which also checks the tools'
-  quality stats, the gun slot and the coil-rifle look);
+  (``prostheticharpoongun_harpoongun``) once this mod's quality and slot changes are
+  undone (the Quality it keeps, dropping the vanilla flashlight slot, and adding the gun
+  slot, ``checks/quality.py``, which also checks the tools' quality stats, the gun slot
+  and the coil-rifle look);
 * the knife keeps a MeleeWeapon with an Attack, a Body covering its sprite (a melee
   weapon hits only with its body), and the vanilla knife's scale, handle, hold angle and
   aim position (a MeleeWeapon's handle is in drawn pixels, so the two move together);
@@ -77,6 +78,10 @@ beams) is checked by ``checks/arm_light.py``:
   carries a LightComponent and stacks to at least ``LAUNCHER_STACK`` in a container
   (``check_load``; the EK items, by tag and identifier, are checked against the
   installed EK file by ``tests/test_diver_arm.py`` when it is present).
+
+* every StatusEffect RequiredItem of every item the package defines names items,
+  identifiers or tags (``check_required_items``, ``RELATED_ITEM_IDS``); the launcher's
+  slot-1 smoke names everything the launcher takes (``SMOKE_EMPTY_SLOT0``).
 
 ``check_sonar_on`` runs the sonar's tool rules on another mod's ``handheldsonar`` (a
 variant inherits whichever definition is active), for Mining Sonar Plus.
@@ -118,7 +123,7 @@ from checks.medic_arm import (
     recipe_entries,
 )
 from checks.arm_light import strip_beams
-from checks.quality import check_quality, undo_gun_slot, undo_quality
+from checks.quality import check_quality, undo_gun_slot, undo_gun_sounds, undo_quality
 from checks.utility_arm import undo_paths
 
 ARM_ID = "diverarmprosthetic"
@@ -144,6 +149,26 @@ LAUNCHER_UPRIGHT_ROTATION = 90.0
 LAUNCHER_ITEMPOS = (80.0, 4.0)
 # Components with which the game would fire or throw the launcher itself.
 LAUNCHER_FORBIDDEN = ("rangedweapon", "throwable", "projectile")
+# Vanilla flare items that produce smoke (tools.xml: flare and alienflare; glowstick and
+# EK Utility's chemlights and electro flares emit no smoke).
+SMOKE_FLARES = ("flare", "alienflare")
+SMOKE_CONDITIONS = (
+    {"ison": "true", "targetitemcomponent": "lightcomponent"},
+    {"condition": "gt 0"},
+)
+# Slot 1's smoke runs only while slot 0 is empty: a RequiredItem with these attributes and an
+# ``items`` list of everything the launcher's ItemContainer accepts (the game drops a
+# RequiredItem naming no identifiers, RelatedItem.cs:461, and checks requireempty before the
+# identifiers, RelatedItem.cs:408-411).
+SMOKE_EMPTY_SLOT0 = {"type": "contained", "targetslot": "0", "requireempty": "true"}
+# RelatedItem's identifier attributes (RelatedItem.cs:248-266): a StatusEffect RequiredItem
+# naming none of them is dropped with a console error when the effect loads (RelatedItem.cs:
+# 461, StatusEffect.cs:1302-1306), and the effect then runs without it.
+RELATED_ITEM_IDS = (
+    "items", "item", "identifiers", "tags", "identifier", "tag",
+    "excludeditems", "excludeditem", "excludedidentifiers", "excludedtags",
+    "excludedidentifier", "excludedtag",
+)
 VARIANT_BASES = {
     GUN_ID: "harpoongun", KNIFE_ID: "divingknife", SONAR_ID: "handheldsonar"
 }
@@ -618,9 +643,10 @@ def check_gun_matches_dlc(
     if bases[0] != bases[1]:
         yield f"{label}: its variantof is not {DLC_GUN_ID}'s"
     mine, theirs = without_paths(strip_beams(gun)), without_paths(dlc_gun)
-    # This change's own parts: the kept Quality and the gun slot (checks/quality.py).
+    # This change's own parts: the kept Quality, the gun slot and the coil sounds (checks/quality.py).
     undo_quality(mine, theirs)
-    undo_gun_slot(mine)
+    undo_gun_slot(mine, theirs)
+    undo_gun_sounds(mine)
     for part in GUN_PARTS:
         ours, dlc = children(mine, part), children(theirs, part)
         if len(ours) != 1 or len(dlc) != 1:
@@ -815,6 +841,141 @@ def check_launcher(item: ET.Element, index: GameIndex, label: str) -> Iterator[s
             )
         yield from check_launcher_draw(item, container, label)
     yield from check_load(index.items, VANILLA_LOAD, label)
+    yield from check_launcher_smoke(item, index, label)
+
+
+def _norm_attrs(element: ET.Element) -> dict[str, str]:
+    """Return lower-cased attribute names and stripped values."""
+    return {key.lower(): value.strip().lower() for key, value in element.attrib.items()}
+
+
+def flare_emitters(flare: ET.Element) -> list[dict[str, str]]:
+    """Return the normalized ParticleEmitter attributes of a flare's LightComponent."""
+    out: list[dict[str, str]] = []
+    for light in children(flare, "LightComponent"):
+        for effect in children(light, "StatusEffect"):
+            if (attr(effect, "type") or "").lower() != "onactive":
+                continue
+            for emitter in children(effect, "ParticleEmitter"):
+                out.append(_norm_attrs(emitter))
+    return out
+
+
+def check_launcher_smoke(
+    item: ET.Element, index: GameIndex, label: str
+) -> Iterator[str]:
+    """Yield problems unless the launcher shows vanilla smoke for a held lit shown flare."""
+    for component in item:
+        if component.tag.lower() == "holdable":
+            continue
+        for effect in children(component, "StatusEffect"):
+            if children(effect, "ParticleEmitter"):
+                yield (
+                    f"{label}: <{component.tag}> has a particle StatusEffect; flare smoke "
+                    "belongs in <Holdable> OnActive so it runs only while held"
+                )
+    holdables = children(item, "Holdable")
+    if len(holdables) != 1:
+        return
+    effects = [
+        effect
+        for effect in children(holdables[0], "StatusEffect")
+        if children(effect, "ParticleEmitter")
+    ]
+    launcher_accepts = {
+        name.lower() for container in children(item, "ItemContainer") for name in accepted(container)
+    }
+    want_keys = [(flare_id, slot) for flare_id in SMOKE_FLARES for slot in range(LAUNCHER_SLOTS)]
+    by_key: dict[tuple[str, int], ET.Element] = {}
+    for effect in effects:
+        effect_type = (attr(effect, "type") or "").lower()
+        target = (attr(effect, "target") or attr(effect, "targettype") or "").lower()
+        targets = split_list(attr(effect, "targets"))
+        slot_raw = attr(effect, "targetslot")
+        slot = int(slot_raw) if slot_raw is not None and slot_raw.isdigit() else -1
+        if effect_type != "onactive":
+            yield f'{label}: smoke StatusEffect has type="{effect_type}", want "OnActive"'
+        if target != "contained":
+            yield f'{label}: smoke StatusEffect has target="{target}", want "Contained"'
+        if len(targets) != 1 or targets[0] not in SMOKE_FLARES:
+            yield (
+                f"{label}: smoke StatusEffect targets {targets}; want one of "
+                f"{list(SMOKE_FLARES)} (glowsticks and EK items need no smoke)"
+            )
+            continue
+        key = (targets[0], slot)
+        if key not in want_keys:
+            yield f"{label}: smoke StatusEffect has unexpected targetslot={slot_raw}"
+            continue
+        if key in by_key:
+            yield f"{label}: duplicate smoke StatusEffect for {targets[0]} slot {slot}"
+            continue
+        by_key[key] = effect
+
+    for flare_id, slot in want_keys:
+        effect = by_key.get((flare_id, slot))
+        if effect is None:
+            yield f"{label}: missing Holdable OnActive smoke StatusEffect for {flare_id} slot {slot}"
+            continue
+        where = f"{label}: smoke StatusEffect ({flare_id} slot {slot})"
+        if (attr(effect, "comparison") or "").lower() != "and":
+            yield f'{where}: wants comparison="And" so both IsOn and Condition must hold'
+        conds = [_norm_attrs(c) for c in children(effect, "Conditional")]
+        for want_cond in SMOKE_CONDITIONS:
+            if want_cond not in conds:
+                yield f"{where}: missing Conditional {want_cond}"
+        if len(conds) != len(SMOKE_CONDITIONS):
+            yield f"{where}: has {len(conds)} Conditionals, want {len(SMOKE_CONDITIONS)}"
+        required = [_norm_attrs(r) for r in children(effect, "RequiredItem")]
+        if slot == 0:
+            if required:
+                yield f"{where}: slot 0 should have no RequiredItem, found {required}"
+        elif (
+            len(required) != 1
+            or {k: v for k, v in required[0].items() if k != "items"} != SMOKE_EMPTY_SLOT0
+            or set(split_list(required[0].get("items"))) != launcher_accepts
+        ):
+            yield (
+                f"{where}: slot {slot} wants RequiredItem {SMOKE_EMPTY_SLOT0} with items "
+                f"{sorted(launcher_accepts)} (everything the launcher takes) so it fires "
+                f"only when slot 0 is empty, found {required}"
+            )
+        flare_def = index.items.get(flare_id)
+        if flare_def is None:
+            continue
+        want_emitters = flare_emitters(flare_def)
+        got_emitters = [_norm_attrs(e) for e in children(effect, "ParticleEmitter")]
+        if not want_emitters:
+            yield f"{where}: installed {flare_id} has no LightComponent ParticleEmitters"
+        elif got_emitters != want_emitters:
+            yield (
+                f"{where}: ParticleEmitters {got_emitters} do not match installed "
+                f"{flare_id}'s {want_emitters}"
+            )
+
+
+def check_required_items(defined: Defined) -> Iterator[str]:
+    """Yield each StatusEffect RequiredItem in the package's items that names no identifiers.
+
+    The game drops such a RequiredItem with a console error and runs the effect without
+    it (``RELATED_ITEM_IDS``).
+    """
+    for identifier, (source, item, _) in defined.items():
+        for effect in item.iter():
+            if not isinstance(effect.tag, str) or effect.tag.lower() != "statuseffect":
+                continue
+            for required in effect:
+                if not isinstance(required.tag, str) or required.tag.lower() not in (
+                    "requireditem", "requireditems"
+                ):
+                    continue
+                attrs = _norm_attrs(required)
+                if not any(split_list(attrs.get(name)) for name in RELATED_ITEM_IDS):
+                    yield (
+                        f"{source}: {identifier}: a StatusEffect RequiredItem {attrs} names "
+                        "no items, identifiers or tags; the game drops it with a console "
+                        "error and runs the effect without it"
+                    )
 
 
 def check_launcher_draw(
@@ -870,6 +1031,7 @@ def check_part(
         mod_keys: The text keys the mod's Text files define.
     """
     yield from check_quality((ARM_ID, *TOOLS, LAUNCHER_ID), defined, index)
+    yield from check_required_items(defined)
     if ARM_ID in defined:
         source, arm, _ = defined[ARM_ID]
         label = f"{source}: {ARM_ID}"
