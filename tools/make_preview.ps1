@@ -3,10 +3,12 @@
 Builds the Steam Workshop preview image for Prosthetics Plus.
 
 .DESCRIPTION
-Draws docs/workshop/previews/prosthetics-plus.png (512x512, PNG) from sprites in the player's own
-Barotrauma install: the Home & Harbor arm sprites the mod's three arms use (the utility arm, the arm
-blade for the Medic Arm, the harpoon gun arm for the Diver's Arm), the last two tinted as in game. The
-image is the only place in this repo where game art appears; the mod package itself ships none.
+Draws docs/workshop/previews/prosthetics-plus.png (512x512, PNG) from art in the player's own
+Barotrauma install: the Home & Harbor arm sprites the mod's five arms use (the utility arm; the arm blade
+for the Medic, Advanced Medic and Security Arms; the harpoon gun arm for the Diver's Arm), tinted as in
+game, and below them the two eyes' inventory icons, the scooter leg as worn with its motor, and the
+three chest implants' inventory icons. The image is the only place in this repo where game art appears;
+the mod package itself ships none.
 
 .PARAMETER GameDir
 The Barotrauma install folder. Defaults to $env:BAROTRAUMA_DIR, then the default Steam library path.
@@ -34,6 +36,12 @@ $size = 512
 $canvas = [System.Drawing.Bitmap]::new($size, $size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $graphics = [System.Drawing.Graphics]::FromImage($canvas)
 $armAtlas = [System.Drawing.Bitmap]::FromFile((Resolve-Path -LiteralPath $armAtlasPath))
+$otherAtlases = foreach ($relative in 'DLC/Home & Harbor/Content/UI/InventoryIconAtlas.png', 'Content/Items/InventoryIconAtlas.png', 'DLC/Home & Harbor/Content/Items/Jobgear/Security/SecurityGears.png', 'Content/Items/JobGear/TalentGear.png') {
+    $path = Join-Path $GameDir $relative
+    if (-not (Test-Path -LiteralPath $path)) { throw "Game file not found: $path" }
+    [System.Drawing.Bitmap]::FromFile((Resolve-Path -LiteralPath $path))
+}
+$dlcIcons, $gameIcons, $securityGear, $talentGear = $otherAtlases
 try {
     $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
@@ -69,13 +77,13 @@ try {
 
     # Draws outlined text centred on x.
     function Add-Title {
-        param([string]$Text, [single]$FontSize, [single]$CenterX, [single]$Top)
+        param([string]$Text, [single]$FontSize, [single]$CenterX, [single]$Top, [single]$OutlineWidth = 10)
         $family = [System.Drawing.FontFamily]::new('Impact')
         $format = [System.Drawing.StringFormat]::new()
         $format.Alignment = [System.Drawing.StringAlignment]::Center
         $path = [System.Drawing.Drawing2D.GraphicsPath]::new()
         $path.AddString($Text, $family, 0, $FontSize, [System.Drawing.PointF]::new($CenterX, $Top), $format)
-        $outline = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(255, 30, 26, 22), 10)
+        $outline = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(255, 30, 26, 22), $OutlineWidth)
         $outline.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
         $fill = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 246, 238, 222))
         $graphics.DrawPath($outline, $path)
@@ -83,20 +91,44 @@ try {
         $outline.Dispose(); $fill.Dispose(); $path.Dispose(); $format.Dispose(); $family.Dispose()
     }
 
-    Add-Title -Text 'PROSTHETICS' -FontSize 66 -CenterX 256 -Top 14
-    Add-Title -Text 'PLUS' -FontSize 60 -CenterX 256 -Top 96
+    Add-Title -Text 'PROSTHETICS' -FontSize 58 -CenterX 256 -Top 4
+    Add-Title -Text 'PLUS' -FontSize 50 -CenterX 256 -Top 68
 
-    # The three arms, upright, with their names. Rectangles are the item sprites in the DLC atlas; the
-    # tints are the arms' SpriteColor in Items/medicarm.xml and Items/diverarm.xml.
-    Add-Sprite -Atlas $armAtlas -Rect 144, 1, 21, 72 -Scale 3.5 -CenterX 96 -CenterY 312
-    Add-Sprite -Atlas $armAtlas -Rect 121, 1, 22, 72 -Scale 3.5 -CenterX 256 -CenterY 312 -Tint 185, 225, 195
+    # Row 1: the five arms, upright, with their names. Rectangles are the item sprites in the DLC atlas;
+    # the tints are the arms' SpriteColor in Items/medicarm.xml, diverarm.xml and securityarm.xml.
+    $armScale = 2.5
+    $armY = 236
+    Add-Sprite -Atlas $armAtlas -Rect 144, 1, 21, 72 -Scale $armScale -CenterX 56 -CenterY $armY
+    Add-Sprite -Atlas $armAtlas -Rect 121, 1, 22, 72 -Scale $armScale -CenterX 156 -CenterY $armY -Tint 185, 225, 195
+    Add-Sprite -Atlas $armAtlas -Rect 121, 1, 22, 72 -Scale $armScale -CenterX 256 -CenterY $armY -Tint 195, 205, 240
     # The Diver's Arm: the harpoon gun arm's forearm cut off at the wrist, with the hand the arm has in
     # game (the arm blade's hand sprite) in place of its end.
-    Add-Sprite -Atlas $armAtlas -Rect 321, 99, 21, 50 -Scale 3.5 -CenterX 416 -CenterY 274 -Tint 165, 215, 205
-    Add-Sprite -Atlas $armAtlas -Rect 124, 49, 19, 24 -Scale 3.5 -CenterX 418 -CenterY 400 -Tint 165, 215, 205
-    Add-Title -Text 'UTILITY' -FontSize 34 -CenterX 96 -Top 448
-    Add-Title -Text 'MEDIC' -FontSize 34 -CenterX 256 -Top 448
-    Add-Title -Text 'DIVER' -FontSize 34 -CenterX 416 -Top 448
+    Add-Sprite -Atlas $armAtlas -Rect 321, 99, 21, 50 -Scale $armScale -CenterX 356 -CenterY ($armY - 27) -Tint 165, 215, 205
+    Add-Sprite -Atlas $armAtlas -Rect 124, 49, 19, 24 -Scale $armScale -CenterX 357 -CenterY ($armY + 63) -Tint 165, 215, 205
+    Add-Sprite -Atlas $armAtlas -Rect 121, 1, 22, 72 -Scale $armScale -CenterX 456 -CenterY $armY -Tint 235, 195, 190
+    Add-Title -Text 'UTILITY' -FontSize 21 -CenterX 56 -Top 330 -OutlineWidth 7
+    Add-Title -Text 'MEDIC' -FontSize 21 -CenterX 156 -Top 330 -OutlineWidth 7
+    Add-Title -Text 'ADV. MEDIC' -FontSize 21 -CenterX 256 -Top 330 -OutlineWidth 7
+    Add-Title -Text 'DIVER' -FontSize 21 -CenterX 356 -Top 330 -OutlineWidth 7
+    Add-Title -Text 'SECURITY' -FontSize 21 -CenterX 456 -Top 330 -OutlineWidth 7
+
+    # Row 2: the eyes, the leg and the chest implants, as their inventory icons with the items'
+    # InventoryIconColor (Items/eyes.xml, legs.xml, chest.xml).
+    $iconY = 410
+    Add-Sprite -Atlas $dlcIcons -Rect 320, 0, 64, 64 -Scale 1.0 -CenterX 50 -CenterY $iconY -Tint 255, 210, 160
+    Add-Sprite -Atlas $dlcIcons -Rect 256, 0, 64, 64 -Scale 1.0 -CenterX 118 -CenterY $iconY -Tint 175, 230, 190
+    # The scooter leg as worn: the item's leg-and-foot sprite with the motor sprite in front, placed as
+    # Items/legs.xml places it (both origins on the limb's centre: leg 64,102,30,98 at 0.4,0.6; motor
+    # 10,302,26,56 at 0.92,0.51).
+    $legScale = 0.62
+    Add-Sprite -Atlas $armAtlas -Rect 64, 102, 53, 128 -Scale $legScale -CenterX (204 + 6.0 * $legScale) -CenterY $iconY -Tint 225, 205, 170
+    Add-Sprite -Atlas $armAtlas -Rect 10, 302, 26, 56 -Scale $legScale -CenterX (204 - 19.4 * $legScale) -CenterY ($iconY - 5.8 * $legScale) -Tint 225, 205, 170
+    Add-Sprite -Atlas $gameIcons -Rect 960, 256, 64, 64 -Scale 1.0 -CenterX 300 -CenterY $iconY -Tint 170, 205, 255
+    Add-Sprite -Atlas $securityGear -Rect 128, 0, 128, 128 -Scale 0.5 -CenterX 372 -CenterY $iconY -Tint 205, 180, 255
+    Add-Sprite -Atlas $talentGear -Rect 198, 132, 67, 57 -Scale 1.0 -CenterX 444 -CenterY $iconY -Tint 255, 190, 120
+    Add-Title -Text 'EYES' -FontSize 21 -CenterX 84 -Top 456 -OutlineWidth 7
+    Add-Title -Text 'LEG' -FontSize 21 -CenterX 204 -Top 456 -OutlineWidth 7
+    Add-Title -Text 'CHEST IMPLANTS' -FontSize 21 -CenterX 372 -Top 456 -OutlineWidth 7
 
     $outPath = [System.IO.Path]::GetFullPath($OutFile)
     [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($outPath))
@@ -104,5 +136,5 @@ try {
     Write-Output "wrote $outPath ($((Get-Item -LiteralPath $outPath).Length) bytes)"
 }
 finally {
-    $armAtlas.Dispose(); $graphics.Dispose(); $canvas.Dispose()
+    $armAtlas.Dispose(); $otherAtlases | ForEach-Object { $_.Dispose() }; $graphics.Dispose(); $canvas.Dispose()
 }
